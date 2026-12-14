@@ -1,90 +1,293 @@
 @extends('layouts.app')
-@section('title', 'Dashboard — ' . auth()->user()->roleName())
-@section('subtitle', 'Live metrics from MySQL database (digiyogerp) • ' . now()->setTimezone('Asia/Kolkata')->format('d-m-Y'))
+@section('title', 'Command Center')
+@section('subtitle', now()->setTimezone('Asia/Kolkata')->format('l, d F Y') . ' • Digyog IT Solutions')
 
 @section('actions')
+  <a href="{{ route('tasks.kanban') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-columns-gap me-1"></i>Kanban</a>
+  <a href="{{ route('projects.index') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-folder-plus me-1"></i>Project</a>
   <a href="{{ route('employees.create') }}" class="btn btn-sm btn-primary"><i class="bi bi-person-plus me-1"></i>Add Employee</a>
-  <a href="{{ route('tasks.kanban') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-columns-gap me-1"></i>Kanban Board</a>
 @endsection
 
 @section('content')
-  @if($employee)
-  <div class="card mb-4 border-primary" style="border-width:1px;">
-    <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
-      <div>
-        <div class="d-flex align-items-center gap-2 mb-1">
-          <span class="fw-600 fs-14">Live Attendance ({{ $employee->employee_code }})</span>
-          @if($activeBreak)
-            <span class="badge-soft badge-soft-warning">On Break</span>
-          @elseif($activeSession)
-            <span class="badge-soft badge-soft-success">Checked In (Active)</span>
+  @php
+    $deptCount = \Illuminate\Support\Facades\DB::table('departments')->count();
+    $teamCount = \Illuminate\Support\Facades\DB::table('teams')->count();
+    $leaveTypeCount = \Illuminate\Support\Facades\DB::table('leave_types')->count();
+    $payrollCount = \Illuminate\Support\Facades\DB::table('payroll_runs')->count();
+    $attPct = $stats['employees'] > 0 ? round(($stats['present_today'] / $stats['employees']) * 100) : 0;
+    $setupSteps = [
+      ['Departments', $deptCount > 0, route('settings.index'), 'bi-building'],
+      ['Employees', $stats['employees'] > 0, route('employees.create'), 'bi-people'],
+      ['Projects', ($stats['active_projects'] + $stats['completed_projects']) > 0, route('projects.index'), 'bi-kanban'],
+      ['Tasks', $stats['total_tasks'] > 0, route('tasks.index'), 'bi-check2-square'],
+      ['Leave Types', $leaveTypeCount > 0, route('leaves.index'), 'bi-calendar2-check'],
+    ];
+    $doneCount = collect($setupSteps)->where(1, true)->count();
+    $setupPct = round(($doneCount / count($setupSteps)) * 100);
+  @endphp
+
+  <style>
+    .bento-card {
+      background: var(--dyg-surface);
+      border: 1px solid var(--dyg-border);
+      border-radius: 16px;
+      padding: 20px;
+      height: 100%;
+      box-shadow: var(--dyg-shadow-sm);
+      transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    .bento-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--dyg-shadow-md);
+      border-color: rgba(37, 99, 235, 0.30);
+    }
+    .bento-navy {
+      background: linear-gradient(155deg, #1E293B 0%, #0F172A 60%, #172554 100%);
+      border-color: #1E293B;
+      color: #F8FAFC;
+    }
+    .bento-blue {
+      background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%);
+      border-color: #2563EB;
+      color: #FFFFFF;
+    }
+    .bento-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--dyg-text-secondary);
+    }
+    .bento-navy .bento-label, .bento-blue .bento-label { color: rgba(226, 232, 240, 0.78); }
+    .bento-big {
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+    .ring-gauge {
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      position: relative;
+      flex-shrink: 0;
+    }
+    .ring-gauge::after {
+      content: "";
+      position: absolute;
+      inset: 8px;
+      border-radius: 50%;
+      background: var(--dyg-surface);
+    }
+    .bento-navy .ring-gauge::after { background: #162032; }
+    .ring-gauge span {
+      position: relative;
+      z-index: 2;
+      font-size: 14px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+    .setup-tile {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 11px;
+      border: 1px solid var(--dyg-border);
+      background: var(--dyg-surface-alt);
+      color: var(--dyg-text);
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: all .15s ease;
+    }
+    .setup-tile:hover { border-color: var(--dyg-primary); color: var(--dyg-primary); }
+    .setup-tile.done { border-color: rgba(22, 163, 74, 0.30); background: var(--dyg-success-soft); }
+    .metric-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 99px;
+      background: rgba(255,255,255,0.14);
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+  </style>
+
+  <!-- BENTO ROW 1: Asymmetric Hero Bento Grid -->
+  <div class="row g-3 mb-3">
+    <!-- Spotlight Card: Dark Navy Live Pulse -->
+    <div class="col-xl-4 col-lg-6">
+      <div class="bento-card bento-navy d-flex flex-column justify-content-between">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="bento-label mb-1">Live Workspace</div>
+            <div class="fs-5 fw-bold">{{ auth()->user()->name }}</div>
+            <div class="fs-12 opacity-75">{{ auth()->user()->roleName() }} • {{ auth()->user()->email }}</div>
+          </div>
+          <span class="metric-pill"><span style="width:7px;height:7px;border-radius:50%;background:#4ADE80;"></span>IST</span>
+        </div>
+
+        <div class="my-4 d-flex align-items-end justify-content-between">
+          <div>
+            <div class="fs-12 opacity-75 mb-1">Current Time</div>
+            <div class="bento-big text-white" id="liveClockDisplay">--:--:--</div>
+          </div>
+          <div class="ring-gauge" style="background:conic-gradient(#16A34A {{ $attPct * 3.6 }}deg, rgba(255,255,255,0.14) 0deg);">
+            <span class="text-white">{{ $attPct }}%</span>
+          </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 pt-3 border-top border-white border-opacity-10">
+          @if($employee)
+            <form method="POST" action="{{ route('attendance.checkin') }}" class="flex-grow-1">@csrf<button class="btn btn-sm btn-success w-100" @disabled($activeSession)>Check In</button></form>
+            <form method="POST" action="{{ route('attendance.checkout') }}" class="flex-grow-1">@csrf<button class="btn btn-sm btn-danger w-100" @disabled(!$activeSession || $activeBreak)>Check Out</button></form>
           @else
-            <span class="badge-soft badge-soft-secondary">Checked Out</span>
+            <a href="{{ route('attendance.index') }}" class="btn btn-sm btn-light text-dark w-100 fw-semibold"><i class="bi bi-clock-history me-1"></i>Open Attendance Console</a>
           @endif
         </div>
-        <div class="live-clock" id="liveClockDisplay">--:--:--</div>
-        <div class="fs-12 text-muted">Server-validated UTC stored • Displayed in Asia/Kolkata (IST)</div>
       </div>
-      <div class="d-flex flex-wrap gap-2">
-        <form method="POST" action="{{ route('attendance.checkin') }}">@csrf<button class="btn btn-success" @disabled($activeSession)><i class="bi bi-box-arrow-in-right me-1"></i>Check In</button></form>
-        <form method="POST" action="{{ route('attendance.break.start') }}">@csrf<button class="btn btn-warning" @disabled(!$activeSession || $activeBreak)><i class="bi bi-cup-hot me-1"></i>Start Break</button></form>
-        <form method="POST" action="{{ route('attendance.break.end') }}">@csrf<button class="btn btn-outline-warning" @disabled(!$activeBreak)><i class="bi bi-play-fill me-1"></i>End Break</button></form>
-        <form method="POST" action="{{ route('attendance.checkout') }}">@csrf<button class="btn btn-danger" @disabled(!$activeSession || $activeBreak)><i class="bi bi-box-arrow-right me-1"></i>Check Out</button></form>
+    </div>
+
+    <!-- Center 2x2 Compact Bento Metrics -->
+    <div class="col-xl-5 col-lg-6">
+      <div class="row g-3 h-100">
+        <div class="col-6">
+          <a href="{{ route('employees.index') }}" class="bento-card d-flex flex-column justify-content-between text-decoration-none text-body">
+            <div class="d-flex justify-content-between"><span class="bento-label">Employees</span><i class="bi bi-people-fill text-primary fs-5"></i></div>
+            <div class="mt-2"><div class="bento-big">{{ $stats['employees'] }}</div><div class="fs-12 text-muted mt-1"><span class="text-success fw-600">{{ $stats['present_today'] }}</span> present today</div></div>
+          </a>
+        </div>
+        <div class="col-6">
+          <a href="{{ route('projects.index') }}" class="bento-card d-flex flex-column justify-content-between text-decoration-none text-body">
+            <div class="d-flex justify-content-between"><span class="bento-label">Projects</span><i class="bi bi-kanban-fill text-primary fs-5"></i></div>
+            <div class="mt-2"><div class="bento-big">{{ $stats['active_projects'] }}</div><div class="fs-12 text-muted mt-1">{{ $stats['completed_projects'] }} completed</div></div>
+          </a>
+        </div>
+        <div class="col-6">
+          <a href="{{ route('tasks.index') }}" class="bento-card d-flex flex-column justify-content-between text-decoration-none text-body">
+            <div class="d-flex justify-content-between"><span class="bento-label">Open Tasks</span><i class="bi bi-check2-square text-warning fs-5"></i></div>
+            <div class="mt-2"><div class="bento-big">{{ $stats['pending_tasks'] }}</div><div class="fs-12 text-muted mt-1"><span class="text-danger fw-600">{{ $stats['overdue_tasks'] }}</span> overdue</div></div>
+          </a>
+        </div>
+        <div class="col-6">
+          <a href="{{ route('leaves.index') }}" class="bento-card d-flex flex-column justify-content-between text-decoration-none text-body">
+            <div class="d-flex justify-content-between"><span class="bento-label">Leave Queue</span><i class="bi bi-calendar2-minus-fill text-danger fs-5"></i></div>
+            <div class="mt-2"><div class="bento-big">{{ $stats['pending_leaves'] }}</div><div class="fs-12 text-muted mt-1">Mgr → HR pending</div></div>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Royal Blue Spotlight: Payroll Card -->
+    <div class="col-xl-3 col-lg-12">
+      <div class="bento-card bento-blue d-flex flex-column justify-content-between">
+        <div>
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="bento-label">Payroll Cycle</span>
+            <i class="bi bi-cash-stack fs-4 opacity-75"></i>
+          </div>
+          <div class="bento-big mt-2">₹{{ number_format($stats['payroll_net']) }}</div>
+          <div class="fs-12 opacity-75 mt-1">Attendance-Based Salary • {{ $payrollCount }} run(s)</div>
+        </div>
+        <div class="pt-3 mt-4 border-top border-white border-opacity-25">
+          <div class="d-flex justify-content-between fs-12 mb-2 opacity-90">
+            <span>Workflow</span><span class="fw-600">Draft → Mgr → HR</span>
+          </div>
+          <a href="{{ route('payroll.index') }}" class="btn btn-sm btn-light text-primary w-100 fw-bold">Manage Payroll <i class="bi bi-arrow-right ms-1"></i></a>
+        </div>
       </div>
     </div>
   </div>
-  @endif
 
-  <div class="row g-3 mb-4">
-    <div class="col-xl-3 col-md-6"><div class="kpi-card"><div class="kpi-top"><div><div class="kpi-label">Total Employees</div><div class="kpi-value">{{ $stats['employees'] }}</div></div><div class="kpi-icon primary"><i class="bi bi-people-fill"></i></div></div><div class="kpi-meta">Live count from MySQL</div></div></div>
-    <div class="col-xl-3 col-md-6"><div class="kpi-card"><div class="kpi-top"><div><div class="kpi-label">Present Today</div><div class="kpi-value">{{ $stats['present_today'] }}</div></div><div class="kpi-icon success"><i class="bi bi-person-check-fill"></i></div></div><div class="kpi-meta">{{ $stats['on_leave'] }} currently on leave</div></div></div>
-    <div class="col-xl-3 col-md-6"><div class="kpi-card"><div class="kpi-top"><div><div class="kpi-label">Active Projects</div><div class="kpi-value">{{ $stats['active_projects'] }}</div></div><div class="kpi-icon info"><i class="bi bi-kanban-fill"></i></div></div><div class="kpi-meta">{{ $stats['completed_projects'] }} completed</div></div></div>
-    <div class="col-xl-3 col-md-6"><div class="kpi-card"><div class="kpi-top"><div><div class="kpi-label">Open / Overdue Tasks</div><div class="kpi-value">{{ $stats['pending_tasks'] }} / {{ $stats['overdue_tasks'] }}</div></div><div class="kpi-icon danger"><i class="bi bi-exclamation-octagon-fill"></i></div></div><div class="kpi-meta">{{ $stats['total_tasks'] }} total tasks</div></div></div>
-  </div>
+  <!-- BENTO ROW 2: Chart + Interactive Setup Checklist -->
+  <div class="row g-3 mb-3">
+    <div class="col-xl-8">
+      <div class="bento-card">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div>
+            <div class="bento-label mb-1">Delivery Velocity</div>
+            <h6 class="fw-bold mb-0">Monthly Task Completion Trend</h6>
+          </div>
+          <a href="{{ route('reports.index') }}" class="btn btn-sm btn-outline-secondary">View Reports</a>
+        </div>
+        <div data-chart="monthly-tasks" style="min-height:265px;"></div>
+      </div>
+    </div>
 
-  <div class="row g-3 mb-4">
-    <div class="col-xl-8"><div class="card h-100"><div class="card-header">Monthly Task Completion Trend</div><div class="card-body"><div data-chart="monthly-tasks" style="min-height:280px;"></div></div></div></div>
-    <div class="col-xl-4"><div class="card h-100"><div class="card-header">Employees by Department</div><div class="card-body"><div data-chart="dept-employees" style="min-height:280px;"></div></div></div></div>
-  </div>
-
-  <div class="row g-3">
-    <div class="col-xl-6">
-      <div class="card h-100">
-        <div class="card-header d-flex justify-content-between align-items-center"><span>Projects Overview</span><a href="{{ route('projects.index') }}" class="fs-12">View All</a></div>
-        <div class="table-responsive"><table class="table table-erp">
-          <thead><tr><th>Code</th><th>Project</th><th>Progress</th><th>Status</th></tr></thead>
-          <tbody>
-            @foreach($projects as $p)
-              <tr>
-                <td class="fw-600">{{ $p->code }}</td>
-                <td>{{ $p->name }}</td>
-                <td><div class="d-flex align-items-center gap-2"><div class="progress flex-grow-1" style="height:6px;width:70px;"><div class="progress-bar bg-primary" style="width:{{ $p->progress_percent }}%"></div></div><span class="fs-12 fw-600">{{ $p->progress_percent }}%</span></div></td>
-                <td><span class="badge-soft badge-soft-{{ $p->status === 'Completed' ? 'success' : ($p->status === 'In Progress' ? 'primary' : 'secondary') }}">{{ $p->status }}</span></td>
-              </tr>
+    <div class="col-xl-4">
+      <div class="bento-card d-flex flex-column justify-content-between">
+        <div>
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+              <div class="bento-label mb-1">Onboarding</div>
+              <h6 class="fw-bold mb-0">ERP Setup Progress</h6>
+            </div>
+            <div class="ring-gauge" style="width:58px;height:58px;background:conic-gradient(#2563EB {{ $setupPct * 3.6 }}deg, var(--dyg-border) 0deg);">
+              <span style="font-size:12px;">{{ $setupPct }}%</span>
+            </div>
+          </div>
+          <div class="d-flex flex-column gap-2">
+            @foreach($setupSteps as [$label, $done, $url, $icon])
+              <a href="{{ $url }}" class="setup-tile {{ $done ? 'done' : '' }}">
+                <i class="bi {{ $done ? 'bi-check-circle-fill text-success' : $icon . ' text-primary' }}"></i>
+                <span>{{ $label }}</span>
+                <i class="bi bi-chevron-right ms-auto fs-11 text-muted"></i>
+              </a>
             @endforeach
-          </tbody>
-        </table></div>
+          </div>
+        </div>
       </div>
     </div>
-    <div class="col-xl-6">
-      <div class="card h-100">
-        <div class="card-header d-flex justify-content-between align-items-center"><span>Pending Leave Approvals (Manager → HR)</span><a href="{{ route('leaves.index') }}" class="fs-12">Open Queue</a></div>
-        <div class="table-responsive"><table class="table table-erp">
-          <thead><tr><th>Req</th><th>Employee</th><th>Type</th><th>Days</th><th>Stage</th></tr></thead>
-          <tbody>
-            @forelse($pendingLeaves as $lv)
-              <tr>
-                <td class="fw-600">{{ $lv->request_code }}</td>
-                <td>{{ $lv->first_name }} {{ $lv->last_name }}</td>
-                <td>{{ $lv->leave_type_name }}</td>
-                <td>{{ $lv->total_days }}</td>
-                <td><span class="badge-soft badge-soft-{{ $lv->stage === 'HR Pending' ? 'info' : 'warning' }}">{{ $lv->stage }}</span></td>
-              </tr>
-            @empty
-              <tr><td colspan="5" class="text-center text-muted py-4">No pending leave requests.</td></tr>
-            @endforelse
-          </tbody>
-        </table></div>
+  </div>
+
+  <!-- BENTO ROW 3: Projects + Efficiency Model -->
+  <div class="row g-3">
+    <div class="col-xl-7">
+      <div class="bento-card">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div>
+            <div class="bento-label mb-1">Active Portfolio</div>
+            <h6 class="fw-bold mb-0">Projects Overview</h6>
+          </div>
+          <a href="{{ route('projects.index') }}" class="fs-12 fw-600">All Projects →</a>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-erp">
+            <thead><tr><th>Code</th><th>Project</th><th>Progress</th><th>Status</th></tr></thead>
+            <tbody>
+              @forelse($projects as $p)
+                <tr>
+                  <td class="fw-600">{{ $p->code }}</td>
+                  <td><div class="fw-600">{{ $p->name }}</div><div class="fs-11 text-muted">{{ $p->client_name }}</div></td>
+                  <td style="min-width:130px;"><div class="d-flex align-items-center gap-2"><div class="progress flex-grow-1" style="height:6px;"><div class="progress-bar bg-primary" style="width:{{ $p->progress_percent }}%"></div></div><span class="fs-12 fw-600">{{ $p->progress_percent }}%</span></div></td>
+                  <td><span class="badge-soft badge-soft-{{ $p->status === 'Completed' ? 'success' : ($p->status === 'In Progress' ? 'primary' : 'secondary') }}">{{ $p->status }}</span></td>
+                </tr>
+              @empty
+                <tr><td colspan="4" class="text-center py-4 text-muted">No projects yet. <a href="{{ route('projects.index') }}" class="fw-600">Create one →</a></td></tr>
+              @endforelse
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-xl-5">
+      <div class="bento-card">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div>
+            <div class="bento-label mb-1">KPI Model (100%)</div>
+            <h6 class="fw-bold mb-0">Efficiency Breakdown</h6>
+          </div>
+          <a href="{{ route('performance.index') }}" class="fs-12 fw-600">Configure →</a>
+        </div>
+        <div data-chart="efficiency-breakdown" style="min-height:220px;"></div>
       </div>
     </div>
   </div>

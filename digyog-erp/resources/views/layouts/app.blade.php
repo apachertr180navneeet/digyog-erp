@@ -23,7 +23,7 @@
         <img src="{{ asset('assets/images/logo.svg') }}" alt="Digyog Logo">
         <div class="sidebar-brand-text">
           <strong>Digyog ERP</strong>
-          <span>Laravel + MySQL</span>
+          <span>Enterprise Suite</span>
         </div>
       </a>
       <div class="sidebar-scroll">
@@ -57,46 +57,51 @@
         </ul>
       </div>
       <div class="sidebar-footer">
-        <i class="bi bi-database-check text-success"></i>
-        <span>DB: digiyogerp (MySQL)</span>
+        <span class="avatar avatar-sm" style="background:#2563EB;position:relative;flex-shrink:0;">
+          {{ strtoupper(substr(auth()->user()->name, 0, 2)) }}
+          <span style="position:absolute;bottom:-1px;right:-1px;width:9px;height:9px;border-radius:50%;background:#16A34A;border:2px solid #1E293B;"></span>
+        </span>
+        <span style="line-height:1.2;overflow:hidden;">
+          <strong class="d-block text-white text-truncate" style="font-size:12.75px;">{{ auth()->user()->name }}</strong>
+          <small class="d-block text-truncate" style="font-size:10.5px;color:#94A3B8;">{{ auth()->user()->roleName() }}</small>
+        </span>
       </div>
     </aside>
     <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
     <!-- Main Area -->
     <div class="erp-main">
+      @php $unreadCount = \Illuminate\Support\Facades\DB::table('app_notifications')->where('is_read', false)->count(); @endphp
       <header class="erp-topbar">
         <div class="topbar-left">
-          <button class="topbar-icon-btn" id="sidebarToggleBtn" type="button"><i class="bi bi-list fs-5"></i></button>
+          <button class="topbar-icon-btn" id="sidebarToggleBtn" type="button" title="Toggle Sidebar"><i class="bi bi-layout-sidebar-inset"></i></button>
           <div class="topbar-search d-none d-md-block">
             <i class="bi bi-search"></i>
-            <input type="search" id="globalSearchInput" class="form-control form-control-sm" placeholder="Search tables, employees, tasks...">
+            <input type="search" id="globalSearchInput" class="form-control form-control-sm" placeholder="Search employees, projects, tasks...">
+            <kbd class="search-kbd d-none d-xl-inline-block">Ctrl K</kbd>
           </div>
-          <span class="demo-pill d-none d-xl-inline-flex"><i class="bi bi-database-fill-check"></i> Connected: MySQL (digiyogerp)</span>
         </div>
         <div class="topbar-right">
           <button class="topbar-icon-btn" id="themeToggleBtn" type="button" title="Toggle Light/Dark Mode"><i class="bi bi-moon-stars"></i></button>
           <a href="{{ route('notifications.index') }}" class="topbar-icon-btn" title="Notifications">
             <i class="bi bi-bell"></i>
-            <span class="topbar-badge">{{ \Illuminate\Support\Facades\DB::table('app_notifications')->where('is_read', false)->count() }}</span>
+            @if($unreadCount > 0)
+              <span class="topbar-badge">{{ $unreadCount }}</span>
+            @endif
           </a>
+          <span class="topbar-divider d-none d-sm-inline-block"></span>
           <div class="dropdown">
-            <button class="btn btn-sm d-flex align-items-center gap-2 border-0 p-1" data-bs-toggle="dropdown">
-              <span class="avatar avatar-sm" style="background:var(--dyg-primary-gradient);">{{ strtoupper(substr(auth()->user()->name, 0, 2)) }}</span>
+            <button class="topbar-profile-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+              <span class="avatar avatar-sm" style="background:#2563EB;">{{ strtoupper(substr(auth()->user()->name, 0, 2)) }}</span>
               <div class="text-start d-none d-sm-block" style="line-height:1.15;">
-                <div class="fs-13 fw-600">{{ auth()->user()->name }}</div>
+                <div class="fs-13 fw-600 text-body">{{ auth()->user()->name }}</div>
                 <div class="fs-11 text-muted">{{ auth()->user()->roleName() }}</div>
               </div>
+              <i class="bi bi-chevron-down fs-11 text-muted d-none d-sm-inline ms-1"></i>
             </button>
             <ul class="dropdown-menu dropdown-menu-end">
               <li><a class="dropdown-item" href="{{ route('profile.index') }}"><i class="bi bi-person me-2"></i>My Profile</a></li>
               <li><a class="dropdown-item" href="{{ route('settings.index') }}"><i class="bi bi-gear me-2"></i>Settings</a></li>
-              <li><hr class="dropdown-divider"></li>
-              <li class="px-3 py-1 fs-11 text-muted">Quick Switch Role</li>
-              <li><a class="dropdown-item" href="{{ route('demo.login','admin') }}">Admin</a></li>
-              <li><a class="dropdown-item" href="{{ route('demo.login','hr') }}">HR Manager</a></li>
-              <li><a class="dropdown-item" href="{{ route('demo.login','manager') }}">Project Manager</a></li>
-              <li><a class="dropdown-item" href="{{ route('demo.login','employee') }}">Employee</a></li>
               <li><hr class="dropdown-divider"></li>
               <li>
                 <form method="POST" action="{{ route('logout') }}">@csrf
@@ -131,8 +136,21 @@
       </main>
 
       <footer class="erp-footer">
-        <div>© 2026 <strong>Digyog IT Solutions Pvt. Ltd.</strong> • Laravel {{ app()->version() }} + MySQL</div>
-        <div>Timezone: <strong>Asia/Kolkata (IST)</strong> • Currency: <strong>INR (₹)</strong> • DB: <strong>digiyogerp</strong></div>
+        <div class="d-flex align-items-center gap-2">
+          <img src="{{ asset('assets/images/logo.svg') }}" width="18" height="18" alt="Digyog">
+          <span>© 2026 <strong>Digyog IT Solutions Pvt. Ltd.</strong></span>
+          <span class="footer-chip">v1.0</span>
+        </div>
+        <div class="d-none d-md-flex align-items-center gap-3 footer-links">
+          <a href="{{ route('dashboard') }}">Dashboard</a>
+          <a href="{{ route('reports.index') }}">Reports</a>
+          <a href="{{ route('settings.index') }}">Settings</a>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <span class="footer-status"><span class="footer-dot"></span>Online</span>
+          <span class="footer-chip">IST</span>
+          <span class="footer-chip">INR (₹)</span>
+        </div>
       </footer>
     </div>
   </div>
