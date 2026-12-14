@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Assigned Tasks — Digyog IT Company ERP</title>
+  <link rel="icon" type="image/svg+xml" href="../../assets/images/logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="../../assets/css/style.css" rel="stylesheet">
+  <link href="../../assets/css/components.css" rel="stylesheet">
+  <link href="../../assets/css/responsive.css" rel="stylesheet">
+</head>
+<body>
+  <div class="erp-wrapper">
+    
+<aside class="erp-sidebar" id="erpSidebar">
+  <a href="../../pages/dashboard/index.html" class="sidebar-brand text-decoration-none">
+    <img src="../../assets/images/logo.svg" alt="Digyog Logo">
+    <div class="sidebar-brand-text">
+      <strong>Digyog ERP</strong>
+      <span>IT Management</span>
+    </div>
+  </a>
+  <div class="sidebar-scroll">
+    <ul class="sidebar-nav">
+      <div class="sidebar-section-label">CORE</div>
+        <li class="sidebar-item">
+          <a class="sidebar-link" data-bs-toggle="collapse" data-bs-target="#nav-dashboard" href="#nav-dashboard" role="button" aria-expanded="false">
+            <i class="bi bi-grid-1x2-fill nav-icon"></i>
+            <span>Dashboards</span>
+            <i class="bi bi-chevron-right nav-arrow"></i>
+          </a>
+          <div class="collapse" id="nav-dashboard">
+            <ul class="sidebar-submenu"><li><a href="../../pages/dashboard/index.html">Admin Dashboard</a></li><li><a href="../../pages/dashboard/hr-dashboard.html">HR Dashboard</a></li><li><a href="../../pages/dashboard/manager-dashboard.html">Project Manager</a></li><li><a href="../../pages/dashboard/team-leader-dashboard.html">Team Leader</a></li><li><a href="../../pages/dashboard/employee-dashboard.html">Employee Dashboard</a></li></ul></div></li><div class="sidebar-section-label">PEOPLE &amp; HR</div>
+        <li class="sidebar-item">
+          <a class="sidebar-link active" data-bs-toggle="collapse" data-bs-target="#nav-employees" href="#nav-employees" role="button" aria-expanded="true">
+            <i class="bi bi-people-fill nav-icon"></i>
+            <span>Employees</span>
+            <i class="bi bi-chevron-right nav-arrow"></i>
+          </a>
+          <div class="collapse show" id="nav-employees">
+            <ul class="sidebar-submenu"><li><a href="../../pages/employees/index.html">Employee Listing</a></li><li><a href="../../pages/employees/create.html">Add Employee</a></li><li><a href="../../pages/employees/edit.html">Edit Employee</a></li><li><a href="../../pages/employees/view.html">Employee Profile</a></li><li><a href="../../pages/employees/documents.html">Documents</a></li><li><a href="../../pages/employees/skills.html">Skills &amp; Experience</a></li><li><a href="../../pages/employees/attendance.html">Attendance History</a></li><li><a href="../../pages/employees/projects.html">Assigned Projects</a></li><li><a href="../../pages/employees/tasks.html" class="active">Assigned Tasks</a></li><li><a href="../../pages/employees/salary.html">Salary Structure</a></li><li><a href="../../pages/employees/leave-history.html">Leave History</a></li></ul></div></li>
+        <li class="sidebar-item">
+          <a class="sidebar-link" data-bs-toggle="collapse" data-bs-target="#nav-attendance" href="#nav-attendance" role="button" aria-expanded="false">
+            <i class="bi bi-clock-history nav-icon"></i>
+            <span>Attendance</span>
+            <i class="bi bi-chevron-right nav-arrow"></i>
+          </a>
+          <div class="collapse" id="nav-attendance">
+            <ul class="sidebar-submenu"><li><a href="../../pages/attendance/index.html">Attendance Dashboard</a></li><li><a href="../../pages/attendance/daily.html">Daily Attendance</a></li><li><a href="../../pages/attendance/monthly.html">Monthly Attendance</a></li><li><a href="../../pages/attendance/calendar.html">Attendance Calendar</a></li><li><a href="../../pages/attendance/sessions.html">Sessions</a></li><li><a href="../../pages/attendance/breaks.html">Break Records</a></li><li><a href="../../pages/attendance/corrections.html">Correction Requests</a></li><li><a href="../../pages/attendance/correction-details.html">Correction Details</a></li><li><a href="../../pages/attendance/reports.html">Attendance Reports</a></li><li><a href="../../pages/attendance/settings.html">Attendance Settings</a></li></ul></div></li><div class="sidebar-section-label">DELIVERY</div>
+        <li class="sidebar-item">
+          <a class="sidebar-link" data-bs-toggle="collapse" data-bs-target="#nav-projects" href="#nav-projects" role="button" aria-expanded="false">
+            <i class="bi bi-kanban-fill nav-icon"></i>
+            <span>Projects</span>
+            <i class="bi bi-chevron-right nav-arrow"></i>
+          </a>
+          <div class="collapse" id="nav-projects">
+            <ul class="sidebar-submenu"><li><a href="../../pages/projects/index.html">Project Listing</a></li><li><a href="../../pages/projects/create.html">Create Project</a></li><li><a href="../../pages/projects/edit.html">Edit Project</a></li><li><a href="../../pages/projects/view.html">Project Overview</a></li><li><a href="../../pages/projects/members.html">Project Members</a></li><li><a href="../../pages/projects/teams.html">Project Teams</a></li><li><a href="../../pages/projects/tasks.html">Project Tasks</a></li><li><a href="../../pages/projects/milestones.html">Milestones</a></li><li><a href="../../pages/projects/calendar.html">Project Calendar</a></li><li><a href="../../pages/projects/documents.html">Documents</a></li><li><a href="../../pages/projects/links.html">External Links</a></li><li><a href="../../pages/projects/activity.html">Activity Log</a></li><li><a href="../../pages/projects/analytics.html">Project Analytics</a></li><li><a href="../../pages/projects/monthly-report.html">Monthly Report</a></li></ul></div></li>
+        <li class="sidebar-item">
+          <a class="sidebar-link" data-bs-toggle="collapse" data-bs-target="#nav-teams" href="#nav-teams" role="button" aria-expanded="false">
+            <i class="bi bi-diagram-3-fill nav-icon"></i>
+            <span>Teams</span>
+            <i class="bi bi-chevron-right nav-arrow"></i>
+          </a>
+          <div class="collapse" id="nav-teams">
+            <ul class="sidebar-submenu"><li><a href="../../pages/teams/index.html">Team Listing</a></li><li><a href="../../pages/teams/create.html">Create Team</a></li><li><a href="../../pages/teams/edit.html">Edit Team</a></li><li><a href="../../pages/teams/view.html">Team Details</a></li><li><a href="../../pages/teams/members.html">Team Members</a></li><li><a href="../../pages/teams/projects.html">Assigned Projects</a></li><li><a href="../../pages/teams/tasks.html">Team Tasks</a></li><li><a href="../../pages/teams/performance.html">Team Performance</a></li></ul></div></li>
+        <li class="sidebar-item">
+          <a class="sidebar-link" data-bs-toggle="collapse" data-bs-target="#nav-tasks" href="#nav-tasks" role="button" aria-expanded="false">
+            <i class="bi bi-check2-square nav-icon"></i>
+            <span>Tasks &amp; Subtasks</span>
+            <i class="bi bi-chevron-right nav-arrow"></i>
+          </a>
+          <div class="collapse" id="nav-tasks">
+            <ul class="sidebar-submenu"><li><a href="../../pages/tasks/index.html">All Tasks</a></li><li><a href="../../pages/tasks/create.html">Create Task</a></li><li><a href="../../pages/tasks/edit.html">Edit Task</a></li><li><a href="../../pages/tasks/view.html">Task Details</a></li><li><a href="../../pages/tasks/kanban.html">Kanban Board</a></li><li><a href="../../pages/tasks/my-tasks.html">My Tasks</a></li><li><a href="../../pages/tasks/team-tasks.html">Team Tasks</a></li><li><a href="../../pages/tasks/calendar.html">Task Calendar</a></li><li><a href="../../pages/tasks/subtasks.html">Subtasks</a></li><li><a href="../../pages/tasks/feedback.html">Task Feedback</a></li><li><a href="../../pages/tasks/comments.html">Task Comments</a></li><li><a href="../../pages/tasks/attachments.html">Attachments</a></li><li><a href="../../pages/tasks/carry-forward.html">Carry-Forward</a></li><li><a href="../../pages/tasks/daily-planning.html">Daily Planning</a></li><li><a href="../../pages/tasks/activity.html">Activity History</a></li></ul></div></li>
+        <li class="sidebar-item">
+          <a class="sidebar-link" data-bs-toggle="collapse" data-bs-target="#nav-time-tracking" href="#nav-time-tracking" role="button" aria-expanded="false">
+            <i class="bi bi-stopwatch-fill nav-icon"></i>
+            <span>Time Tracking</span>
+            <i class="bi bi-chevron-right nav-arrow"></i>
+          </a>
+          <div class="collapse" id="nav-time-tracking">
+            <ul class="sidebar-submenu"><li><a href="../../pages/time-tracking/index.html">Time Dashboard</a></li><li><a href="../../pages/time-tracking/timer.html">Active Timer</a></li><li><a href="../../pages/time-tracking/entries.html">Time Entries</a></li><li><a href="../../pages/time-tracking/manual-entry.html">Manual Entry</a></li><li><a href="../../pages/time-tracking/daily.html">Daily Timesheet</a></li><li><a href="../../pages/time-tracking/weekly.html">Weekly Timesheet</a></li><li><a href="../../pages/time-tracking/approvals.html">Approvals</a></li><li><a href="../../pages/time-tracking/reports.html">Time Reports</a></li></ul></div></li>
+        <li class="sidebar-item">
+          <a class="sidebar-link" data-bs-toggle="collapse" data-bs-target="#nav-daily-reports" href="#nav-daily-reports" role="button" aria-expanded="false">
+            <i class="bi bi-journal-text nav-icon"></i>
+            <span>Daily Reports</span>
+            <i class="bi bi-chevron-right nav-arrow"></i>
+          </a>
+          <div class="collapse" id="nav-daily-reports">
+            <ul class="sidebar-submenu"><li><a href="../../pages/daily-reports/index.html">Reports Listing</a></li><li><a href="../../pages/daily-reports/create.html">Submit Report</a></li><li><a href="../../pages/daily-reports/view.html">Report Details</a></li><li><a href="../../pages/daily-reports/edit.html">Edit Report</a></li><li><a href="../../pages/daily-reports/approvals.html">Manager Review</a></li><li><a href="../../pages/daily-reports/team-reports.html">Team Reports</a></li><li><a href="../../pages/daily-reports/missing-reports.html">Missing Reports</a></li><li><a href="../../pages/daily-reports/analytics.html">Report Analytics</a></li></ul></div></li><div class="sidebar-section-label">HR &amp; FINANCE</div>
+        <li class="sidebar-item">
+          <a class="sidebar-link" data-bs-toggle="collapse" data-bs-target="#nav-leaves" href="#nav-leaves" role="button" aria-expanded="false">
+            <i class="bi bi-calendar2-minus-fill nav-icon"></i>
+            <span>Leaves</span>
+            <i class="bi bi-chevron-right nav-arrow"></i>
+          </a>
+          <div class="collapse" id="nav-leaves">
+            <ul class="sidebar-submenu"><li><a href="../../pages/leaves/index.html">Leave Dashboard</a></li><li><a href="../../pages/leaves/apply.html">Apply Leave</a></li><li><a href="../../pages/leaves/my-leaves.html">My Leave History</a></li><li><a href="../../pages/leaves/requests.html">All Requests</a></li><li><a href="../../pages/leaves/manager-approvals.html">Manager Approvals</a></li><li><a href="../../pages/leaves/hr-approvals.html">HR Approvals</a></li><li><a href="../../pages/leaves/details.html">Leave Details</a></li><li><a href="../../pages/leaves/balances.html">Leave Balances</a></li><li><a href="../../pages/leaves/types.html">Leave Types</a></li><li><a href="../../pages/leaves/policies.html">Leave Policies</a></li><li><a href="../../pages/leaves/calendar.html">Leave Calendar</a></li><li><a href="../../pages/leaves/cancellations.html">Cancellations</a></li></ul></div></li>
+        <li class="sidebar-item">
+          <a class="sidebar-link" data-bs-toggle="collapse" data-bs-target="#nav-payroll" href="#nav-payroll" role="button" aria-expanded="false">
+            <i class="bi bi-cash-stack nav-icon"></i>
+            <span>Payroll</span>
+            <i class="bi bi-chevron-right nav-arrow"></i>
+          </a>
+          <div class="collapse" id="nav-payroll">
+            <ul class="sidebar-submenu"><li><a href="../../pages/payroll/index.html">Payroll Dashboard</a></li><li><a href="../../pages/payroll/generate.html">Generate Payroll</a></li><li><a href="../../pages/payroll/periods.html">Payroll Periods</a></li><li><a href="../../pages/payroll/employee-salary.html">Employee Salary</a></li><li><a href="../../pages/payroll/salary-components.html">Salary Components</a></li><li><a href="../../pages/payroll/calculation.html">Salary Calculation</a></li><li><a href="../../pages/payroll/manager-approvals.html">Manager Approvals</a></li><li><a href="../../pages/payroll/hr-approvals.html">HR Approvals</a></li><li><a href="../../pages/payroll/payslips.html">Salary Slips</a></li><li><a href="../../pages/payroll/payslip-view.html">Payslip View</a></li><li><a href="../../pages/payroll/payment-history.html">Payment History</a></li><li><a href="../../pages/payroll/adjustments.html">Adjustments</a></li><li><a href="../../pages/payroll/reports.html">Payroll Reports</a></li><li><a href="../../pages/payroll/settings.html">Payroll Settings</a></li></ul></div></li><div class="sidebar-section-label">INSIGHTS</div>
+        <li class="sidebar-item">
+          <a class="sidebar-link" data-bs-toggle="collapse" data-bs-target="#nav-performance" href="#nav-performance" role="button" aria-expanded="false">
+            <i class="bi bi-graph-up-arrow nav-icon"></i>
+            <span>Performance</span>
+            <i class="bi bi-chevron-right nav-arrow"></i>
+          </a>
+          <div class="collapse" id="nav-performance">
+            <ul class="sidebar-submenu"><li><a href="../../pages/performance/index.html">Efficiency Dashboard</a></li><li><a href="../../pages/performance/employees.html">Employee Performance</a></li><li><a href="../../pages/performance/teams.html">Team Performance</a></li><li><a href="../../pages/performance/projects.html">Project Performance</a></li><li><a href="../../pages/performance/task-analytics.html">Task Analytics</a></li><li><a href="../../pages/performance/monthly.html">Monthly Comparison</a></li><li><a href="../../pages/performance/reviews.html">Performance Reviews</a></li><li><a href="../../pages/performance/settings.html">Weight Settings</a></li></ul></div></li>
+        <li class="sidebar-item">
+          <a class="sidebar-link" data-bs-toggle="collapse" data-bs-target="#nav-calendar" href="#nav-calendar" role="button" aria-expanded="false">
+            <i class="bi bi-calendar3 nav-icon"></i>
+            <span>Calendar</span>
+            <i class="bi bi-chevron-right nav-arrow"></i>
+          </a>
+          <div class="collapse" id="nav-calendar">
+            <ul class="sidebar-submenu"><li><a href="../../pages/calendar/index.html">Company Calendar</a></li><li><a href="../../pages/calendar/project.html">Project Calendar</a></li><li><a href="../../pages/calendar/employee.html">Employee Calendar</a></li><li><a href="../../pages/calendar/events.html">Events</a></li><li><a href="../../pages/calendar/create-event.html">Create Event</a></li></ul></div></li>
+        <li class="sidebar-item">
+          <a class="sidebar-link" data-bs-toggle="collapse" data-bs-target="#nav-reports" href="#nav-reports" role="button" aria-expanded="false">
+            <i class="bi bi-file-earmark-bar-graph-fill nav-icon"></i>
+            <span>Reports</span>
+            <i class="bi bi-chevron-right nav-arrow"></i>
+          </a>
+          <div class="collapse" id="nav-reports">
+            <ul class="sidebar-submenu"><li><a href="../../pages/reports/index.html">Reports Dashboard</a></li><li><a href="../../pages/reports/attendance.html">Attendance Report</a></li><li><a href="../../pages/reports/employees.html">Employees Report</a></li><li><a href="../../pages/reports/projects.html">Projects Report</a></li><li><a href="../../pages/reports/tasks.html">Tasks Report</a></li><li><a href="../../pages/reports/team-efficiency.html">Efficiency Report</a></li><li><a href="../../pages/reports/timesheets.html">Timesheets Report</a></li><li><a href="../../pages/reports/daily-work.html">Daily Work Report</a></li><li><a href="../../pages/reports/leaves.html">Leaves Report</a></li><li><a href="../../pages/reports/payroll.html">Payroll Report</a></li><li><a href="../../pages/reports/monthly-project.html">Monthly Project</a></li></ul></div></li><div class="sidebar-section-label">SYSTEM</div>
+        <li class="sidebar-item">
+          <a class="sidebar-link" data-bs-toggle="collapse" data-bs-target="#nav-notifications" href="#nav-notifications" role="button" aria-expanded="false">
+            <i class="bi bi-bell-fill nav-icon"></i>
+            <span>Notifications</span>
+            <i class="bi bi-chevron-right nav-arrow"></i>
+          </a>
+          <div class="collapse" id="nav-notifications">
+            <ul class="sidebar-submenu"><li><a href="../../pages/notifications/index.html">All Notifications</a></li><li><a href="../../pages/notifications/unread.html">Unread</a></li><li><a href="../../pages/notifications/settings.html">Preferences</a></li></ul></div></li>
+        <li class="sidebar-item">
+          <a class="sidebar-link" data-bs-toggle="collapse" data-bs-target="#nav-settings" href="#nav-settings" role="button" aria-expanded="false">
+            <i class="bi bi-gear-fill nav-icon"></i>
+            <span>Settings</span>
+            <i class="bi bi-chevron-right nav-arrow"></i>
+          </a>
+          <div class="collapse" id="nav-settings">
+            <ul class="sidebar-submenu"><li><a href="../../pages/settings/index.html">General Settings</a></li><li><a href="../../pages/settings/company.html">Company Profile</a></li><li><a href="../../pages/settings/departments.html">Departments</a></li><li><a href="../../pages/settings/designations.html">Designations</a></li><li><a href="../../pages/settings/holidays.html">Public Holidays</a></li><li><a href="../../pages/settings/weekly-offs.html">Weekly Offs</a></li><li><a href="../../pages/settings/attendance.html">Attendance Rules</a></li><li><a href="../../pages/settings/leave.html">Leave Policies</a></li><li><a href="../../pages/settings/payroll.html">Payroll Policies</a></li><li><a href="../../pages/settings/efficiency.html">Efficiency Weights</a></li><li><a href="../../pages/settings/roles.html">Roles</a></li><li><a href="../../pages/settings/permissions.html">Permissions</a></li><li><a href="../../pages/settings/users.html">User Accounts</a></li><li><a href="../../pages/settings/audit-logs.html">Audit Logs</a></li><li><a href="../../pages/settings/integrations.html">Integrations</a></li></ul></div></li>
+        <li class="sidebar-item">
+          <a class="sidebar-link" data-bs-toggle="collapse" data-bs-target="#nav-profile" href="#nav-profile" role="button" aria-expanded="false">
+            <i class="bi bi-person-circle nav-icon"></i>
+            <span>My Profile</span>
+            <i class="bi bi-chevron-right nav-arrow"></i>
+          </a>
+          <div class="collapse" id="nav-profile">
+            <ul class="sidebar-submenu"><li><a href="../../pages/profile/index.html">My Profile</a></li><li><a href="../../pages/profile/edit.html">Edit Profile</a></li><li><a href="../../pages/profile/security.html">Password &amp; Security</a></li><li><a href="../../pages/profile/preferences.html">Preferences</a></li></ul></div></li>
+    </ul>
+  </div>
+  <div class="sidebar-footer">
+    <i class="bi bi-shield-check text-success"></i>
+    <span>Internal Prototype v1.0</span>
+  </div>
+</aside>
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+    <div class="erp-main">
+      
+<header class="erp-topbar">
+  <div class="topbar-left">
+    <button class="topbar-icon-btn" id="sidebarToggleBtn" type="button" title="Toggle Sidebar">
+      <i class="bi bi-list fs-5"></i>
+    </button>
+    <div class="topbar-search d-none d-md-block">
+      <i class="bi bi-search"></i>
+      <input type="search" id="globalSearchInput" class="form-control form-control-sm" placeholder="Search employees, tasks, projects...">
+    </div>
+    <span class="demo-pill d-none d-xl-inline-flex"><i class="bi bi-info-circle-fill"></i> Demo Prototype Data (INR / IST)</span>
+  </div>
+  <div class="topbar-right">
+    <a href="../../index.html" class="topbar-icon-btn" title="Portal Launcher"><i class="bi bi-house-door"></i></a>
+    <button class="topbar-icon-btn" id="themeToggleBtn" type="button" title="Switch Light/Dark Theme">
+      <i class="bi bi-moon-stars"></i>
+    </button>
+    <div class="dropdown">
+      <button class="topbar-icon-btn" data-bs-toggle="dropdown" aria-expanded="false" title="Notifications">
+        <i class="bi bi-bell"></i>
+        <span class="topbar-badge">5</span>
+      </button>
+      <div class="dropdown-menu dropdown-menu-end shadow-lg p-0" style="width:320px;">
+        <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+          <strong class="fs-13">Notifications (5 Unread)</strong>
+          <a href="../../pages/notifications/unread.html" class="fs-12">View Unread</a>
+        </div>
+        <div class="list-group list-group-flush">
+          <a href="../../pages/leaves/hr-approvals.html" class="list-group-item list-group-item-action py-2 px-3">
+            <div class="fs-13 fw-600">Leave Pending HR Final Approval</div>
+            <div class="fs-12 text-muted">Pooja Menon (DYG-012) • 18–19 Dec</div>
+          </a>
+          <a href="../../pages/tasks/view.html" class="list-group-item list-group-item-action py-2 px-3">
+            <div class="fs-13 fw-600 text-danger">Task Overdue Alert: TSK-204</div>
+            <div class="fs-12 text-muted">KisanMart Webhook Timeout • +2 days</div>
+          </a>
+          <a href="../../pages/payroll/manager-approvals.html" class="list-group-item list-group-item-action py-2 px-3">
+            <div class="fs-13 fw-600">December Payroll Draft Ready</div>
+            <div class="fs-12 text-muted">Awaiting Manager Review</div>
+          </a>
+        </div>
+        <div class="p-2 text-center border-top">
+          <a href="../../pages/notifications/index.html" class="fs-12 fw-600">All Notifications</a>
+        </div>
+      </div>
+    </div>
+    <div class="dropdown">
+      <button class="btn btn-sm d-flex align-items-center gap-2 border-0 p-1" data-bs-toggle="dropdown" aria-expanded="false">
+        <span class="avatar avatar-sm" style="background:#2563EB;">AS</span>
+        <div class="text-start d-none d-sm-block" style="line-height:1.15;">
+          <div class="fs-13 fw-600">Aarav Sharma</div>
+          <div class="fs-11 text-muted">Admin / MD</div>
+        </div>
+        <i class="bi bi-chevron-down fs-11 text-muted d-none d-sm-inline"></i>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end shadow-lg">
+        <li><a class="dropdown-item" href="../../pages/profile/index.html"><i class="bi bi-person me-2"></i>My Profile</a></li>
+        <li><a class="dropdown-item" href="../../pages/profile/security.html"><i class="bi bi-shield-lock me-2"></i>Security</a></li>
+        <li><a class="dropdown-item" href="../../pages/profile/preferences.html"><i class="bi bi-sliders me-2"></i>Preferences</a></li>
+        <li><a class="dropdown-item" href="../../pages/settings/index.html"><i class="bi bi-gear me-2"></i>Company Settings</a></li>
+        <li><hr class="dropdown-divider"></li>
+        <li><a class="dropdown-item text-danger" href="../../index.html"><i class="bi bi-box-arrow-right me-2"></i>Switch Role / Exit</a></li>
+      </ul>
+    </div>
+  </div>
+</header>
+      <main class="erp-content">
+        <div class="page-header">
+          <div>
+            <nav aria-label="breadcrumb"><ol class="breadcrumb mb-1"><li class="breadcrumb-item"><a href="../../pages/dashboard/index.html">Home</a></li><li class="breadcrumb-item"><a href="../../pages/employees/index.html">Employees</a></li><li class="breadcrumb-item active">Assigned Tasks</li></ol></nav>
+            <h1 class="page-title">Assigned Tasks</h1>
+            <p class="page-subtitle">Tasks owned or collaborated on by this employee.</p>
+          </div>
+          <div class="d-flex flex-wrap gap-2 align-items-center no-print"></div>
+        </div>
+        <nav class="nav erp-tabs no-print"><a class="nav-link" href="view.html">Overview</a><a class="nav-link" href="attendance.html">Attendance</a><a class="nav-link" href="projects.html">Projects</a><a class="nav-link active" href="tasks.html">Tasks</a><a class="nav-link" href="documents.html">Documents</a><a class="nav-link" href="leave-history.html">Leave</a><a class="nav-link" href="salary.html">Salary</a><a class="nav-link" href="skills.html">Skills</a></nav>
+    <div class="card mb-4">
+      <div class="table-toolbar">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <h6 class="mb-0 fw-bold me-2">Tasks — Vikram Kulkarni</h6>
+          <div class="input-group input-group-sm" style="width:230px;">
+            <span class="input-group-text bg-transparent"><i class="bi bi-search"></i></span>
+            <input type="search" class="form-control" placeholder="Search table..." data-table-search="empTasks">
+          </div>
+          
+        </div>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          
+        <button class="btn btn-sm btn-outline-secondary" data-export="excel"><i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
+        <button class="btn btn-sm btn-outline-secondary" data-export="pdf"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
+          
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-erp align-middle" id="empTasks">
+          <thead><tr><th>ID</th><th>Task</th><th>Project</th><th>Due Date</th><th>Est/Act</th><th>Status</th></tr></thead>
+          <tbody><tr><td class="fw-600">TSK-201</td><td>Build Attendance Session API</td><td>PRJ-101</td><td>16-12-2026</td><td>14h / 18h</td><td><span class="badge-soft badge-soft-primary">In Progress</span></td></tr><tr><td class="fw-600">TSK-202</td><td>Design Payroll Slip Print UI</td><td>PRJ-101</td><td>12-12-2026</td><td>8h / 8h</td><td><span class="badge-soft badge-soft-success">Completed</span></td></tr><tr><td class="fw-600">TSK-203</td><td>Portfolio Analytics Graph</td><td>PRJ-102</td><td>15-12-2026</td><td>10h / 12h</td><td><span class="badge-soft badge-soft-warning">In Review</span></td></tr><tr><td class="fw-600">TSK-204</td><td>Fix Payment Webhook Timeout</td><td>PRJ-103</td><td>10-12-2026</td><td>18h / 12h</td><td><span class="badge-soft badge-soft-danger">Overdue</span></td></tr><tr><td class="fw-600">TSK-205</td><td>Write Regression Suite v2.4</td><td>PRJ-104</td><td>28-11-2026</td><td>16h / 16h</td><td><span class="badge-soft badge-soft-success">Completed</span></td></tr></tbody>
+        </table>
+      </div>
+      <div class="card-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="fs-12 text-muted">Showing <strong data-table-count="empTasks">5</strong> demo records • Dates in DD-MM-YYYY (IST)</div>
+        <nav><ul class="pagination pagination-sm mb-0">
+          <li class="page-item disabled"><a class="page-link" href="#">Prev</a></li>
+          <li class="page-item active"><a class="page-link" href="#">1</a></li>
+          <li class="page-item"><a class="page-link" href="#" onclick="demoAction('Demo: Page 2 loaded','primary');return false;">2</a></li>
+          <li class="page-item"><a class="page-link" href="#" onclick="demoAction('Demo: Next page loaded','primary');return false;">Next</a></li>
+        </ul></nav>
+      </div>
+    </div>
+      </main>
+      
+<footer class="erp-footer">
+  <div>© 2026 <strong>Digyog IT Solutions Pvt. Ltd.</strong> • Internal Company ERP Prototype</div>
+  <div>Timezone: <strong>Asia/Kolkata (IST)</strong> • Currency: <strong>INR (₹)</strong> • <span class="text-warning fw-600">Demo Data Only</span></div>
+</footer>
+    </div>
+  </div>
+  
+<div class="modal fade" id="confirmDeleteModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content">
+      <div class="modal-header border-0 pb-0">
+        <h6 class="modal-title fw-bold text-danger"><i class="bi bi-exclamation-triangle-fill me-2"></i>Confirm Delete</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body fs-13 text-muted">
+        Are you sure you want to delete <strong id="deleteItemName">this record</strong>? This is a simulated demo action.
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-sm btn-danger" id="confirmDeleteActionBtn">Delete</button>
+      </div>
+    </div>
+  </div>
+</div>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/apexcharts@3.49.2/dist/apexcharts.min.js"></script>
+  <script src="../../assets/js/demo-data.js"></script>
+  <script src="../../assets/js/navigation.js"></script>
+  <script src="../../assets/js/app.js"></script>
+  <script src="../../assets/js/charts.js"></script>
+  <script src="../../assets/js/forms.js"></script>
+  <script src="../../assets/js/tables.js"></script>
+</body>
+</html>
