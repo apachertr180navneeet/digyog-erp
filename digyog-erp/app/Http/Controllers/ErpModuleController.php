@@ -151,4 +151,64 @@ class ErpModuleController extends Controller
         $employee = $user->employee();
         return view('modules.profile', compact('user', 'employee'));
     }
+
+    public function updateProfile(Request $request)
+    {
+        $user = Auth::user();
+        $data = $request->validate([
+            'name' => 'required|string|max:120',
+            'email' => 'required|email|max:150|unique:users,email,' . $user->id,
+            'phone' => 'nullable|string|max:30',
+            'emergency_contact' => 'nullable|string|max:30',
+            'address' => 'nullable|string|max:500',
+            'skills' => 'nullable|string|max:500',
+        ]);
+
+        DB::table('users')->where('id', $user->id)->update([
+            'name' => $data['name'],
+            'email' => $data['email'],
+            'updated_at' => now(),
+        ]);
+
+        $employee = $user->employee();
+        if ($employee) {
+            $parts = preg_split('/\s+/', trim($data['name']), 2);
+            DB::table('employees')->where('id', $employee->id)->update([
+                'first_name' => $parts[0] ?? $data['name'],
+                'last_name' => $parts[1] ?? '',
+                'phone' => $data['phone'] ?? null,
+                'emergency_contact' => $data['emergency_contact'] ?? null,
+                'address' => $data['address'] ?? null,
+                'skills' => $data['skills'] ?? null,
+                'updated_at' => now(),
+            ]);
+        }
+
+        DB::table('audit_logs')->insert([
+            'user_id' => $user->id,
+            'module' => 'Profile',
+            'action' => 'Profile Updated',
+            'description' => $data['email'] . ' updated profile details.',
+            'ip_address' => $request->ip(),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        return back()->with('success', 'Profile updated successfully!');
+    }
+
+    public function updatePassword(Request $request)
+    {
+        $user = Auth::user();
+        $data = $request->validate([
+            'current_password' => 'required|current_password',
+            'password' => 'required|string|min:6|confirmed',
+        ]);
+
+        DB::table('users')->where('id', $user->id)->update([
+            'password' => \Illuminate\Support\Facades\Hash::make($data['password']),
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('success', 'Password changed successfully!');
+    }
 }

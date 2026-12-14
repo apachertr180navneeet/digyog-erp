@@ -77,4 +77,6 @@ Route::middleware('auth')->group(function () {
     Route::get('/notifications', [ErpModuleController::class, 'notifications'])->name('notifications.index');
     Route::get('/settings', [ErpModuleController::class, 'settings'])->name('settings.index');
     Route::get('/profile', [ErpModuleController::class, 'profile'])->name('profile.index');
+    Route::post('/profile', [ErpModuleController::class, 'updateProfile'])->name('profile.update');
+    Route::post('/profile/password', [ErpModuleController::class, 'updatePassword'])->name('profile.password');
 });
