@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>@yield('title', 'Dashboard') — Digyog ERP</title>
+  <link rel="icon" type="image/svg+xml" href="{{ asset('assets/images/logo.svg') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="{{ asset('assets/css/style.css') }}" rel="stylesheet">
+  <link href="{{ asset('assets/css/components.css') }}" rel="stylesheet">
+  <link href="{{ asset('assets/css/responsive.css') }}" rel="stylesheet">
+</head>
+<body>
+  <div class="erp-wrapper">
+    <!-- Sidebar -->
+    <aside class="erp-sidebar" id="erpSidebar">
+      <a href="{{ route('dashboard') }}" class="sidebar-brand text-decoration-none">
+        <img src="{{ asset('assets/images/logo.svg') }}" alt="Digyog Logo">
+        <div class="sidebar-brand-text">
+          <strong>Digyog ERP</strong>
+          <span>Laravel + MySQL</span>
+        </div>
+      </a>
+      <div class="sidebar-scroll">
+        <ul class="sidebar-nav">
+          <div class="sidebar-section-label">Core</div>
+          <li class="sidebar-item"><a href="{{ route('dashboard') }}" class="sidebar-link {{ request()->routeIs('dashboard') ? 'active' : '' }}"><i class="bi bi-grid-1x2-fill nav-icon"></i><span>Dashboard</span></a></li>
+
+          <div class="sidebar-section-label">People &amp; HR</div>
+          <li class="sidebar-item"><a href="{{ route('employees.index') }}" class="sidebar-link {{ request()->routeIs('employees.*') ? 'active' : '' }}"><i class="bi bi-people-fill nav-icon"></i><span>Employees</span></a></li>
+          <li class="sidebar-item"><a href="{{ route('attendance.index') }}" class="sidebar-link {{ request()->routeIs('attendance.*') ? 'active' : '' }}"><i class="bi bi-clock-history nav-icon"></i><span>Attendance</span></a></li>
+
+          <div class="sidebar-section-label">Delivery</div>
+          <li class="sidebar-item"><a href="{{ route('projects.index') }}" class="sidebar-link {{ request()->routeIs('projects.*') ? 'active' : '' }}"><i class="bi bi-kanban-fill nav-icon"></i><span>Projects</span></a></li>
+          <li class="sidebar-item"><a href="{{ route('teams.index') }}" class="sidebar-link {{ request()->routeIs('teams.*') ? 'active' : '' }}"><i class="bi bi-diagram-3-fill nav-icon"></i><span>Teams</span></a></li>
+          <li class="sidebar-item"><a href="{{ route('tasks.index') }}" class="sidebar-link {{ request()->routeIs('tasks.index') ? 'active' : '' }}"><i class="bi bi-check2-square nav-icon"></i><span>Tasks</span></a></li>
+          <li class="sidebar-item"><a href="{{ route('tasks.kanban') }}" class="sidebar-link {{ request()->routeIs('tasks.kanban') ? 'active' : '' }}"><i class="bi bi-columns-gap nav-icon"></i><span>Kanban Board</span></a></li>
+          <li class="sidebar-item"><a href="{{ route('time-tracking.index') }}" class="sidebar-link {{ request()->routeIs('time-tracking.*') ? 'active' : '' }}"><i class="bi bi-stopwatch-fill nav-icon"></i><span>Time Tracking</span></a></li>
+          <li class="sidebar-item"><a href="{{ route('daily-reports.index') }}" class="sidebar-link {{ request()->routeIs('daily-reports.*') ? 'active' : '' }}"><i class="bi bi-journal-text nav-icon"></i><span>Daily Reports</span></a></li>
+
+          <div class="sidebar-section-label">HR &amp; Finance</div>
+          <li class="sidebar-item"><a href="{{ route('leaves.index') }}" class="sidebar-link {{ request()->routeIs('leaves.*') ? 'active' : '' }}"><i class="bi bi-calendar2-minus-fill nav-icon"></i><span>Leaves</span></a></li>
+          <li class="sidebar-item"><a href="{{ route('payroll.index') }}" class="sidebar-link {{ request()->routeIs('payroll.*') ? 'active' : '' }}"><i class="bi bi-cash-stack nav-icon"></i><span>Payroll</span></a></li>
+
+          <div class="sidebar-section-label">Insights &amp; System</div>
+          <li class="sidebar-item"><a href="{{ route('performance.index') }}" class="sidebar-link {{ request()->routeIs('performance.*') ? 'active' : '' }}"><i class="bi bi-graph-up-arrow nav-icon"></i><span>Performance</span></a></li>
+          <li class="sidebar-item"><a href="{{ route('calendar.index') }}" class="sidebar-link {{ request()->routeIs('calendar.*') ? 'active' : '' }}"><i class="bi bi-calendar3 nav-icon"></i><span>Calendar</span></a></li>
+          <li class="sidebar-item"><a href="{{ route('reports.index') }}" class="sidebar-link {{ request()->routeIs('reports.*') ? 'active' : '' }}"><i class="bi bi-file-earmark-bar-graph-fill nav-icon"></i><span>Reports</span></a></li>
+          <li class="sidebar-item"><a href="{{ route('notifications.index') }}" class="sidebar-link {{ request()->routeIs('notifications.*') ? 'active' : '' }}"><i class="bi bi-bell-fill nav-icon"></i><span>Notifications</span></a></li>
+          <li class="sidebar-item"><a href="{{ route('settings.index') }}" class="sidebar-link {{ request()->routeIs('settings.*') ? 'active' : '' }}"><i class="bi bi-gear-fill nav-icon"></i><span>Settings</span></a></li>
+          <li class="sidebar-item"><a href="{{ route('profile.index') }}" class="sidebar-link {{ request()->routeIs('profile.*') ? 'active' : '' }}"><i class="bi bi-person-circle nav-icon"></i><span>My Profile</span></a></li>
+        </ul>
+      </div>
+      <div class="sidebar-footer">
+        <i class="bi bi-database-check text-success"></i>
+        <span>DB: digiyogerp (MySQL)</span>
+      </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <!-- Main Area -->
+    <div class="erp-main">
+      <header class="erp-topbar">
+        <div class="topbar-left">
+          <button class="topbar-icon-btn" id="sidebarToggleBtn" type="button"><i class="bi bi-list fs-5"></i></button>
+          <div class="topbar-search d-none d-md-block">
+            <i class="bi bi-search"></i>
+            <input type="search" id="globalSearchInput" class="form-control form-control-sm" placeholder="Search tables, employees, tasks...">
+          </div>
+          <span class="demo-pill d-none d-xl-inline-flex"><i class="bi bi-database-fill-check"></i> Connected: MySQL (digiyogerp)</span>
+        </div>
+        <div class="topbar-right">
+          <button class="topbar-icon-btn" id="themeToggleBtn" type="button" title="Toggle Light/Dark Mode"><i class="bi bi-moon-stars"></i></button>
+          <a href="{{ route('notifications.index') }}" class="topbar-icon-btn" title="Notifications">
+            <i class="bi bi-bell"></i>
+            <span class="topbar-badge">{{ \Illuminate\Support\Facades\DB::table('app_notifications')->where('is_read', false)->count() }}</span>
+          </a>
+          <div class="dropdown">
+            <button class="btn btn-sm d-flex align-items-center gap-2 border-0 p-1" data-bs-toggle="dropdown">
+              <span class="avatar avatar-sm" style="background:var(--dyg-primary-gradient);">{{ strtoupper(substr(auth()->user()->name, 0, 2)) }}</span>
+              <div class="text-start d-none d-sm-block" style="line-height:1.15;">
+                <div class="fs-13 fw-600">{{ auth()->user()->name }}</div>
+                <div class="fs-11 text-muted">{{ auth()->user()->roleName() }}</div>
+              </div>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+              <li><a class="dropdown-item" href="{{ route('profile.index') }}"><i class="bi bi-person me-2"></i>My Profile</a></li>
+              <li><a class="dropdown-item" href="{{ route('settings.index') }}"><i class="bi bi-gear me-2"></i>Settings</a></li>
+              <li><hr class="dropdown-divider"></li>
+              <li class="px-3 py-1 fs-11 text-muted">Quick Switch Role</li>
+              <li><a class="dropdown-item" href="{{ route('demo.login','admin') }}">Admin</a></li>
+              <li><a class="dropdown-item" href="{{ route('demo.login','hr') }}">HR Manager</a></li>
+              <li><a class="dropdown-item" href="{{ route('demo.login','manager') }}">Project Manager</a></li>
+              <li><a class="dropdown-item" href="{{ route('demo.login','employee') }}">Employee</a></li>
+              <li><hr class="dropdown-divider"></li>
+              <li>
+                <form method="POST" action="{{ route('logout') }}">@csrf
+                  <button class="dropdown-item text-danger" type="submit"><i class="bi bi-box-arrow-right me-2"></i>Logout</button>
+                </form>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </header>
+
+      <main class="erp-content">
+        @if(session('success'))
+          <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm mb-3"><i class="bi bi-check-circle-fill me-2"></i>{{ session('success') }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+        @endif
+        @if(session('error'))
+          <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm mb-3"><i class="bi bi-exclamation-triangle-fill me-2"></i>{{ session('error') }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+        @endif
+        @if($errors->any())
+          <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm mb-3"><ul class="mb-0">@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul><button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+        @endif
+
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">@yield('title', 'Dashboard')</h1>
+            <p class="page-subtitle">@yield('subtitle', 'Digyog IT Solutions Pvt. Ltd. — Internal ERP')</p>
+          </div>
+          <div class="d-flex flex-wrap gap-2 no-print">@yield('actions')</div>
+        </div>
+
+        @yield('content')
+      </main>
+
+      <footer class="erp-footer">
+        <div>© 2026 <strong>Digyog IT Solutions Pvt. Ltd.</strong> • Laravel {{ app()->version() }} + MySQL</div>
+        <div>Timezone: <strong>Asia/Kolkata (IST)</strong> • Currency: <strong>INR (₹)</strong> • DB: <strong>digiyogerp</strong></div>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom App Bar -->
+  <nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
+    <a href="{{ route('dashboard') }}" class="{{ request()->routeIs('dashboard') ? 'active' : '' }}"><i class="bi bi-grid-1x2-fill"></i><span>Home</span></a>
+    <a href="{{ route('tasks.kanban') }}" class="{{ request()->routeIs('tasks.*') ? 'active' : '' }}"><i class="bi bi-kanban-fill"></i><span>Tasks</span></a>
+    <a href="{{ route('attendance.index') }}" class="{{ request()->routeIs('attendance.*') ? 'active' : '' }}"><i class="bi bi-clock-fill"></i><span>Attend</span></a>
+    <a href="{{ route('leaves.index') }}" class="{{ request()->routeIs('leaves.*') ? 'active' : '' }}"><i class="bi bi-calendar2-check-fill"></i><span>Leaves</span></a>
+    <button type="button" id="mobileBottomMenuBtn"><i class="bi bi-list"></i><span>Menu</span></button>
+  </nav>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/apexcharts@3.49.2/dist/apexcharts.min.js"></script>
+  <script src="{{ asset('assets/js/navigation.js') }}"></script>
+  <script src="{{ asset('assets/js/app.js') }}"></script>
+  <script src="{{ asset('assets/js/charts.js') }}"></script>
+  <script src="{{ asset('assets/js/forms.js') }}"></script>
+  <script src="{{ asset('assets/js/tables.js') }}"></script>
+  @stack('scripts')
+</body>
+</html>

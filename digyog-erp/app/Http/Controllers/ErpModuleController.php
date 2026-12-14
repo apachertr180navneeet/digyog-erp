@@ -1,0 +1,154 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+
+class ErpModuleController extends Controller
+{
+    public function teams()
+    {
+        $teams = DB::table('teams')
+            ->leftJoin('departments', 'teams.department_id', '=', 'departments.id')
+            ->leftJoin('employees', 'teams.leader_id', '=', 'employees.id')
+            ->select('teams.*', 'departments.name as dept_name', DB::raw("CONCAT(employees.first_name,' ',employees.last_name) as lead_name"))
+            ->get();
+        return view('modules.teams', compact('teams'));
+    }
+
+    public function timeTracking()
+    {
+        $entries = DB::table('time_entries')
+            ->join('employees', 'time_entries.employee_id', '=', 'employees.id')
+            ->join('projects', 'time_entries.project_id', '=', 'projects.id')
+            ->leftJoin('tasks', 'time_entries.task_id', '=', 'tasks.id')
+            ->select('time_entries.*', 'employees.first_name', 'employees.last_name', 'projects.code as project_code', 'tasks.code as task_code')
+            ->orderByDesc('time_entries.id')->get();
+        $projects = DB::table('projects')->get();
+        $tasks = DB::table('tasks')->get();
+        return view('modules.time-tracking', compact('entries', 'projects', 'tasks'));
+    }
+
+    public function storeTimeEntry(Request $request)
+    {
+        $emp = Auth::user()->employee();
+        $data = $request->validate([
+            'project_id' => 'required|exists:projects,id',
+            'task_id' => 'nullable|exists:tasks,id',
+            'work_date' => 'required|date',
+            'hours' => 'required|numeric|min:0.25|max:24',
+            'notes' => 'required|string|max:300',
+        ]);
+        DB::table('time_entries')->insert([
+            'employee_id' => $emp->id,
+            'project_id' => $data['project_id'],
+            'task_id' => $data['task_id'] ?? null,
+            'work_date' => $data['work_date'],
+            'duration_minutes' => (int) round($data['hours'] * 60),
+            'source' => 'Manual',
+            'is_billable' => true,
+            'notes' => $data['notes'],
+            'approval_status' => 'Pending',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        return back()->with('success', 'Manual time entry logged for manager approval.');
+    }
+
+    public function dailyReports()
+    {
+        $reports = DB::table('daily_reports')
+            ->join('employees', 'daily_reports.employee_id', '=', 'employees.id')
+            ->leftJoin('projects', 'daily_reports.project_id', '=', 'projects.id')
+            ->select('daily_reports.*', 'employees.first_name', 'employees.last_name', 'employees.employee_code', 'projects.code as project_code')
+            ->orderByDesc('daily_reports.id')->get();
+        $projects = DB::table('projects')->get();
+        return view('modules.daily-reports', compact('reports', 'projects'));
+    }
+
+    public function storeDailyReport(Request $request)
+    {
+        $emp = Auth::user()->employee();
+        $data = $request->validate([
+            'project_id' => 'nullable|exists:projects,id',
+            'report_date' => 'required|date',
+            'work_completed' => 'required|string',
+            'pending_work' => 'nullable|string',
+            'blockers' => 'nullable|string',
+            'next_day_plan' => 'nullable|string',
+            'hours_spent' => 'required|numeric|min:0.5|max:24',
+        ]);
+        DB::table('daily_reports')->updateOrInsert(
+            ['employee_id' => $emp->id, 'report_date' => $data['report_date']],
+            [
+                'project_id' => $data['project_id'] ?? null,
+                'work_completed' => $data['work_completed'],
+                'pending_work' => $data['pending_work'] ?? null,
+                'blockers' => $data['blockers'] ?? null,
+                'next_day_plan' => $data['next_day_plan'] ?? null,
+                'hours_spent' => $data['hours_spent'],
+                'status' => 'Submitted',
+                'updated_at' => now(), 'created_at' => now(),
+            ]
+        );
+        return back()->with('success', 'Daily work report saved!');
+    }
+
+    public function performance()
+    {
+        $weights = DB::table('efficiency_weights')->get();
+        $employees = DB::table('employees')->leftJoin('departments', 'employees.department_id', '=', 'departments.id')
+            ->select('employees.*', 'departments.name as dept_name')->get();
+        return view('modules.performance', compact('weights', 'employees'));
+    }
+
+    public function updateWeights(Request $request)
+    {
+        $vals = $request->input('weights', []);
+        $sum = array_sum(array_map('intval', $vals));
+        if ($sum !== 100) {
+            return back()->with('error', "Efficiency weights must total exactly 100% (got {$sum}%).");
+        }
+        foreach ($vals as $key => $pct) {
+            DB::table('efficiency_weights')->where('metric_key', $key)->update(['weight_percent' => (int) $pct, 'updated_at' => now()]);
+        }
+        return back()->with('success', 'Efficiency weights updated (Total = 100%).');
+    }
+
+    public function calendar()
+    {
+        $events = DB::table('calendar_events')->orderBy('start_date')->get();
+        $holidays = DB::table('public_holidays')->orderBy('holiday_date')->get();
+        return view('modules.calendar', compact('events', 'holidays'));
+    }
+
+    public function reports()
+    {
+        return view('modules.reports');
+    }
+
+    public function notifications()
+    {
+        $notifications = DB::table('app_notifications')->orderByDesc('id')->get();
+        return view('modules.notifications', compact('notifications'));
+    }
+
+    public function settings()
+    {
+        $settings = DB::table('settings')->get();
+        $departments = DB::table('departments')->get();
+        $holidays = DB::table('public_holidays')->get();
+        $auditLogs = DB::table('audit_logs')->leftJoin('users', 'audit_logs.user_id', '=', 'users.id')
+            ->select('audit_logs.*', 'users.email')->orderByDesc('audit_logs.id')->limit(20)->get();
+        return view('modules.settings', compact('settings', 'departments', 'holidays', 'auditLogs'));
+    }
+
+    public function profile()
+    {
+        $user = Auth::user();
+        $employee = $user->employee();
+        return view('modules.profile', compact('user', 'employee'));
+    }
+}
