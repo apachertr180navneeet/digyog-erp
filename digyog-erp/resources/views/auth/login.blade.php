@@ -40,7 +40,7 @@
           @csrf
           <div class="mb-3">
             <label class="form-label">Work Email</label>
-            <input type="email" name="email" class="form-control" value="{{ old('email', 'aarav.sharma@digyog.in') }}" required>
+            <input type="email" name="email" class="form-control" value="{{ old('email', 'admin@digyog.in') }}" required>
           </div>
           <div class="mb-3">
             <label class="form-label">Password</label>

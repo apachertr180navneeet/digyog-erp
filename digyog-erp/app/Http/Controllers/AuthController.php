@@ -44,11 +44,7 @@ class AuthController extends Controller
     public function demoLogin(string $role)
     {
         $emails = [
-            'admin' => 'aarav.sharma@digyog.in',
-            'hr' => 'priya.nair@digyog.in',
-            'manager' => 'rohan.deshmukh@digyog.in',
-            'team-leader' => 'vikram.kulkarni@digyog.in',
-            'employee' => 'arjun.mehta@digyog.in',
+            'admin' => 'admin@digyog.in',
         ];
         $email = $emails[$role] ?? $emails['admin'];
         $user = User::where('email', $email)->firstOrFail();
