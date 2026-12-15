@@ -57,6 +57,9 @@
           @if(auth()->user()->hasPermission('tasks.view'))
           <li class="sidebar-item"><a href="{{ route('tasks.index') }}" class="sidebar-link {{ request()->routeIs('tasks.index') ? 'active' : '' }}"><i class="bi bi-check2-square nav-icon"></i><span>Tasks</span></a></li>
           @endif
+          @if(auth()->user()->hasPermission('tasks.manage'))
+          <li class="sidebar-item"><a href="{{ route('task-categories.index') }}" class="sidebar-link {{ request()->routeIs('task-categories.*') ? 'active' : '' }}"><i class="bi bi-tags-fill nav-icon"></i><span>Task Categories</span></a></li>
+          @endif
           @if(auth()->user()->hasPermission('tasks.kanban'))
           <li class="sidebar-item"><a href="{{ route('tasks.kanban') }}" class="sidebar-link {{ request()->routeIs('tasks.kanban') ? 'active' : '' }}"><i class="bi bi-columns-gap nav-icon"></i><span>Kanban Board</span></a></li>
           @endif

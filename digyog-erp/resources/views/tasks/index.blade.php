@@ -131,7 +131,12 @@
                   <span class="tbl-entity-icon"><i class="bi bi-check2-square"></i></span>
                   <div>
                     <div class="fw-600" style="line-height:1.25;">{{ $t->title }}</div>
-                    <div class="fs-11 text-muted">{{ $t->project_code }} • {{ $t->project_name }}</div>
+                    <div class="fs-11 text-muted d-flex flex-wrap align-items-center gap-1">
+                      <span>{{ $t->project_code }} • {{ $t->project_name }}</span>
+                      @if($t->category_name)
+                        <span class="badge rounded-pill" style="background:{{ $t->category_color ?? '#2563EB' }};color:#fff;font-size:10px;padding:2px 7px;">{{ $t->category_name }}</span>
+                      @endif
+                    </div>
                   </div>
                 </div>
               </td>
@@ -227,10 +232,11 @@
                       <div class="col-md-4"><label class="form-label required">Task Code</label><input type="text" name="code" class="form-control" value="{{ $t->code }}" required></div>
                       <div class="col-md-8"><label class="form-label required">Task Title</label><input type="text" name="title" class="form-control" value="{{ $t->title }}" required></div>
                       <div class="col-md-6"><label class="form-label required">Project</label><select name="project_id" class="form-select" required>@foreach($projects as $p)<option value="{{ $p->id }}" @selected($t->project_id == $p->id)>{{ $p->code }} — {{ $p->name }}</option>@endforeach</select></div>
+                      <div class="col-md-6"><label class="form-label">Category</label><select name="category_id" class="form-select"><option value="">No category</option>@foreach($categories as $cat)<option value="{{ $cat->id }}" @selected($t->category_id == $cat->id)>{{ $cat->name }}</option>@endforeach</select></div>
                       <div class="col-md-6"><label class="form-label">Assignee</label><select name="assignee_id" class="form-select"><option value="">Unassigned</option>@foreach($employees as $e)<option value="{{ $e->id }}" @selected($t->assignee_id == $e->id)>{{ $e->first_name }} {{ $e->last_name }}</option>@endforeach</select></div>
-                      <div class="col-md-4"><label class="form-label required">Priority</label><select name="priority" class="form-select" required>@foreach(['Low','Medium','High','Critical'] as $pr)<option @selected($t->priority===$pr)>{{ $pr }}</option>@endforeach</select></div>
-                      <div class="col-md-4"><label class="form-label required">Status</label><select name="status" class="form-select" required>@foreach(['Backlog','To Do','In Progress','In Review','Testing','Completed','Overdue','On Hold'] as $st)<option @selected($t->status===$st)>{{ $st }}</option>@endforeach</select></div>
-                      <div class="col-md-4"><label class="form-label">Due Date</label><input type="date" name="due_date" class="form-control" value="{{ $t->due_date }}"></div>
+                      <div class="col-md-6"><label class="form-label">Due Date</label><input type="date" name="due_date" class="form-control" value="{{ $t->due_date }}"></div>
+                      <div class="col-md-6"><label class="form-label required">Priority</label><select name="priority" class="form-select" required>@foreach(['Low','Medium','High','Critical'] as $pr)<option @selected($t->priority===$pr)>{{ $pr }}</option>@endforeach</select></div>
+                      <div class="col-md-6"><label class="form-label required">Status</label><select name="status" class="form-select" required>@foreach(['Backlog','To Do','In Progress','In Review','Testing','Completed','Overdue','On Hold'] as $st)<option @selected($t->status===$st)>{{ $st }}</option>@endforeach</select></div>
                       <div class="col-12"><label class="form-label">Description</label><textarea name="description" class="form-control" rows="2">{{ $t->description }}</textarea></div>
                     </div>
                     <div class="modal-footer">
@@ -280,10 +286,17 @@
             <div class="col-md-4"><label class="form-label required">Task Code</label><input type="text" name="code" class="form-control" value="{{ $nextCode }}" placeholder="TSK-201" required></div>
             <div class="col-md-8"><label class="form-label required">Task Title</label><input type="text" name="title" class="form-control" placeholder="e.g. Build Attendance Report Export" required></div>
             <div class="col-md-6"><label class="form-label required">Project</label><select name="project_id" class="form-select" required><option value="">Select project</option>@foreach($projects as $p)<option value="{{ $p->id }}">{{ $p->code }} — {{ $p->name }}</option>@endforeach</select></div>
+            <div class="col-md-6">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <label class="form-label mb-0">Category</label>
+                <a href="{{ route('task-categories.index') }}" class="fs-11 fw-600">+ Manage</a>
+              </div>
+              <select name="category_id" class="form-select"><option value="">Select category</option>@foreach($categories as $cat)<option value="{{ $cat->id }}">{{ $cat->name }}</option>@endforeach</select>
+            </div>
             <div class="col-md-6"><label class="form-label">Assignee</label><select name="assignee_id" class="form-select"><option value="">Unassigned</option>@foreach($employees as $e)<option value="{{ $e->id }}">{{ $e->first_name }} {{ $e->last_name }} ({{ $e->employee_code }})</option>@endforeach</select></div>
-            <div class="col-md-4"><label class="form-label required">Priority</label><select name="priority" class="form-select" required><option>Low</option><option selected>Medium</option><option>High</option><option>Critical</option></select></div>
-            <div class="col-md-4"><label class="form-label required">Status</label><select name="status" class="form-select" required><option>Backlog</option><option selected>To Do</option><option>In Progress</option><option>In Review</option><option>Testing</option><option>Completed</option><option>On Hold</option></select></div>
-            <div class="col-md-4"><label class="form-label">Due Date</label><input type="date" name="due_date" class="form-control"></div>
+            <div class="col-md-6"><label class="form-label">Due Date</label><input type="date" name="due_date" class="form-control"></div>
+            <div class="col-md-6"><label class="form-label required">Priority</label><select name="priority" class="form-select" required><option>Low</option><option selected>Medium</option><option>High</option><option>Critical</option></select></div>
+            <div class="col-md-6"><label class="form-label required">Status</label><select name="status" class="form-select" required><option>Backlog</option><option selected>To Do</option><option>In Progress</option><option>In Review</option><option>Testing</option><option>Completed</option><option>On Hold</option></select></div>
             <div class="col-12"><label class="form-label">Description</label><textarea name="description" class="form-control" rows="2" placeholder="Task scope and acceptance criteria..."></textarea></div>
           </div>
           <div class="modal-footer">

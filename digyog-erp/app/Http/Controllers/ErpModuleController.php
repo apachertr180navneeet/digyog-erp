@@ -21,25 +21,120 @@ class ErpModuleController extends Controller
 
     public function timeTracking()
     {
-        $entries = DB::table('time_entries')
+        $user = Auth::user();
+        $emp = $user->employee();
+        $isEmployee = $user->roleSlug() === 'employee';
+        $today = Carbon::today('Asia/Kolkata')->toDateString();
+        $weekStart = Carbon::now('Asia/Kolkata')->startOfWeek()->toDateString();
+
+        $q = DB::table('time_entries')
             ->join('employees', 'time_entries.employee_id', '=', 'employees.id')
             ->join('projects', 'time_entries.project_id', '=', 'projects.id')
             ->leftJoin('tasks', 'time_entries.task_id', '=', 'tasks.id')
-            ->select('time_entries.*', 'employees.first_name', 'employees.last_name', 'projects.code as project_code', 'tasks.code as task_code')
-            ->orderByDesc('time_entries.id')->get();
-        $projects = DB::table('projects')->get();
-        $tasks = DB::table('tasks')->get();
-        return view('modules.time-tracking', compact('entries', 'projects', 'tasks'));
+            ->select(
+                'time_entries.*',
+                'employees.first_name',
+                'employees.last_name',
+                'employees.avatar_color',
+                'projects.code as project_code',
+                'projects.name as project_name',
+                'tasks.code as task_code',
+                'tasks.title as task_title'
+            );
+
+        if ($isEmployee) {
+            $emp ? $q->where('time_entries.employee_id', $emp->id) : $q->whereRaw('1 = 0');
+        }
+        $entries = $q->orderByDesc('time_entries.id')->get();
+
+        $runningEntry = $emp
+            ? DB::table('time_entries')
+                ->join('projects', 'time_entries.project_id', '=', 'projects.id')
+                ->leftJoin('tasks', 'time_entries.task_id', '=', 'tasks.id')
+                ->where('time_entries.employee_id', $emp->id)
+                ->where('time_entries.is_running', true)
+                ->select('time_entries.*', 'projects.code as project_code', 'projects.name as project_name', 'tasks.code as task_code')
+                ->first()
+            : null;
+
+        $stats = [
+            'today_mins' => (int) $entries->where('work_date', $today)->sum('duration_minutes'),
+            'week_mins' => (int) $entries->where('work_date', '>=', $weekStart)->sum('duration_minutes'),
+            'billable_count' => $entries->where('is_billable', true)->count(),
+            'pending_count' => $entries->where('approval_status', 'Pending')->count(),
+        ];
+
+        $projects = DB::table('projects')->orderBy('name')->get();
+        $tasks = DB::table('tasks')->orderByDesc('id')->get();
+        return view('modules.time-tracking', compact('entries', 'projects', 'tasks', 'emp', 'runningEntry', 'stats'));
+    }
+
+    public function startTimer(Request $request)
+    {
+        $emp = Auth::user()->employee();
+        if (!$emp) return back()->with('error', 'No employee profile linked to this user.');
+
+        if (DB::table('time_entries')->where('employee_id', $emp->id)->where('is_running', true)->exists()) {
+            return back()->with('error', 'Only one active timer is allowed per employee.');
+        }
+
+        $data = $request->validate([
+            'project_id' => 'required|exists:projects,id',
+            'task_id' => 'nullable|exists:tasks,id',
+        ]);
+
+        $nowUtc = Carbon::now('UTC');
+        DB::table('time_entries')->insert([
+            'employee_id' => $emp->id,
+            'project_id' => $data['project_id'],
+            'task_id' => $data['task_id'] ?? null,
+            'work_date' => $nowUtc->copy()->setTimezone('Asia/Kolkata')->toDateString(),
+            'started_at' => $nowUtc,
+            'duration_minutes' => 0,
+            'source' => 'Timer',
+            'is_running' => true,
+            'is_billable' => true,
+            'notes' => 'Live timer session',
+            'approval_status' => 'Pending',
+            'created_at' => $nowUtc,
+            'updated_at' => $nowUtc,
+        ]);
+
+        return back()->with('success', 'Work timer started!');
+    }
+
+    public function stopTimer(int $id)
+    {
+        $entry = DB::table('time_entries')->where('id', $id)->where('is_running', true)->first();
+        if (!$entry) return back()->with('error', 'No running timer found.');
+
+        $nowUtc = Carbon::now('UTC');
+        $mins = max(1, (int) Carbon::parse($entry->started_at)->diffInMinutes($nowUtc));
+        DB::table('time_entries')->where('id', $id)->update([
+            'ended_at' => $nowUtc,
+            'duration_minutes' => $mins,
+            'is_running' => false,
+            'updated_at' => $nowUtc,
+        ]);
+
+        if ($entry->task_id) {
+            DB::table('tasks')->where('id', $entry->task_id)->increment('actual_hours', round($mins / 60, 2));
+        }
+
+        return back()->with('success', "Timer stopped! Logged {$mins} minute(s) to timesheet.");
     }
 
     public function storeTimeEntry(Request $request)
     {
         $emp = Auth::user()->employee();
+        if (!$emp) return back()->with('error', 'No employee profile linked to this user.');
+
         $data = $request->validate([
             'project_id' => 'required|exists:projects,id',
             'task_id' => 'nullable|exists:tasks,id',
             'work_date' => 'required|date',
             'hours' => 'required|numeric|min:0.25|max:24',
+            'is_billable' => 'nullable|boolean',
             'notes' => 'required|string|max:300',
         ]);
         DB::table('time_entries')->insert([
@@ -49,12 +144,18 @@ class ErpModuleController extends Controller
             'work_date' => $data['work_date'],
             'duration_minutes' => (int) round($data['hours'] * 60),
             'source' => 'Manual',
-            'is_billable' => true,
+            'is_billable' => $request->boolean('is_billable', true),
             'notes' => $data['notes'],
             'approval_status' => 'Pending',
             'created_at' => now(), 'updated_at' => now(),
         ]);
         return back()->with('success', 'Manual time entry logged for manager approval.');
+    }
+
+    public function destroyTimeEntry(int $id)
+    {
+        DB::table('time_entries')->where('id', $id)->delete();
+        return back()->with('success', 'Time entry deleted.');
     }
 
     public function dailyReports()

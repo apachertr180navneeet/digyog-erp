@@ -57,6 +57,15 @@ Route::middleware('auth')->group(function () {
 
     Route::post('/employment-types', [MasterController::class, 'storeEmploymentType'])->middleware('permission:employees.create|employees.edit')->name('employment-types.store');
 
+    // Task Categories Master
+    Route::middleware('permission:tasks.manage')->group(function () {
+        Route::get('/task-categories', [MasterController::class, 'taskCategories'])->name('task-categories.index');
+        Route::post('/task-categories', [MasterController::class, 'storeTaskCategory'])->name('task-categories.store');
+        Route::put('/task-categories/{id}', [MasterController::class, 'updateTaskCategory'])->name('task-categories.update');
+        Route::post('/task-categories/{id}/toggle-status', [MasterController::class, 'toggleTaskCategory'])->name('task-categories.toggle');
+        Route::delete('/task-categories/{id}', [MasterController::class, 'destroyTaskCategory'])->name('task-categories.destroy');
+    });
+
     // Attendance (Enforced Server Rules)
     Route::middleware('permission:attendance.view|attendance.mark')->group(function () {
         Route::get('/attendance', [AttendanceController::class, 'index'])->name('attendance.index');
@@ -91,6 +100,9 @@ Route::middleware('auth')->group(function () {
     Route::middleware('permission:time_tracking.view')->group(function () {
         Route::get('/time-tracking', [ErpModuleController::class, 'timeTracking'])->name('time-tracking.index');
         Route::post('/time-tracking', [ErpModuleController::class, 'storeTimeEntry'])->name('time-tracking.store');
+        Route::post('/time-tracking/start', [ErpModuleController::class, 'startTimer'])->name('time-tracking.start');
+        Route::post('/time-tracking/{id}/stop', [ErpModuleController::class, 'stopTimer'])->name('time-tracking.stop');
+        Route::delete('/time-tracking/{id}', [ErpModuleController::class, 'destroyTimeEntry'])->name('time-tracking.destroy');
     });
     Route::middleware('permission:daily_reports.view')->group(function () {
         Route::get('/daily-reports', [ErpModuleController::class, 'dailyReports'])->name('daily-reports.index');

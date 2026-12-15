@@ -201,4 +201,75 @@ class MasterController extends Controller
         }
         return back()->with('success', "Employment type '{$name}' added!");
     }
+
+    /* ======================== TASK CATEGORIES ======================== */
+    public function taskCategories()
+    {
+        $categories = DB::table('task_categories')
+            ->select(
+                'task_categories.*',
+                DB::raw('(SELECT COUNT(*) FROM tasks WHERE tasks.category_id = task_categories.id) as tasks_count')
+            )
+            ->orderBy('task_categories.name')
+            ->get();
+
+        $nextCode = 'CAT-' . str_pad(DB::table('task_categories')->count() + 1, 2, '0', STR_PAD_LEFT);
+        return view('masters.task-categories', compact('categories', 'nextCode'));
+    }
+
+    public function storeTaskCategory(Request $request)
+    {
+        $data = $request->validate([
+            'code' => 'required|string|max:20|unique:task_categories,code',
+            'name' => 'required|string|max:80|unique:task_categories,name',
+            'color' => 'nullable|string|max:20',
+        ]);
+        $code = strtoupper(trim($data['code']));
+        $name = trim($data['name']);
+        $color = $data['color'] ?? '#2563EB';
+
+        $id = DB::table('task_categories')->insertGetId([
+            'code' => $code,
+            'name' => $name,
+            'color' => $color,
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'id' => $id, 'code' => $code, 'name' => $name, 'color' => $color]);
+        }
+        return back()->with('success', "Task category '{$name}' added!");
+    }
+
+    public function updateTaskCategory(Request $request, int $id)
+    {
+        $data = $request->validate([
+            'code' => 'required|string|max:20|unique:task_categories,code,' . $id,
+            'name' => 'required|string|max:80|unique:task_categories,name,' . $id,
+            'color' => 'nullable|string|max:20',
+        ]);
+        DB::table('task_categories')->where('id', $id)->update([
+            'code' => strtoupper(trim($data['code'])),
+            'name' => trim($data['name']),
+            'color' => $data['color'] ?? '#2563EB',
+            'updated_at' => now(),
+        ]);
+        return back()->with('success', 'Task category updated!');
+    }
+
+    public function toggleTaskCategory(int $id)
+    {
+        $cat = DB::table('task_categories')->where('id', $id)->firstOrFail();
+        $next = !$cat->is_active;
+        DB::table('task_categories')->where('id', $id)->update(['is_active' => $next, 'updated_at' => now()]);
+        return back()->with('success', $cat->name . ' marked as ' . ($next ? 'Active' : 'Inactive') . '.');
+    }
+
+    public function destroyTaskCategory(int $id)
+    {
+        DB::table('task_categories')->where('id', $id)->delete();
+        return back()->with('success', 'Task category deleted.');
+    }
 }

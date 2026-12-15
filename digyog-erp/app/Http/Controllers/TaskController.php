@@ -2,12 +2,118 @@
 
 namespace App\Http\Controllers;
 
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class TaskController extends Controller
 {
+    /**
+     * Auto-recalculate Project Progress % from Completed Tasks / Total Tasks.
+     */
+    public static function syncProjectProgress(int $projectId): void
+    {
+        $total = DB::table('tasks')->where('project_id', $projectId)->count();
+        $completed = DB::table('tasks')->where('project_id', $projectId)->where('status', 'Completed')->count();
+        $pct = $total > 0 ? (int) round(($completed / $total) * 100) : 0;
+
+        $proj = DB::table('projects')->where('id', $projectId)->first();
+        if (!$proj) return;
+
+        $status = $proj->status;
+        if ($total > 0 && $pct === 100) {
+            $status = 'Completed';
+        } elseif ($pct > 0 && in_array($proj->status, ['Planning', 'Not Started', 'Completed'], true)) {
+            $status = 'In Progress';
+        } elseif ($total > 0 && $completed === 0 && DB::table('tasks')->where('project_id', $projectId)->where('status', 'In Progress')->exists() && in_array($proj->status, ['Planning', 'Not Started'], true)) {
+            $status = 'In Progress';
+        }
+
+        DB::table('projects')->where('id', $projectId)->update([
+            'progress_percent' => $pct,
+            'status' => $status,
+            'updated_at' => now(),
+        ]);
+    }
+
+    /**
+     * Auto-start/stop Time Tracker whenever a task enters or leaves "In Progress".
+     */
+    public static function syncTaskTimer(object $task, string $newStatus): void
+    {
+        $nowUtc = Carbon::now('UTC');
+        $employeeId = $task->assignee_id ?: Auth::user()?->employee()?->id;
+
+        if ($newStatus === 'In Progress') {
+            if (!$employeeId) return;
+
+            // Enforce single active timer per employee: stop any other running timer first
+            $runningOthers = DB::table('time_entries')
+                ->where('employee_id', $employeeId)
+                ->where('is_running', true)
+                ->where(function ($w) use ($task) {
+                    $w->where('task_id', '!=', $task->id)->orWhereNull('task_id');
+                })
+                ->get();
+
+            foreach ($runningOthers as $old) {
+                $mins = max(1, (int) Carbon::parse($old->started_at)->diffInMinutes($nowUtc));
+                DB::table('time_entries')->where('id', $old->id)->update([
+                    'ended_at' => $nowUtc,
+                    'duration_minutes' => $mins,
+                    'is_running' => false,
+                    'updated_at' => $nowUtc,
+                ]);
+                if ($old->task_id) {
+                    DB::table('tasks')->where('id', $old->task_id)->increment('actual_hours', round($mins / 60, 2));
+                }
+            }
+
+            // Start timer for this task if not already running
+            $alreadyRunning = DB::table('time_entries')
+                ->where('employee_id', $employeeId)
+                ->where('task_id', $task->id)
+                ->where('is_running', true)
+                ->exists();
+
+            if (!$alreadyRunning) {
+                DB::table('time_entries')->insert([
+                    'employee_id' => $employeeId,
+                    'project_id' => $task->project_id,
+                    'task_id' => $task->id,
+                    'work_date' => $nowUtc->copy()->setTimezone('Asia/Kolkata')->toDateString(),
+                    'started_at' => $nowUtc,
+                    'duration_minutes' => 0,
+                    'source' => 'Timer',
+                    'is_running' => true,
+                    'is_billable' => true,
+                    'notes' => "Auto-started on {$task->code} (In Progress)",
+                    'approval_status' => 'Pending',
+                    'created_at' => $nowUtc,
+                    'updated_at' => $nowUtc,
+                ]);
+            }
+        } else {
+            // Stop any running timer on this task & log hours onto task.actual_hours
+            $runningForTask = DB::table('time_entries')
+                ->where('task_id', $task->id)
+                ->where('is_running', true)
+                ->get();
+
+            foreach ($runningForTask as $run) {
+                $mins = max(1, (int) Carbon::parse($run->started_at)->diffInMinutes($nowUtc));
+                DB::table('time_entries')->where('id', $run->id)->update([
+                    'ended_at' => $nowUtc,
+                    'duration_minutes' => $mins,
+                    'is_running' => false,
+                    'updated_at' => $nowUtc,
+                ]);
+                DB::table('tasks')->where('id', $task->id)->increment('actual_hours', round($mins / 60, 2));
+            }
+        }
+    }
+
     public function index(Request $request)
     {
         $user = Auth::user();
@@ -16,11 +122,7 @@ class TaskController extends Controller
 
         $base = DB::table('tasks');
         if ($isEmployee) {
-            if ($employee) {
-                $base->where('tasks.assignee_id', $employee->id);
-            } else {
-                $base->whereRaw('1 = 0');
-            }
+            $employee ? $base->where('tasks.assignee_id', $employee->id) : $base->whereRaw('1 = 0');
         }
 
         $stats = [
@@ -32,11 +134,14 @@ class TaskController extends Controller
 
         $q = DB::table('tasks')
             ->join('projects', 'tasks.project_id', '=', 'projects.id')
+            ->leftJoin('task_categories', 'tasks.category_id', '=', 'task_categories.id')
             ->leftJoin('employees', 'tasks.assignee_id', '=', 'employees.id')
             ->select(
                 'tasks.*',
                 'projects.code as project_code',
                 'projects.name as project_name',
+                'task_categories.name as category_name',
+                'task_categories.color as category_color',
                 'employees.avatar_color',
                 DB::raw("CONCAT(employees.first_name,' ',employees.last_name) as assignee_name")
             );
@@ -52,6 +157,9 @@ class TaskController extends Controller
                   ->orWhere('projects.code', 'like', "%$search%");
             });
         }
+        if ($cid = $request->query('category_id')) {
+            $q->where('tasks.category_id', $cid);
+        }
         if ($pid = $request->query('project_id')) {
             $q->where('tasks.project_id', $pid);
         }
@@ -65,9 +173,10 @@ class TaskController extends Controller
         $tasks = $q->orderByDesc('tasks.id')->get();
         $projects = DB::table('projects')->orderBy('name')->get();
         $employees = DB::table('employees')->where('status', 'Active')->orderBy('first_name')->get();
+        $categories = DB::table('task_categories')->where('is_active', true)->orderBy('name')->get();
         $nextCode = 'TSK-' . (200 + DB::table('tasks')->count() + 1);
 
-        return view('tasks.index', compact('tasks', 'stats', 'projects', 'employees', 'nextCode'));
+        return view('tasks.index', compact('tasks', 'stats', 'projects', 'employees', 'categories', 'nextCode'));
     }
 
     public function kanban()
@@ -94,6 +203,7 @@ class TaskController extends Controller
             'code' => 'required|string|max:20|unique:tasks,code',
             'title' => 'required|string|max:200',
             'project_id' => 'required|exists:projects,id',
+            'category_id' => 'nullable|exists:task_categories,id',
             'assignee_id' => 'nullable|exists:employees,id',
             'description' => 'nullable|string',
             'task_type' => 'nullable|string|max:30',
@@ -107,17 +217,26 @@ class TaskController extends Controller
         $data['created_by'] = Auth::id();
         $data['created_at'] = now();
         $data['updated_at'] = now();
-        DB::table('tasks')->insert($data);
-        return back()->with('success', 'Task created successfully!');
+
+        $taskId = DB::table('tasks')->insertGetId($data);
+        $task = DB::table('tasks')->where('id', $taskId)->first();
+
+        if ($data['status'] === 'In Progress') {
+            self::syncTaskTimer($task, 'In Progress');
+        }
+        self::syncProjectProgress((int) $data['project_id']);
+
+        return back()->with('success', 'Task created! Project progress updated automatically.');
     }
 
     public function update(Request $request, int $id)
     {
-        DB::table('tasks')->where('id', $id)->firstOrFail();
+        $oldTask = DB::table('tasks')->where('id', $id)->firstOrFail();
         $data = $request->validate([
             'code' => 'required|string|max:20|unique:tasks,code,' . $id,
             'title' => 'required|string|max:200',
             'project_id' => 'required|exists:projects,id',
+            'category_id' => 'nullable|exists:task_categories,id',
             'assignee_id' => 'nullable|exists:employees,id',
             'description' => 'nullable|string',
             'priority' => 'required|string|max:20',
@@ -127,29 +246,55 @@ class TaskController extends Controller
         ]);
         $data['estimated_hours'] = $data['estimated_hours'] ?? 0;
         $data['updated_at'] = now();
+
         DB::table('tasks')->where('id', $id)->update($data);
-        return back()->with('success', 'Task updated successfully!');
+        $updatedTask = DB::table('tasks')->where('id', $id)->first();
+
+        if ($oldTask->status !== $data['status']) {
+            self::syncTaskTimer($updatedTask, $data['status']);
+        }
+        self::syncProjectProgress((int) $oldTask->project_id);
+        if ((int) $data['project_id'] !== (int) $oldTask->project_id) {
+            self::syncProjectProgress((int) $data['project_id']);
+        }
+
+        return back()->with('success', 'Task updated! Timer & project progress synced.');
     }
 
     public function destroy(int $id)
     {
+        $task = DB::table('tasks')->where('id', $id)->firstOrFail();
+        $projectId = (int) $task->project_id;
         DB::table('tasks')->where('id', $id)->delete();
-        return back()->with('success', 'Task deleted.');
+        self::syncProjectProgress($projectId);
+        return back()->with('success', 'Task deleted & project progress recalculated.');
     }
 
     public function updateStatus(Request $request, int $id)
     {
         $status = $request->validate(['status' => 'required|string|max:40'])['status'];
+        $task = DB::table('tasks')->where('id', $id)->firstOrFail();
+
         DB::table('tasks')->where('id', $id)->update(['status' => $status, 'updated_at' => now()]);
+        $updatedTask = DB::table('tasks')->where('id', $id)->first();
+
+        // Auto-start/stop timer & recalculate project progress %
+        self::syncTaskTimer($updatedTask, $status);
+        self::syncProjectProgress((int) $task->project_id);
+
         if ($request->expectsJson()) {
-            return response()->json(['ok' => true, 'status' => $status]);
+            $pct = DB::table('projects')->where('id', $task->project_id)->value('progress_percent');
+            return response()->json(['ok' => true, 'status' => $status, 'project_progress' => $pct]);
         }
-        return back()->with('success', "Task status updated to {$status}.");
+
+        $extra = $status === 'In Progress'
+            ? ' Timer auto-started!'
+            : ($status === 'Completed' ? ' Timer stopped & project progress updated!' : '');
+        return back()->with('success', "Task {$task->code} → {$status}.{$extra}");
     }
 
     public function carryForward(Request $request, int $id)
     {
-        // FINAL RULE: Never duplicate the original task! Keep exact Task ID & increment count.
         $data = $request->validate([
             'revised_due_date' => 'required|date',
             'reason' => 'nullable|string|max:300',
@@ -174,6 +319,7 @@ class TaskController extends Controller
             ]);
         });
 
+        self::syncProjectProgress((int) $task->project_id);
         return back()->with('success', "Task {$task->code} carried forward (ID preserved, count incremented).");
     }
 }
