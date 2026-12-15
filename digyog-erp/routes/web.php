@@ -107,6 +107,9 @@ Route::middleware('auth')->group(function () {
     Route::middleware('permission:daily_reports.view')->group(function () {
         Route::get('/daily-reports', [ErpModuleController::class, 'dailyReports'])->name('daily-reports.index');
         Route::post('/daily-reports', [ErpModuleController::class, 'storeDailyReport'])->name('daily-reports.store');
+        Route::post('/daily-reports/{id}/approve', [ErpModuleController::class, 'approveDailyReport'])->middleware('permission:tasks.manage')->name('daily-reports.approve');
+        Route::post('/daily-reports/{id}/reject', [ErpModuleController::class, 'rejectDailyReport'])->middleware('permission:tasks.manage')->name('daily-reports.reject');
+        Route::delete('/daily-reports/{id}', [ErpModuleController::class, 'destroyDailyReport'])->name('daily-reports.destroy');
     });
 
     // Leaves (FINAL: Employee -> Manager -> HR -> Final Approval)

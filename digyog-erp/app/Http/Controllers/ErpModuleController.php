@@ -158,22 +158,76 @@ class ErpModuleController extends Controller
         return back()->with('success', 'Time entry deleted.');
     }
 
-    public function dailyReports()
+    public function dailyReports(Request $request)
     {
-        $reports = DB::table('daily_reports')
+        $user = Auth::user();
+        $emp = $user->employee();
+        $isEmployee = $user->roleSlug() === 'employee';
+        $today = Carbon::today('Asia/Kolkata')->toDateString();
+
+        $q = DB::table('daily_reports')
             ->join('employees', 'daily_reports.employee_id', '=', 'employees.id')
             ->leftJoin('projects', 'daily_reports.project_id', '=', 'projects.id')
-            ->select('daily_reports.*', 'employees.first_name', 'employees.last_name', 'employees.employee_code', 'projects.code as project_code')
-            ->orderByDesc('daily_reports.id')->get();
-        $projects = DB::table('projects')->get();
-        return view('modules.daily-reports', compact('reports', 'projects'));
+            ->leftJoin('tasks', 'daily_reports.task_id', '=', 'tasks.id')
+            ->select(
+                'daily_reports.*',
+                'employees.first_name',
+                'employees.last_name',
+                'employees.employee_code',
+                'employees.avatar_color',
+                'projects.code as project_code',
+                'projects.name as project_name',
+                'tasks.code as task_code',
+                'tasks.title as task_title'
+            );
+
+        if ($isEmployee) {
+            $emp ? $q->where('daily_reports.employee_id', $emp->id) : $q->whereRaw('1 = 0');
+        }
+        if ($st = $request->query('status')) {
+            $q->where('daily_reports.status', $st);
+        }
+        if ($pid = $request->query('project_id')) {
+            $q->where('daily_reports.project_id', $pid);
+        }
+
+        $reports = $q->orderByDesc('daily_reports.report_date')->orderByDesc('daily_reports.id')->get();
+        $stats = [
+            'total' => $reports->count(),
+            'today' => $reports->where('report_date', $today)->count(),
+            'approved' => $reports->where('status', 'Approved')->count(),
+            'pending' => $reports->where('status', 'Submitted')->count(),
+        ];
+
+        $employees = $isEmployee && $emp
+            ? collect([$emp])
+            : DB::table('employees')->where('status', 'Active')->orderBy('first_name')->get();
+        $projects = DB::table('projects')->orderBy('name')->get();
+        $tasks = DB::table('tasks')->orderByDesc('id')->get();
+
+        // Build map of employee_id -> assigned project_ids for cascading dropdowns
+        $empProjectsMap = [];
+        foreach ($employees as $e) {
+            $pIds = DB::table('project_members')->where('employee_id', $e->id)->pluck('project_id')
+                ->merge(DB::table('projects')->where('manager_id', $e->id)->pluck('id'))
+                ->merge(DB::table('tasks')->where('assignee_id', $e->id)->pluck('project_id'))
+                ->unique()->values()->toArray();
+            $empProjectsMap[$e->id] = $pIds;
+        }
+
+        return view('modules.daily-reports', compact('reports', 'stats', 'employees', 'projects', 'tasks', 'emp', 'isEmployee', 'empProjectsMap'));
     }
 
     public function storeDailyReport(Request $request)
     {
-        $emp = Auth::user()->employee();
+        $user = Auth::user();
+        $emp = $user->employee();
+        $isEmployee = $user->roleSlug() === 'employee';
+
         $data = $request->validate([
+            'employee_id' => $isEmployee ? 'nullable' : 'required|exists:employees,id',
             'project_id' => 'nullable|exists:projects,id',
+            'task_id' => 'nullable|exists:tasks,id',
             'report_date' => 'required|date',
             'work_completed' => 'required|string',
             'pending_work' => 'nullable|string',
@@ -181,20 +235,52 @@ class ErpModuleController extends Controller
             'next_day_plan' => 'nullable|string',
             'hours_spent' => 'required|numeric|min:0.5|max:24',
         ]);
+
+        $employeeId = $isEmployee ? ($emp?->id) : (int) $data['employee_id'];
+        if (!$employeeId) return back()->with('error', 'No employee profile linked to this user.');
+
         DB::table('daily_reports')->updateOrInsert(
-            ['employee_id' => $emp->id, 'report_date' => $data['report_date']],
+            ['employee_id' => $employeeId, 'report_date' => $data['report_date']],
             [
                 'project_id' => $data['project_id'] ?? null,
+                'task_id' => $data['task_id'] ?? null,
                 'work_completed' => $data['work_completed'],
                 'pending_work' => $data['pending_work'] ?? null,
                 'blockers' => $data['blockers'] ?? null,
                 'next_day_plan' => $data['next_day_plan'] ?? null,
                 'hours_spent' => $data['hours_spent'],
                 'status' => 'Submitted',
-                'updated_at' => now(), 'created_at' => now(),
+                'updated_at' => now(),
+                'created_at' => now(),
             ]
         );
         return back()->with('success', 'Daily work report saved!');
+    }
+
+    public function approveDailyReport(int $id)
+    {
+        DB::table('daily_reports')->where('id', $id)->update([
+            'status' => 'Approved',
+            'reviewed_by' => Auth::id(),
+            'updated_at' => now(),
+        ]);
+        return back()->with('success', 'Daily report approved!');
+    }
+
+    public function rejectDailyReport(int $id)
+    {
+        DB::table('daily_reports')->where('id', $id)->update([
+            'status' => 'Rejected',
+            'reviewed_by' => Auth::id(),
+            'updated_at' => now(),
+        ]);
+        return back()->with('success', 'Daily report rejected.');
+    }
+
+    public function destroyDailyReport(int $id)
+    {
+        DB::table('daily_reports')->where('id', $id)->delete();
+        return back()->with('success', 'Daily report deleted.');
     }
 
     public function performance()
