@@ -54,9 +54,6 @@
           @if(auth()->user()->hasPermission('projects.view'))
           <li class="sidebar-item"><a href="{{ route('projects.index') }}" class="sidebar-link {{ request()->routeIs('projects.*') ? 'active' : '' }}"><i class="bi bi-kanban-fill nav-icon"></i><span>Projects</span></a></li>
           @endif
-          @if(auth()->user()->hasPermission('teams.view'))
-          <li class="sidebar-item"><a href="{{ route('teams.index') }}" class="sidebar-link {{ request()->routeIs('teams.*') ? 'active' : '' }}"><i class="bi bi-diagram-3-fill nav-icon"></i><span>Teams</span></a></li>
-          @endif
           @if(auth()->user()->hasPermission('tasks.view'))
           <li class="sidebar-item"><a href="{{ route('tasks.index') }}" class="sidebar-link {{ request()->routeIs('tasks.index') ? 'active' : '' }}"><i class="bi bi-check2-square nav-icon"></i><span>Tasks</span></a></li>
           @endif

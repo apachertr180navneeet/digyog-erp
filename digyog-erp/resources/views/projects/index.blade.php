@@ -87,7 +87,6 @@
             <th>Code</th>
             <th>Project &amp; Client</th>
             <th>Manager</th>
-            <th>Teams</th>
             <th>Timeline</th>
             <th>Progress</th>
             <th>Budget (₹)</th>
@@ -136,13 +135,6 @@
                 @else
                   <span class="text-muted fs-12">Unassigned</span>
                 @endif
-              </td>
-              <td>
-                @forelse($projectTeams->get($p->id, collect()) as $pt)
-                  <a href="{{ route('teams.show', $pt->team_id) }}" class="badge-soft badge-soft-primary text-decoration-none me-1 mb-1">{{ $pt->name }}</a>
-                @empty
-                  <span class="text-muted fs-12">No team</span>
-                @endforelse
               </td>
               <td class="fs-12 tabular-nums">
                 <div>{{ \Carbon\Carbon::parse($p->start_date)->format('d-m-Y') }}</div>

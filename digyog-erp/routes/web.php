@@ -11,7 +11,6 @@ use App\Http\Controllers\PayrollController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\TaskController;
-use App\Http\Controllers\TeamController;
 use Illuminate\Support\Facades\Route;
 
 // Public / Auth
@@ -71,30 +70,21 @@ Route::middleware('auth')->group(function () {
     Route::get('/attendance/settings', [AttendanceController::class, 'settings'])->middleware('permission:settings.manage')->name('attendance.settings');
     Route::post('/attendance/settings', [AttendanceController::class, 'saveSettings'])->middleware('permission:settings.manage')->name('attendance.settings.save');
 
-    // Projects & Teams
+    // Projects
     Route::get('/projects', [ProjectController::class, 'index'])->middleware('permission:projects.view')->name('projects.index');
     Route::get('/projects/create', [ProjectController::class, 'create'])->middleware('permission:projects.manage')->name('projects.create');
     Route::post('/projects', [ProjectController::class, 'store'])->middleware('permission:projects.manage')->name('projects.store');
     Route::get('/projects/{id}/edit', [ProjectController::class, 'edit'])->middleware('permission:projects.manage')->name('projects.edit');
     Route::put('/projects/{id}', [ProjectController::class, 'update'])->middleware('permission:projects.manage')->name('projects.update');
     Route::delete('/projects/{id}', [ProjectController::class, 'destroy'])->middleware('permission:projects.manage')->name('projects.destroy');
-    // Teams (CRUD + Assign Employees & Projects)
-    Route::get('/teams', [TeamController::class, 'index'])->middleware('permission:teams.view')->name('teams.index');
-    Route::post('/teams', [TeamController::class, 'store'])->middleware('permission:projects.manage')->name('teams.store');
-    Route::get('/teams/{id}', [TeamController::class, 'show'])->middleware('permission:teams.view')->name('teams.show');
-    Route::put('/teams/{id}', [TeamController::class, 'update'])->middleware('permission:projects.manage')->name('teams.update');
-    Route::post('/teams/{id}/toggle-status', [TeamController::class, 'toggleStatus'])->middleware('permission:projects.manage')->name('teams.toggle');
-    Route::delete('/teams/{id}', [TeamController::class, 'destroy'])->middleware('permission:projects.manage')->name('teams.destroy');
-    Route::post('/teams/{id}/members', [TeamController::class, 'addMember'])->middleware('permission:projects.manage')->name('teams.members.add');
-    Route::delete('/teams/{id}/members/{employeeId}', [TeamController::class, 'removeMember'])->middleware('permission:projects.manage')->name('teams.members.remove');
-    Route::post('/teams/{id}/projects', [TeamController::class, 'assignProject'])->middleware('permission:projects.manage')->name('teams.projects.assign');
-    Route::delete('/teams/{id}/projects/{projectId}', [TeamController::class, 'removeProject'])->middleware('permission:projects.manage')->name('teams.projects.remove');
 
     // Tasks & Kanban
     Route::get('/tasks', [TaskController::class, 'index'])->middleware('permission:tasks.view')->name('tasks.index');
     Route::post('/tasks', [TaskController::class, 'store'])->middleware('permission:tasks.manage')->name('tasks.store');
+    Route::put('/tasks/{id}', [TaskController::class, 'update'])->middleware('permission:tasks.manage')->name('tasks.update');
+    Route::delete('/tasks/{id}', [TaskController::class, 'destroy'])->middleware('permission:tasks.manage')->name('tasks.destroy');
     Route::get('/tasks/kanban', [TaskController::class, 'kanban'])->middleware('permission:tasks.kanban')->name('tasks.kanban');
-    Route::post('/tasks/{id}/status', [TaskController::class, 'updateStatus'])->middleware('permission:tasks.kanban|tasks.manage')->name('tasks.status');
+    Route::post('/tasks/{id}/status', [TaskController::class, 'updateStatus'])->middleware('permission:tasks.kanban|tasks.manage|tasks.view')->name('tasks.status');
     Route::post('/tasks/{id}/carry-forward', [TaskController::class, 'carryForward'])->middleware('permission:tasks.manage')->name('tasks.carry-forward');
 
     // Time Tracking & Daily Reports

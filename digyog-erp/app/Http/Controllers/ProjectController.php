@@ -26,11 +26,7 @@ class ProjectController extends Controller
             if (!$employee) {
                 $q->whereRaw('1 = 0');
             } else {
-                $teamIds = DB::table('team_members')->where('employee_id', $employee->id)->pluck('team_id')
-                    ->merge(DB::table('teams')->where('leader_id', $employee->id)->pluck('id'))
-                    ->unique()->toArray();
                 $projIds = DB::table('project_members')->where('employee_id', $employee->id)->pluck('project_id')
-                    ->merge(!empty($teamIds) ? DB::table('project_teams')->whereIn('team_id', $teamIds)->pluck('project_id') : collect())
                     ->merge(DB::table('projects')->where('manager_id', $employee->id)->pluck('id'))
                     ->unique()->toArray();
 
@@ -58,11 +54,6 @@ class ProjectController extends Controller
         }
 
         $projects = $q->orderByDesc('projects.id')->get();
-        $projectTeams = DB::table('project_teams')
-            ->join('teams', 'project_teams.team_id', '=', 'teams.id')
-            ->select('project_teams.project_id', 'teams.id as team_id', 'teams.code', 'teams.name')
-            ->get()
-            ->groupBy('project_id');
         $stats = [
             'total' => $isAdmin ? DB::table('projects')->count() : $projects->count(),
             'in_progress' => $isAdmin ? DB::table('projects')->where('status', 'In Progress')->count() : $projects->where('status', 'In Progress')->count(),
@@ -70,7 +61,7 @@ class ProjectController extends Controller
             'budget' => $isAdmin ? DB::table('projects')->sum('budget') : $projects->sum('budget'),
         ];
 
-        return view('projects.index', compact('projects', 'projectTeams', 'stats'));
+        return view('projects.index', compact('projects', 'stats'));
     }
 
     public function create()

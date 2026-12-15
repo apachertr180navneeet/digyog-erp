@@ -1,46 +1,298 @@
 @extends('layouts.app')
 @section('title', 'Tasks & Subtasks')
-@section('subtitle', 'Track tasks, automatic deadline status & carry-forward (original Task ID never duplicated).')
-@section('actions')<a href="{{ route('tasks.kanban') }}" class="btn btn-sm btn-primary"><i class="bi bi-columns-gap me-1"></i>Open Kanban Board</a>@endsection
+@section('subtitle', 'Track tasks, automatic deadline status, and carry-forward (original Task ID never duplicated).')
+
+@section('actions')
+  @if(auth()->user()->hasPermission('tasks.kanban'))
+    <a href="{{ route('tasks.kanban') }}" class="btn btn-sm btn-outline-secondary">
+      <i class="bi bi-columns-gap me-1"></i>Kanban Board
+    </a>
+  @endif
+  @if(auth()->user()->hasPermission('tasks.manage'))
+    <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addTaskModal">
+      <i class="bi bi-plus-lg me-1"></i>Create Task
+    </button>
+  @endif
+@endsection
 
 @section('content')
-  @if(auth()->user()->hasPermission('tasks.manage'))
-  <div class="card mb-4"><div class="card-header">Create Task</div><div class="card-body">
-    <form method="POST" action="{{ route('tasks.store') }}" class="row g-2">@csrf
-      <div class="col-md-2"><input name="code" class="form-control" placeholder="TSK-209" required></div>
-      <div class="col-md-3"><input name="title" class="form-control" placeholder="Task title" required></div>
-      <div class="col-md-2"><select name="project_id" class="form-select">@foreach($projects as $p)<option value="{{ $p->id }}">{{ $p->code }}</option>@endforeach</select></div>
-      <div class="col-md-2"><select name="assignee_id" class="form-select">@foreach($employees as $e)<option value="{{ $e->id }}">{{ $e->first_name }} {{ $e->last_name }}</option>@endforeach</select></div>
-      <div class="col-md-1"><select name="priority" class="form-select"><option>High</option><option selected>Medium</option><option>Low</option><option>Critical</option></select></div>
-      <input type="hidden" name="status" value="To Do">
-      <div class="col-md-2"><button class="btn btn-primary w-100">Add Task</button></div>
-    </form>
-  </div></div>
-  @endif
+  <!-- KPI Summary Strip -->
+  <div class="row g-3 mb-4">
+    <div class="col-xl-3 col-sm-6">
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <div><div class="kpi-label">Total Tasks</div><div class="kpi-value">{{ $stats['total'] }}</div></div>
+          <div class="kpi-icon primary"><i class="bi bi-check2-square"></i></div>
+        </div>
+        <div class="kpi-meta">Visible in your scope</div>
+      </div>
+    </div>
+    <div class="col-xl-3 col-sm-6">
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <div><div class="kpi-label">In Progress</div><div class="kpi-value">{{ $stats['in_progress'] }}</div></div>
+          <div class="kpi-icon info"><i class="bi bi-play-circle-fill"></i></div>
+        </div>
+        <div class="kpi-meta">Active work items</div>
+      </div>
+    </div>
+    <div class="col-xl-3 col-sm-6">
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <div><div class="kpi-label">Overdue</div><div class="kpi-value">{{ $stats['overdue'] }}</div></div>
+          <div class="kpi-icon danger"><i class="bi bi-exclamation-octagon-fill"></i></div>
+        </div>
+        <div class="kpi-meta">Past deadline</div>
+      </div>
+    </div>
+    <div class="col-xl-3 col-sm-6">
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <div><div class="kpi-label">Completed</div><div class="kpi-value">{{ $stats['completed'] }}</div></div>
+          <div class="kpi-icon success"><i class="bi bi-check-circle-fill"></i></div>
+        </div>
+        <div class="kpi-meta">Finished tasks</div>
+      </div>
+    </div>
+  </div>
 
-  <div class="card"><div class="card-header">All Tasks</div><div class="table-responsive"><table class="table table-erp">
-    <thead><tr><th>Code</th><th>Task</th><th>Project</th><th>Assignee</th><th>Priority</th><th>Due Date</th><th>CF</th><th>Status</th><th>Carry-Forward</th></tr></thead>
-    <tbody>
-      @foreach($tasks as $t)
-      @php $tone = match($t->status){'Completed'=>'success','Overdue'=>'danger','In Progress'=>'primary','In Review'=>'warning','Testing'=>'info',default=>'secondary'}; @endphp
-      <tr>
-        <td class="fw-600">{{ $t->code }}</td>
-        <td>{{ $t->title }}</td>
-        <td>{{ $t->project_code }}</td>
-        <td>{{ $t->assignee_name ?? '—' }}</td>
-        <td><span class="badge-soft badge-soft-{{ $t->priority==='Critical'?'danger':($t->priority==='High'?'warning':'secondary') }}">{{ $t->priority }}</span></td>
-        <td>{{ $t->due_date ? \Carbon\Carbon::parse($t->due_date)->format('d-m-Y') : '—' }}</td>
-        <td><span class="badge-soft badge-soft-{{ $t->carry_forward_count>0?'warning':'secondary' }}">{{ $t->carry_forward_count }}x</span></td>
-        <td><span class="badge-soft badge-soft-{{ $tone }}">{{ $t->status }}</span></td>
-        <td>
-          @if($t->status !== 'Completed' && auth()->user()->hasPermission('tasks.manage'))
-          <form method="POST" action="{{ route('tasks.carry-forward', $t->id) }}" class="d-flex gap-1">@csrf
-            <input type="date" name="revised_due_date" class="form-control form-control-sm" value="{{ now()->addDay()->toDateString() }}" style="width:130px;" required>
-            <button class="btn btn-sm btn-outline-warning" title="Preserve Task ID & increment carry-forward count">CF</button>
-          </form>
-          @endif
-        </td>
-      </tr>@endforeach
-    </tbody>
-  </table></div></div>
+  <!-- Tasks DataGrid -->
+  <div class="card">
+    <div class="table-toolbar">
+      <form method="GET" action="{{ route('tasks.index') }}" class="d-flex flex-wrap align-items-center gap-2 w-100">
+        <div class="input-group input-group-sm" style="max-width:250px;">
+          <span class="input-group-text bg-transparent"><i class="bi bi-search text-muted"></i></span>
+          <input type="search" name="q" value="{{ request('q') }}" class="form-control" placeholder="Search task code, title...">
+        </div>
+        <select name="project_id" class="form-select form-select-sm" style="width:auto;min-width:155px;">
+          <option value="">All Projects</option>
+          @foreach($projects as $p)
+            <option value="{{ $p->id }}" @selected(request('project_id') == $p->id)>{{ $p->code }} — {{ $p->name }}</option>
+          @endforeach
+        </select>
+        <select name="status" class="form-select form-select-sm" style="width:auto;min-width:135px;">
+          <option value="">All Status</option>
+          @foreach(['Backlog', 'To Do', 'In Progress', 'In Review', 'Testing', 'Completed', 'Overdue', 'On Hold'] as $st)
+            <option value="{{ $st }}" @selected(request('status') === $st)>{{ $st }}</option>
+          @endforeach
+        </select>
+        <select name="priority" class="form-select form-select-sm" style="width:auto;min-width:120px;">
+          <option value="">All Priority</option>
+          @foreach(['Low', 'Medium', 'High', 'Critical'] as $pr)
+            <option value="{{ $pr }}" @selected(request('priority') === $pr)>{{ $pr }}</option>
+          @endforeach
+        </select>
+        <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+        @if(request('q') || request('project_id') || request('status') || request('priority'))
+          <a href="{{ route('tasks.index') }}" class="btn btn-sm btn-outline-secondary">Reset</a>
+        @endif
+        <span class="ms-lg-auto badge-soft badge-soft-primary">{{ $tasks->count() }} Task(s)</span>
+      </form>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table table-erp">
+        <thead>
+          <tr>
+            <th style="width:46px;" class="text-center">#</th>
+            <th>Code</th>
+            <th>Task &amp; Project</th>
+            <th>Assignee</th>
+            <th>Priority</th>
+            <th>Due Date</th>
+            <th>CF</th>
+            <th>Status</th>
+            <th class="text-end" style="width:140px;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @forelse($tasks as $idx => $t)
+            @php
+              $tone = match($t->status) {
+                'Completed' => 'success',
+                'Overdue' => 'danger',
+                'In Progress' => 'primary',
+                'In Review' => 'warning',
+                'Testing' => 'info',
+                default => 'secondary',
+              };
+              $prTone = match($t->priority) {
+                'Critical' => 'danger',
+                'High' => 'warning',
+                'Medium' => 'info',
+                default => 'secondary',
+              };
+            @endphp
+            <tr>
+              <td class="text-center text-muted fw-600 tabular-nums">{{ $idx + 1 }}</td>
+              <td><span class="code-pill">{{ $t->code }}</span></td>
+              <td>
+                <div class="d-flex align-items-center gap-2">
+                  <span class="tbl-entity-icon"><i class="bi bi-check2-square"></i></span>
+                  <div>
+                    <div class="fw-600" style="line-height:1.25;">{{ $t->title }}</div>
+                    <div class="fs-11 text-muted">{{ $t->project_code }} • {{ $t->project_name }}</div>
+                  </div>
+                </div>
+              </td>
+              <td>
+                @if($t->assignee_name)
+                  <span class="d-inline-flex align-items-center gap-2">
+                    <span class="avatar avatar-sm" style="background:{{ $t->avatar_color ?? '#2563EB' }};width:26px;height:26px;font-size:10px;">{{ strtoupper(substr($t->assignee_name, 0, 2)) }}</span>
+                    <span class="fs-13">{{ $t->assignee_name }}</span>
+                  </span>
+                @else
+                  <span class="text-muted fs-12">Unassigned</span>
+                @endif
+              </td>
+              <td><span class="badge-soft badge-soft-{{ $prTone }}">{{ $t->priority }}</span></td>
+              <td class="fs-13 tabular-nums">
+                @if($t->due_date)
+                  {{ \Carbon\Carbon::parse($t->due_date)->format('d-m-Y') }}
+                @else
+                  <span class="text-muted">—</span>
+                @endif
+              </td>
+              <td><span class="tbl-count-chip">{{ $t->carry_forward_count }}x</span></td>
+              <td>
+                <form method="POST" action="{{ route('tasks.status', $t->id) }}" class="mb-0">
+                  @csrf
+                  <select name="status" class="form-select form-select-sm" style="min-width:128px;font-weight:600;" onchange="this.form.submit()">
+                    @foreach(['Backlog', 'To Do', 'In Progress', 'In Review', 'Testing', 'Completed', 'On Hold'] as $st)
+                      <option value="{{ $st }}" @selected($t->status === $st)>{{ $st }}</option>
+                    @endforeach
+                  </select>
+                </form>
+              </td>
+              <td class="text-end">
+                <div class="d-inline-flex gap-1">
+                  @if(auth()->user()->hasPermission('tasks.manage'))
+                    @if($t->status !== 'Completed')
+                      <button type="button" class="tbl-action-btn view" data-bs-toggle="modal" data-bs-target="#cfModal{{ $t->id }}" title="Carry Forward (Keep Task ID)"><i class="bi bi-arrow-repeat"></i></button>
+                    @endif
+                    <button type="button" class="tbl-action-btn edit" data-bs-toggle="modal" data-bs-target="#editTaskModal{{ $t->id }}" title="Edit Task"><i class="bi bi-pencil"></i></button>
+                    <form method="POST" action="{{ route('tasks.destroy', $t->id) }}" onsubmit="return confirm('Delete task {{ $t->code }}?')">
+                      @csrf @method('DELETE')
+                      <button type="submit" class="tbl-action-btn delete" title="Delete Task"><i class="bi bi-trash"></i></button>
+                    </form>
+                  @else
+                    <span class="badge-soft badge-soft-{{ $tone }}">{{ $t->status }}</span>
+                  @endif
+                </div>
+              </td>
+            </tr>
+
+            @if(auth()->user()->hasPermission('tasks.manage'))
+            <!-- Carry-Forward Modal -->
+            <div class="modal fade" id="cfModal{{ $t->id }}" tabindex="-1" aria-hidden="true">
+              <div class="modal-dialog modal-dialog-centered modal-sm">
+                <div class="modal-content">
+                  <form method="POST" action="{{ route('tasks.carry-forward', $t->id) }}">
+                    @csrf
+                    <div class="modal-header">
+                      <h6 class="modal-title fw-bold"><i class="bi bi-arrow-repeat text-primary"></i>Carry Forward {{ $t->code }}</h6>
+                      <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body d-flex flex-column gap-3">
+                      <div class="fs-12 text-muted">Task ID <strong>{{ $t->code }}</strong> remains unchanged (never duplicated).</div>
+                      <div>
+                        <label class="form-label required">Revised Due Date</label>
+                        <input type="date" name="revised_due_date" class="form-control" value="{{ now()->addDay()->toDateString() }}" required>
+                      </div>
+                      <div>
+                        <label class="form-label">Reason</label>
+                        <textarea name="reason" class="form-control" rows="2" placeholder="Optional note..."></textarea>
+                      </div>
+                    </div>
+                    <div class="modal-footer">
+                      <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                      <button type="submit" class="btn btn-sm btn-primary">Carry Forward</button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            </div>
+
+            <!-- Edit Task Modal -->
+            <div class="modal fade" id="editTaskModal{{ $t->id }}" tabindex="-1" aria-hidden="true">
+              <div class="modal-dialog modal-dialog-centered modal-lg">
+                <div class="modal-content">
+                  <form method="POST" action="{{ route('tasks.update', $t->id) }}">
+                    @csrf @method('PUT')
+                    <div class="modal-header">
+                      <h6 class="modal-title fw-bold"><i class="bi bi-pencil-square text-primary"></i>Edit Task — {{ $t->code }}</h6>
+                      <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body row g-3">
+                      <div class="col-md-4"><label class="form-label required">Task Code</label><input type="text" name="code" class="form-control" value="{{ $t->code }}" required></div>
+                      <div class="col-md-8"><label class="form-label required">Task Title</label><input type="text" name="title" class="form-control" value="{{ $t->title }}" required></div>
+                      <div class="col-md-6"><label class="form-label required">Project</label><select name="project_id" class="form-select" required>@foreach($projects as $p)<option value="{{ $p->id }}" @selected($t->project_id == $p->id)>{{ $p->code }} — {{ $p->name }}</option>@endforeach</select></div>
+                      <div class="col-md-6"><label class="form-label">Assignee</label><select name="assignee_id" class="form-select"><option value="">Unassigned</option>@foreach($employees as $e)<option value="{{ $e->id }}" @selected($t->assignee_id == $e->id)>{{ $e->first_name }} {{ $e->last_name }}</option>@endforeach</select></div>
+                      <div class="col-md-4"><label class="form-label required">Priority</label><select name="priority" class="form-select" required>@foreach(['Low','Medium','High','Critical'] as $pr)<option @selected($t->priority===$pr)>{{ $pr }}</option>@endforeach</select></div>
+                      <div class="col-md-4"><label class="form-label required">Status</label><select name="status" class="form-select" required>@foreach(['Backlog','To Do','In Progress','In Review','Testing','Completed','Overdue','On Hold'] as $st)<option @selected($t->status===$st)>{{ $st }}</option>@endforeach</select></div>
+                      <div class="col-md-4"><label class="form-label">Due Date</label><input type="date" name="due_date" class="form-control" value="{{ $t->due_date }}"></div>
+                      <div class="col-12"><label class="form-label">Description</label><textarea name="description" class="form-control" rows="2">{{ $t->description }}</textarea></div>
+                    </div>
+                    <div class="modal-footer">
+                      <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                      <button type="submit" class="btn btn-sm btn-primary">Update Task</button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            </div>
+            @endif
+          @empty
+            <tr>
+              <td colspan="9" class="text-center py-5">
+                <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:60px;height:60px;background:var(--dyg-primary-soft);color:var(--dyg-primary);">
+                  <i class="bi bi-check2-square fs-3"></i>
+                </div>
+                <h6 class="fw-bold mb-1">No tasks found</h6>
+                <p class="text-muted fs-13 mb-3">Create a task and assign it to an employee to track progress and deadlines.</p>
+                @if(auth()->user()->hasPermission('tasks.manage'))
+                  <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addTaskModal"><i class="bi bi-plus-lg me-1"></i>Create First Task</button>
+                @endif
+              </td>
+            </tr>
+          @endforelse
+        </tbody>
+      </table>
+    </div>
+    <div class="card-footer d-flex flex-wrap justify-content-between align-items-center gap-2 fs-12 text-muted">
+      <span>Showing <strong class="text-body">{{ $tasks->count() }}</strong> task(s)</span>
+      <span>Carry-forward preserves original Task ID</span>
+    </div>
+  </div>
+
+  @if(auth()->user()->hasPermission('tasks.manage'))
+  <!-- Add Task Modal -->
+  <div class="modal fade" id="addTaskModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content">
+        <form method="POST" action="{{ route('tasks.store') }}">
+          @csrf
+          <div class="modal-header">
+            <h6 class="modal-title fw-bold"><i class="bi bi-plus-square text-primary"></i>Create New Task</h6>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body row g-3">
+            <div class="col-md-4"><label class="form-label required">Task Code</label><input type="text" name="code" class="form-control" value="{{ $nextCode }}" placeholder="TSK-201" required></div>
+            <div class="col-md-8"><label class="form-label required">Task Title</label><input type="text" name="title" class="form-control" placeholder="e.g. Build Attendance Report Export" required></div>
+            <div class="col-md-6"><label class="form-label required">Project</label><select name="project_id" class="form-select" required><option value="">Select project</option>@foreach($projects as $p)<option value="{{ $p->id }}">{{ $p->code }} — {{ $p->name }}</option>@endforeach</select></div>
+            <div class="col-md-6"><label class="form-label">Assignee</label><select name="assignee_id" class="form-select"><option value="">Unassigned</option>@foreach($employees as $e)<option value="{{ $e->id }}">{{ $e->first_name }} {{ $e->last_name }} ({{ $e->employee_code }})</option>@endforeach</select></div>
+            <div class="col-md-4"><label class="form-label required">Priority</label><select name="priority" class="form-select" required><option>Low</option><option selected>Medium</option><option>High</option><option>Critical</option></select></div>
+            <div class="col-md-4"><label class="form-label required">Status</label><select name="status" class="form-select" required><option>Backlog</option><option selected>To Do</option><option>In Progress</option><option>In Review</option><option>Testing</option><option>Completed</option><option>On Hold</option></select></div>
+            <div class="col-md-4"><label class="form-label">Due Date</label><input type="date" name="due_date" class="form-control"></div>
+            <div class="col-12"><label class="form-label">Description</label><textarea name="description" class="form-control" rows="2" placeholder="Task scope and acceptance criteria..."></textarea></div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-sm btn-primary">Create Task</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  @endif
 @endsection
