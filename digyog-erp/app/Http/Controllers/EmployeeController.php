@@ -14,18 +14,42 @@ class EmployeeController extends Controller
             ->leftJoin('users', 'employees.user_id', '=', 'users.id')
             ->leftJoin('departments', 'employees.department_id', '=', 'departments.id')
             ->leftJoin('designations', 'employees.designation_id', '=', 'designations.id')
-            ->select('employees.*', 'users.email', 'departments.name as department_name', 'designations.title as designation_title');
+            ->leftJoin('employees as mgr', 'employees.manager_id', '=', 'mgr.id')
+            ->select(
+                'employees.*',
+                'users.email',
+                'departments.name as department_name',
+                'designations.title as designation_title',
+                DB::raw("CONCAT(mgr.first_name,' ',mgr.last_name) as manager_name")
+            );
 
         if ($search = trim((string) $request->query('q'))) {
             $q->where(function ($w) use ($search) {
                 $w->where('employees.employee_code', 'like', "%$search%")
                   ->orWhere('employees.first_name', 'like', "%$search%")
                   ->orWhere('employees.last_name', 'like', "%$search%")
-                  ->orWhere('users.email', 'like', "%$search%");
+                  ->orWhere('users.email', 'like', "%$search%")
+                  ->orWhere('employees.phone', 'like', "%$search%");
             });
         }
-        $employees = $q->orderBy('employees.id')->get();
-        return view('employees.index', compact('employees'));
+        if ($deptId = $request->query('department_id')) {
+            $q->where('employees.department_id', $deptId);
+        }
+        if ($status = $request->query('status')) {
+            $q->where('employees.status', $status);
+        }
+
+        $employees = $q->orderByDesc('employees.id')->get();
+        $departments = DB::table('departments')->orderBy('name')->get();
+
+        $stats = [
+            'total' => DB::table('employees')->count(),
+            'active' => DB::table('employees')->where('status', 'Active')->count(),
+            'on_leave' => DB::table('employees')->where('status', 'On Leave')->count(),
+            'departments' => DB::table('departments')->count(),
+        ];
+
+        return view('employees.index', compact('employees', 'departments', 'stats'));
     }
 
     public function create()
@@ -41,42 +65,55 @@ class EmployeeController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'employee_code' => 'required|unique:employees,employee_code',
+            'employee_code' => 'required|string|max:20|unique:employees,employee_code',
             'first_name' => 'required|string|max:100',
             'last_name' => 'required|string|max:100',
             'email' => 'required|email|unique:users,email',
             'phone' => 'nullable|string|max:30',
+            'date_of_birth' => 'nullable|date',
+            'gender' => 'nullable|string|max:20',
+            'emergency_contact' => 'nullable|string|max:30',
+            'address' => 'nullable|string|max:500',
             'joining_date' => 'required|date',
             'department_id' => 'nullable|exists:departments,id',
             'designation_id' => 'nullable|exists:designations,id',
+            'manager_id' => 'nullable|exists:employees,id',
             'role_id' => 'nullable|exists:roles,id',
+            'employment_type' => 'nullable|string|max:30',
+            'status' => 'nullable|string|max:30',
             'monthly_salary' => 'required|numeric|min:0',
-            'skills' => 'nullable|string',
+            'skills' => 'nullable|string|max:500',
         ]);
 
         DB::transaction(function () use ($data) {
             $uid = DB::table('users')->insertGetId([
                 'role_id' => $data['role_id'] ?? DB::table('roles')->where('slug', 'employee')->value('id'),
-                'name' => $data['first_name'] . ' ' . $data['last_name'],
+                'name' => trim($data['first_name'] . ' ' . $data['last_name']),
                 'email' => $data['email'],
                 'password' => Hash::make('password'),
                 'is_active' => true,
                 'created_at' => now(), 'updated_at' => now(),
             ]);
-            $colors = ['#2563EB', '#7C3AED', '#0891B2', '#16A34A', '#D97706', '#DB2777'];
+            $colors = ['#2563EB', '#4F46E5', '#0891B2', '#16A34A', '#D97706', '#DC2626'];
             $eid = DB::table('employees')->insertGetId([
                 'user_id' => $uid,
                 'employee_code' => $data['employee_code'],
                 'first_name' => $data['first_name'],
                 'last_name' => $data['last_name'],
                 'phone' => $data['phone'] ?? null,
+                'date_of_birth' => $data['date_of_birth'] ?? null,
+                'gender' => $data['gender'] ?? null,
+                'emergency_contact' => $data['emergency_contact'] ?? null,
+                'address' => $data['address'] ?? null,
                 'joining_date' => $data['joining_date'],
                 'department_id' => $data['department_id'] ?? null,
                 'designation_id' => $data['designation_id'] ?? null,
+                'manager_id' => $data['manager_id'] ?? null,
+                'employment_type' => $data['employment_type'] ?? 'Full-Time',
+                'status' => $data['status'] ?? 'Active',
                 'monthly_salary' => $data['monthly_salary'],
                 'skills' => $data['skills'] ?? null,
                 'avatar_color' => $colors[array_rand($colors)],
-                'status' => 'Active',
                 'created_at' => now(), 'updated_at' => now(),
             ]);
             foreach (DB::table('leave_types')->where('annual_quota', '>', 0)->get() as $lt) {
@@ -88,7 +125,7 @@ class EmployeeController extends Controller
             }
         });
 
-        return redirect()->route('employees.index')->with('success', 'Employee added successfully to MySQL digiyogerp (default password: password).');
+        return redirect()->route('employees.index')->with('success', 'Employee added successfully! Default login password: password');
     }
 
     public function show(int $id)
@@ -104,6 +141,78 @@ class EmployeeController extends Controller
         $tasks = DB::table('tasks')->join('projects', 'tasks.project_id', '=', 'projects.id')->where('tasks.assignee_id', $id)->select('tasks.*', 'projects.code as project_code')->get();
         $balances = DB::table('leave_balances')->join('leave_types', 'leave_balances.leave_type_id', '=', 'leave_types.id')->where('employee_id', $id)->select('leave_balances.*', 'leave_types.name as type_name', 'leave_types.code')->get();
         return view('employees.show', compact('employee', 'attendance', 'tasks', 'balances'));
+    }
+
+    public function edit(int $id)
+    {
+        $employee = DB::table('employees')
+            ->join('users', 'employees.user_id', '=', 'users.id')
+            ->where('employees.id', $id)
+            ->select('employees.*', 'users.email', 'users.role_id')
+            ->firstOrFail();
+        $departments = DB::table('departments')->orderBy('name')->get();
+        $designations = DB::table('designations')->orderBy('title')->get();
+        $roles = DB::table('roles')->orderBy('id')->get();
+        $managers = DB::table('employees')->where('id', '!=', $id)->orderBy('first_name')->get();
+        return view('employees.edit', compact('employee', 'departments', 'designations', 'roles', 'managers'));
+    }
+
+    public function update(Request $request, int $id)
+    {
+        $employee = DB::table('employees')->where('id', $id)->firstOrFail();
+
+        $data = $request->validate([
+            'employee_code' => 'required|string|max:20|unique:employees,employee_code,' . $id,
+            'first_name' => 'required|string|max:100',
+            'last_name' => 'required|string|max:100',
+            'email' => 'required|email|unique:users,email,' . $employee->user_id,
+            'phone' => 'nullable|string|max:30',
+            'date_of_birth' => 'nullable|date',
+            'gender' => 'nullable|string|max:20',
+            'emergency_contact' => 'nullable|string|max:30',
+            'address' => 'nullable|string|max:500',
+            'joining_date' => 'required|date',
+            'department_id' => 'nullable|exists:departments,id',
+            'designation_id' => 'nullable|exists:designations,id',
+            'manager_id' => 'nullable|exists:employees,id',
+            'role_id' => 'nullable|exists:roles,id',
+            'employment_type' => 'nullable|string|max:30',
+            'status' => 'required|string|max:30',
+            'monthly_salary' => 'required|numeric|min:0',
+            'skills' => 'nullable|string|max:500',
+        ]);
+
+        DB::transaction(function () use ($data, $employee, $id) {
+            DB::table('users')->where('id', $employee->user_id)->update([
+                'role_id' => $data['role_id'] ?? null,
+                'name' => trim($data['first_name'] . ' ' . $data['last_name']),
+                'email' => $data['email'],
+                'is_active' => $data['status'] !== 'Inactive',
+                'updated_at' => now(),
+            ]);
+
+            DB::table('employees')->where('id', $id)->update([
+                'employee_code' => $data['employee_code'],
+                'first_name' => $data['first_name'],
+                'last_name' => $data['last_name'],
+                'phone' => $data['phone'] ?? null,
+                'date_of_birth' => $data['date_of_birth'] ?? null,
+                'gender' => $data['gender'] ?? null,
+                'emergency_contact' => $data['emergency_contact'] ?? null,
+                'address' => $data['address'] ?? null,
+                'joining_date' => $data['joining_date'],
+                'department_id' => $data['department_id'] ?? null,
+                'designation_id' => $data['designation_id'] ?? null,
+                'manager_id' => $data['manager_id'] ?? null,
+                'employment_type' => $data['employment_type'] ?? 'Full-Time',
+                'status' => $data['status'],
+                'monthly_salary' => $data['monthly_salary'],
+                'skills' => $data['skills'] ?? null,
+                'updated_at' => now(),
+            ]);
+        });
+
+        return redirect()->route('employees.index')->with('success', 'Employee updated successfully!');
     }
 
     public function destroy(int $id)
