@@ -164,7 +164,7 @@
 .avatar-group .avatar { margin-left: -8px; border: 2px solid var(--dyg-surface); }
 .avatar-group .avatar:first-child { margin-left: 0; }
 
-/* Tables & Data Listings */
+/* Rich Enterprise DataGrid Table Style */
 .table-responsive { -webkit-overflow-scrolling: touch; }
 
 .table, .table-erp {
@@ -175,29 +175,66 @@
   --bs-table-bg: var(--dyg-surface);
   --bs-table-color: var(--dyg-text);
   --bs-table-border-color: var(--dyg-border);
-  --bs-table-hover-bg: var(--dyg-surface-alt);
+  --bs-table-hover-bg: rgba(37, 99, 235, 0.05);
 }
 
 .table-erp thead th {
   font-size: 11px;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   font-weight: 700;
   color: var(--dyg-text-secondary);
-  background-color: var(--dyg-surface-alt);
-  border-bottom: 1px solid var(--dyg-border);
-  padding: 12px 15px;
+  background-color: #EEF2F7;
+  border-top: 1px solid var(--dyg-border);
+  border-bottom: 2px solid #CBD5E1;
+  border-right: 1px solid rgba(203, 213, 225, 0.55);
+  padding: 13px 16px;
   white-space: nowrap;
 }
 
+.table-erp thead th:last-child { border-right: none; }
+
+[data-bs-theme="dark"] .table-erp thead th {
+  background-color: #162235;
+  border-bottom-color: #334155;
+  border-right-color: rgba(51, 65, 85, 0.7);
+}
+
 .table-erp tbody td {
-  padding: 12px 15px;
+  padding: 14px 16px;
   border-bottom: 1px solid var(--dyg-border);
-  font-size: 13.25px;
+  border-right: 1px solid rgba(226, 232, 240, 0.65);
+  font-size: 13.5px;
   color: var(--dyg-text);
 }
 
-.table-erp tbody tr:hover { background-color: var(--dyg-surface-alt); }
+.table-erp tbody td:last-child { border-right: none; }
+
+[data-bs-theme="dark"] .table-erp tbody td {
+  border-right-color: rgba(51, 65, 85, 0.45);
+}
+
+.table-erp tbody tr:nth-child(even) {
+  background-color: rgba(241, 245, 249, 0.45);
+}
+
+[data-bs-theme="dark"] .table-erp tbody tr:nth-child(even) {
+  background-color: rgba(15, 23, 42, 0.30);
+}
+
+.table-erp tbody tr {
+  transition: background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.table-erp tbody tr:hover {
+  background-color: rgba(37, 99, 235, 0.065) !important;
+  box-shadow: inset 3px 0 0 var(--dyg-primary);
+}
+
+[data-bs-theme="dark"] .table-erp tbody tr:hover {
+  background-color: rgba(37, 99, 235, 0.14) !important;
+}
+
 .table-erp tbody tr:last-child td { border-bottom: none; }
 
 .table-toolbar {
@@ -205,10 +242,145 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 14px 18px;
-  border-bottom: 1px solid var(--dyg-border);
+  gap: 12px;
+  padding: 16px 20px;
   background-color: var(--dyg-surface);
+}
+
+.tbl-entity-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--dyg-primary-soft);
+  color: var(--dyg-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  flex-shrink: 0;
+}
+
+.tbl-count-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--dyg-surface-alt);
+  border: 1px solid var(--dyg-border);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dyg-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.tbl-status-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.tbl-status-btn.active {
+  background: var(--dyg-success-soft);
+  color: var(--dyg-success);
+  border-color: rgba(22, 163, 74, 0.25);
+}
+.tbl-status-btn.active:hover {
+  background: var(--dyg-success);
+  color: #FFFFFF;
+}
+.tbl-status-btn.inactive {
+  background: var(--dyg-danger-soft);
+  color: var(--dyg-danger);
+  border-color: rgba(220, 38, 38, 0.25);
+}
+.tbl-status-btn.inactive:hover {
+  background: var(--dyg-danger);
+  color: #FFFFFF;
+}
+
+/* Soft Code Pill for Table IDs (DEP-01, DYG-001, PRJ-101) */
+.code-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  background-color: var(--dyg-primary-soft);
+  color: var(--dyg-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Colored Semantic Table Action Buttons */
+.tbl-action-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--dyg-border);
+  background-color: var(--dyg-surface-alt);
+  color: var(--dyg-text-secondary);
+  font-size: 13.5px;
+  transition: all 0.15s ease;
+  cursor: pointer;
+}
+.tbl-action-btn.edit {
+  background-color: var(--dyg-primary-soft);
+  border-color: rgba(37, 99, 235, 0.28);
+  color: var(--dyg-primary);
+}
+.tbl-action-btn.edit:hover {
+  background-color: var(--dyg-primary);
+  border-color: var(--dyg-primary);
+  color: #FFFFFF;
+}
+.tbl-action-btn.delete {
+  background-color: var(--dyg-danger-soft);
+  border-color: rgba(220, 38, 38, 0.28);
+  color: var(--dyg-danger);
+}
+.tbl-action-btn.delete:hover {
+  background-color: var(--dyg-danger);
+  border-color: var(--dyg-danger);
+  color: #FFFFFF;
+}
+.tbl-action-btn.view {
+  background-color: var(--dyg-success-soft);
+  border-color: rgba(22, 163, 74, 0.28);
+  color: var(--dyg-success);
+}
+.tbl-action-btn.view:hover {
+  background-color: var(--dyg-success);
+  border-color: var(--dyg-success);
+  color: #FFFFFF;
+}
+
+/* Green Active Switch Inside Tables */
+.table-erp .form-switch .form-check-input {
+  width: 2.3em;
+  height: 1.25em;
+  cursor: pointer;
+  background-color: #CBD5E1;
+  border-color: #CBD5E1;
+}
+[data-bs-theme="dark"] .table-erp .form-switch .form-check-input {
+  background-color: #475569;
+  border-color: #475569;
+}
+.table-erp .form-switch .form-check-input:checked {
+  background-color: var(--dyg-success);
+  border-color: var(--dyg-success);
 }
 
 /* Pagination */

@@ -41,47 +41,78 @@
 
   <div class="card">
     <div class="table-toolbar">
-      <h6 class="mb-0 fw-bold">Department Directory</h6>
-      <span class="fs-12 text-muted">{{ $departments->count() }} department(s)</span>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <div class="input-group input-group-sm" style="width:260px;">
+          <span class="input-group-text bg-transparent"><i class="bi bi-search text-muted"></i></span>
+          <input type="search" class="form-control" placeholder="Search department..." data-table-search="deptTable">
+        </div>
+        <select class="form-select form-select-sm" style="width:auto;" data-table-filter="deptTable">
+          <option value="all">All Status</option>
+          <option value="Active">Active</option>
+          <option value="Inactive">Inactive</option>
+        </select>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <span class="badge-soft badge-soft-primary"><span data-table-count="deptTable">{{ $departments->count() }}</span> Department(s)</span>
+      </div>
     </div>
     <div class="table-responsive">
-      <table class="table table-erp">
+      <table class="table table-erp" id="deptTable">
         <thead>
           <tr>
+            <th style="width:52px;" class="text-center">#</th>
             <th>Code</th>
-            <th>Department Name</th>
+            <th>Department</th>
             <th>Department Head</th>
             <th>Designations</th>
             <th>Employees</th>
             <th>Status</th>
-            <th class="text-end">Actions</th>
+            <th class="text-end" style="width:110px;">Actions</th>
           </tr>
         </thead>
         <tbody>
-          @forelse($departments as $d)
+          @forelse($departments as $idx => $d)
             <tr>
-              <td><span class="fw-600 text-primary">{{ $d->code }}</span></td>
-              <td class="fw-600">{{ $d->name }}</td>
-              <td>{{ $d->head_name ?? '—' }}</td>
-              <td><span class="badge-soft badge-soft-secondary">{{ $d->designation_count }}</span></td>
-              <td><span class="badge-soft badge-soft-info">{{ $d->employee_count }}</span></td>
+              <td class="text-center text-muted fw-600 tabular-nums">{{ $idx + 1 }}</td>
+              <td><span class="code-pill">{{ $d->code }}</span></td>
               <td>
-                <form method="POST" action="{{ route('departments.toggle', $d->id) }}" class="d-inline-flex align-items-center gap-2 mb-0">
-                  @csrf
-                  <div class="form-check form-switch mb-0">
-                    <input class="form-check-input" type="checkbox" role="switch" style="cursor:pointer;" @checked($d->is_active) onchange="this.form.submit()" title="Toggle Status">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="tbl-entity-icon"><i class="bi bi-building"></i></span>
+                  <div>
+                    <div class="fw-600" style="line-height:1.25;">{{ $d->name }}</div>
+                    <div class="fs-11 text-muted">Created {{ \Carbon\Carbon::parse($d->created_at)->setTimezone('Asia/Kolkata')->format('d-m-Y') }}</div>
                   </div>
-                  <span class="badge-soft badge-soft-{{ $d->is_active ? 'success' : 'danger' }}">{{ $d->is_active ? 'Active' : 'Inactive' }}</span>
+                </div>
+              </td>
+              <td>
+                @if($d->head_name)
+                  <span class="d-inline-flex align-items-center gap-2">
+                    <span class="avatar avatar-sm" style="background:#2563EB;width:28px;height:28px;font-size:10.5px;">{{ strtoupper(substr($d->head_name, 0, 2)) }}</span>
+                    <span class="fw-500">{{ $d->head_name }}</span>
+                  </span>
+                @else
+                  <span class="text-muted fs-12">Not assigned</span>
+                @endif
+              </td>
+              <td><span class="tbl-count-chip"><i class="bi bi-award text-primary"></i>{{ $d->designation_count }} Roles</span></td>
+              <td><span class="tbl-count-chip"><i class="bi bi-people text-success"></i>{{ $d->employee_count }} Staff</span></td>
+              <td>
+                <form method="POST" action="{{ route('departments.toggle', $d->id) }}" class="mb-0">
+                  @csrf
+                  <button type="submit" class="tbl-status-btn {{ $d->is_active ? 'active' : 'inactive' }}" title="Click to toggle status">
+                    <i class="bi bi-{{ $d->is_active ? 'check-circle-fill' : 'x-circle-fill' }}"></i>
+                    {{ $d->is_active ? 'Active' : 'Inactive' }}
+                  </button>
                 </form>
               </td>
               <td class="text-end">
                 <div class="d-inline-flex gap-1">
-                  <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editDeptModal{{ $d->id }}" title="Edit">
+                  <button type="button" class="tbl-action-btn edit" data-bs-toggle="modal" data-bs-target="#editDeptModal{{ $d->id }}" title="Edit">
                     <i class="bi bi-pencil"></i>
                   </button>
                   <form method="POST" action="{{ route('departments.destroy', $d->id) }}" onsubmit="return confirm('Delete department {{ $d->name }}?')">
                     @csrf @method('DELETE')
-                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash"></i></button>
+                    <button type="submit" class="tbl-action-btn delete" title="Delete"><i class="bi bi-trash"></i></button>
                   </form>
                 </div>
               </td>
@@ -126,7 +157,7 @@
             </div>
           @empty
             <tr>
-              <td colspan="7" class="text-center py-5">
+              <td colspan="8" class="text-center py-5">
                 <i class="bi bi-building fs-2 text-muted d-block mb-2"></i>
                 <div class="fw-600 mb-1">No departments added yet</div>
                 <div class="fs-12 text-muted mb-3">Add your first department (e.g. Engineering, HR, QA, UI/UX) so it appears in Employee forms.</div>
@@ -138,6 +169,10 @@
           @endforelse
         </tbody>
       </table>
+    </div>
+    <div class="card-footer d-flex flex-wrap justify-content-between align-items-center gap-2 fs-12 text-muted">
+      <span>Showing <strong class="text-body">{{ $departments->count() }}</strong> department record(s)</span>
+      <span>Click status button to toggle Active / Inactive</span>
     </div>
   </div>
 
