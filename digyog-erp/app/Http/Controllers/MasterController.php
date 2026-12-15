@@ -36,7 +36,7 @@ class MasterController extends Controller
             'is_active' => 'nullable|boolean',
         ]);
 
-        DB::table('departments')->insert([
+        $id = DB::table('departments')->insertGetId([
             'code' => strtoupper(trim($data['code'])),
             'name' => trim($data['name']),
             'head_user_id' => $data['head_user_id'] ?? null,
@@ -44,6 +44,15 @@ class MasterController extends Controller
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'id' => $id,
+                'code' => strtoupper(trim($data['code'])),
+                'name' => trim($data['name']),
+            ]);
+        }
 
         return back()->with('success', 'Department added successfully!');
     }
@@ -113,7 +122,7 @@ class MasterController extends Controller
             'is_active' => 'nullable|boolean',
         ]);
 
-        DB::table('designations')->insert([
+        $id = DB::table('designations')->insertGetId([
             'code' => strtoupper(trim($data['code'])),
             'title' => trim($data['title']),
             'department_id' => $data['department_id'] ?? null,
@@ -122,6 +131,15 @@ class MasterController extends Controller
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'id' => $id,
+                'code' => strtoupper(trim($data['code'])),
+                'title' => trim($data['title']),
+            ]);
+        }
 
         return back()->with('success', 'Designation added successfully!');
     }

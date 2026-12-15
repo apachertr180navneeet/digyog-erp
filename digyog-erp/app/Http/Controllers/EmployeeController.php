@@ -182,7 +182,6 @@ class EmployeeController extends Controller
             'role_id' => 'nullable|exists:roles,id',
             'password' => 'nullable|string|min:6|confirmed',
             'employment_type' => 'nullable|string|max:30',
-            'status' => 'required|string|max:30',
             'monthly_salary' => 'required|numeric|min:0',
             'skills' => 'nullable|string|max:500',
         ]);
@@ -192,7 +191,6 @@ class EmployeeController extends Controller
                 'role_id' => $data['role_id'] ?? null,
                 'name' => trim($data['first_name'] . ' ' . $data['last_name']),
                 'email' => $data['email'],
-                'is_active' => $data['status'] !== 'Inactive',
                 'updated_at' => now(),
             ];
             if (!empty($data['password'])) {
@@ -214,7 +212,6 @@ class EmployeeController extends Controller
                 'designation_id' => $data['designation_id'] ?? null,
                 'manager_id' => $data['manager_id'] ?? null,
                 'employment_type' => $data['employment_type'] ?? 'Full-Time',
-                'status' => $data['status'],
                 'monthly_salary' => $data['monthly_salary'],
                 'skills' => $data['skills'] ?? null,
                 'updated_at' => now(),
@@ -222,6 +219,23 @@ class EmployeeController extends Controller
         });
 
         return redirect()->route('employees.index')->with('success', 'Employee updated successfully!');
+    }
+
+    public function toggleStatus(int $id)
+    {
+        $emp = DB::table('employees')->where('id', $id)->firstOrFail();
+        $nextStatus = $emp->status === 'Active' ? 'Inactive' : 'Active';
+        DB::transaction(function () use ($emp, $id, $nextStatus) {
+            DB::table('employees')->where('id', $id)->update([
+                'status' => $nextStatus,
+                'updated_at' => now(),
+            ]);
+            DB::table('users')->where('id', $emp->user_id)->update([
+                'is_active' => $nextStatus === 'Active',
+                'updated_at' => now(),
+            ]);
+        });
+        return back()->with('success', "{$emp->first_name} {$emp->last_name} marked as {$nextStatus}.");
     }
 
     public function destroy(int $id)

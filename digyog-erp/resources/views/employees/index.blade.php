@@ -132,7 +132,15 @@
               <td class="fs-13">{{ $e->manager_name ?: '—' }}</td>
               <td class="fs-13 tabular-nums">{{ \Carbon\Carbon::parse($e->joining_date)->format('d-m-Y') }}</td>
               <td class="fw-600 tabular-nums">₹{{ number_format($e->monthly_salary) }}</td>
-              <td><span class="badge-soft badge-soft-{{ $tone }}">{{ $e->status }}</span></td>
+              <td>
+                <form method="POST" action="{{ route('employees.toggle', $e->id) }}" class="mb-0">
+                  @csrf
+                  <button type="submit" class="tbl-status-btn {{ $e->status === 'Active' ? 'active' : 'inactive' }}" title="Click to toggle Active / Inactive">
+                    <i class="bi bi-{{ $e->status === 'Active' ? 'check-circle-fill' : 'x-circle-fill' }}"></i>
+                    {{ $e->status }}
+                  </button>
+                </form>
+              </td>
               <td class="text-end">
                 <div class="d-inline-flex gap-1">
                   <a href="{{ route('employees.show', $e->id) }}" class="tbl-action-btn view" title="View Profile"><i class="bi bi-eye"></i></a>

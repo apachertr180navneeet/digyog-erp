@@ -35,6 +35,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/employees/{id}', [EmployeeController::class, 'show'])->middleware('permission:employees.view')->name('employees.show');
     Route::get('/employees/{id}/edit', [EmployeeController::class, 'edit'])->middleware('permission:employees.edit')->name('employees.edit');
     Route::put('/employees/{id}', [EmployeeController::class, 'update'])->middleware('permission:employees.edit')->name('employees.update');
+    Route::post('/employees/{id}/toggle-status', [EmployeeController::class, 'toggleStatus'])->middleware('permission:employees.edit')->name('employees.toggle');
     Route::delete('/employees/{id}', [EmployeeController::class, 'destroy'])->middleware('permission:employees.delete')->name('employees.destroy');
 
     // Departments & Designations Masters
