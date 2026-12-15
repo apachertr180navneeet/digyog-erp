@@ -34,11 +34,13 @@ Route::middleware('auth')->group(function () {
     Route::get('/departments', [MasterController::class, 'departments'])->name('departments.index');
     Route::post('/departments', [MasterController::class, 'storeDepartment'])->name('departments.store');
     Route::put('/departments/{id}', [MasterController::class, 'updateDepartment'])->name('departments.update');
+    Route::post('/departments/{id}/toggle-status', [MasterController::class, 'toggleDepartment'])->name('departments.toggle');
     Route::delete('/departments/{id}', [MasterController::class, 'destroyDepartment'])->name('departments.destroy');
 
     Route::get('/designations', [MasterController::class, 'designations'])->name('designations.index');
     Route::post('/designations', [MasterController::class, 'storeDesignation'])->name('designations.store');
     Route::put('/designations/{id}', [MasterController::class, 'updateDesignation'])->name('designations.update');
+    Route::post('/designations/{id}/toggle-status', [MasterController::class, 'toggleDesignation'])->name('designations.toggle');
     Route::delete('/designations/{id}', [MasterController::class, 'destroyDesignation'])->name('designations.destroy');
 
     // Attendance (Enforced Server Rules)

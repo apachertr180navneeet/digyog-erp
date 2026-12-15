@@ -66,9 +66,13 @@
               <td>@if($d->level)<span class="badge-soft badge-soft-secondary">{{ $d->level }}</span>@else — @endif</td>
               <td><span class="badge-soft badge-soft-info">{{ $d->employee_count }}</span></td>
               <td>
-                <span class="badge-soft badge-soft-{{ $d->is_active ? 'success' : 'danger' }}">
-                  {{ $d->is_active ? 'Active' : 'Inactive' }}
-                </span>
+                <form method="POST" action="{{ route('designations.toggle', $d->id) }}" class="d-inline-flex align-items-center gap-2 mb-0">
+                  @csrf
+                  <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" role="switch" style="cursor:pointer;" @checked($d->is_active) onchange="this.form.submit()" title="Toggle Status">
+                  </div>
+                  <span class="badge-soft badge-soft-{{ $d->is_active ? 'success' : 'danger' }}">{{ $d->is_active ? 'Active' : 'Inactive' }}</span>
+                </form>
               </td>
               <td class="text-end">
                 <div class="d-inline-flex gap-1">
@@ -102,7 +106,7 @@
                         <label class="form-label required">Title</label>
                         <input type="text" name="title" class="form-control" value="{{ $d->title }}" required>
                       </div>
-                      <div class="col-md-6">
+                      <div class="col-md-8">
                         <label class="form-label">Department</label>
                         <select name="department_id" class="form-select">
                           <option value="">All / General</option>
@@ -111,15 +115,9 @@
                           @endforeach
                         </select>
                       </div>
-                      <div class="col-md-3">
+                      <div class="col-md-4">
                         <label class="form-label">Level</label>
                         <input type="text" name="level" class="form-control" value="{{ $d->level }}" placeholder="L3 / M1">
-                      </div>
-                      <div class="col-md-3 d-flex align-items-end pb-2">
-                        <div class="form-check form-switch">
-                          <input class="form-check-input" type="checkbox" name="is_active" value="1" id="dsgActive{{ $d->id }}" @checked($d->is_active)>
-                          <label class="form-check-label fw-600" for="dsgActive{{ $d->id }}">Active</label>
-                        </div>
                       </div>
                     </div>
                     <div class="modal-footer">
@@ -166,7 +164,7 @@
               <label class="form-label required">Title</label>
               <input type="text" name="title" class="form-control" placeholder="e.g. Senior Laravel Developer" required>
             </div>
-            <div class="col-md-6">
+            <div class="col-md-8">
               <label class="form-label">Department</label>
               <select name="department_id" class="form-select">
                 <option value="">All / General</option>
@@ -175,15 +173,9 @@
                 @endforeach
               </select>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-4">
               <label class="form-label">Level</label>
               <input type="text" name="level" class="form-control" placeholder="L3 / M1">
-            </div>
-            <div class="col-md-3 d-flex align-items-end pb-2">
-              <div class="form-check form-switch">
-                <input class="form-check-input" type="checkbox" name="is_active" value="1" id="newDsgActive" checked>
-                <label class="form-check-label fw-600" for="newDsgActive">Active</label>
-              </div>
             </div>
           </div>
           <div class="modal-footer">

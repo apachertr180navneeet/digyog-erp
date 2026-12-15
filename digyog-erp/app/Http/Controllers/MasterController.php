@@ -61,11 +61,21 @@ class MasterController extends Controller
             'code' => strtoupper(trim($data['code'])),
             'name' => trim($data['name']),
             'head_user_id' => $data['head_user_id'] ?? null,
-            'is_active' => $request->boolean('is_active', false),
             'updated_at' => now(),
         ]);
 
         return back()->with('success', 'Department updated successfully!');
+    }
+
+    public function toggleDepartment(int $id)
+    {
+        $dept = DB::table('departments')->where('id', $id)->firstOrFail();
+        $next = !$dept->is_active;
+        DB::table('departments')->where('id', $id)->update([
+            'is_active' => $next,
+            'updated_at' => now(),
+        ]);
+        return back()->with('success', $dept->name . ' marked as ' . ($next ? 'Active' : 'Inactive') . '.');
     }
 
     public function destroyDepartment(int $id)
@@ -131,11 +141,21 @@ class MasterController extends Controller
             'title' => trim($data['title']),
             'department_id' => $data['department_id'] ?? null,
             'level' => $data['level'] ?? null,
-            'is_active' => $request->boolean('is_active', false),
             'updated_at' => now(),
         ]);
 
         return back()->with('success', 'Designation updated successfully!');
+    }
+
+    public function toggleDesignation(int $id)
+    {
+        $desig = DB::table('designations')->where('id', $id)->firstOrFail();
+        $next = !$desig->is_active;
+        DB::table('designations')->where('id', $id)->update([
+            'is_active' => $next,
+            'updated_at' => now(),
+        ]);
+        return back()->with('success', $desig->title . ' marked as ' . ($next ? 'Active' : 'Inactive') . '.');
     }
 
     public function destroyDesignation(int $id)

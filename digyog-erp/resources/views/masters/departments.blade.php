@@ -66,9 +66,13 @@
               <td><span class="badge-soft badge-soft-secondary">{{ $d->designation_count }}</span></td>
               <td><span class="badge-soft badge-soft-info">{{ $d->employee_count }}</span></td>
               <td>
-                <span class="badge-soft badge-soft-{{ $d->is_active ? 'success' : 'danger' }}">
-                  {{ $d->is_active ? 'Active' : 'Inactive' }}
-                </span>
+                <form method="POST" action="{{ route('departments.toggle', $d->id) }}" class="d-inline-flex align-items-center gap-2 mb-0">
+                  @csrf
+                  <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" role="switch" style="cursor:pointer;" @checked($d->is_active) onchange="this.form.submit()" title="Toggle Status">
+                  </div>
+                  <span class="badge-soft badge-soft-{{ $d->is_active ? 'success' : 'danger' }}">{{ $d->is_active ? 'Active' : 'Inactive' }}</span>
+                </form>
               </td>
               <td class="text-end">
                 <div class="d-inline-flex gap-1">
@@ -102,7 +106,7 @@
                         <label class="form-label required">Department Name</label>
                         <input type="text" name="name" class="form-control" value="{{ $d->name }}" required>
                       </div>
-                      <div class="col-md-8">
+                      <div class="col-12">
                         <label class="form-label">Department Head</label>
                         <select name="head_user_id" class="form-select">
                           <option value="">None</option>
@@ -110,12 +114,6 @@
                             <option value="{{ $u->id }}" @selected($d->head_user_id == $u->id)>{{ $u->name }}</option>
                           @endforeach
                         </select>
-                      </div>
-                      <div class="col-md-4 d-flex align-items-end pb-2">
-                        <div class="form-check form-switch">
-                          <input class="form-check-input" type="checkbox" name="is_active" value="1" id="deptActive{{ $d->id }}" @checked($d->is_active)>
-                          <label class="form-check-label fw-600" for="deptActive{{ $d->id }}">Active</label>
-                        </div>
                       </div>
                     </div>
                     <div class="modal-footer">
@@ -162,7 +160,7 @@
               <label class="form-label required">Department Name</label>
               <input type="text" name="name" class="form-control" placeholder="e.g. Backend Engineering" required>
             </div>
-            <div class="col-md-8">
+            <div class="col-12">
               <label class="form-label">Department Head</label>
               <select name="head_user_id" class="form-select">
                 <option value="">None</option>
@@ -170,12 +168,6 @@
                   <option value="{{ $u->id }}">{{ $u->name }}</option>
                 @endforeach
               </select>
-            </div>
-            <div class="col-md-4 d-flex align-items-end pb-2">
-              <div class="form-check form-switch">
-                <input class="form-check-input" type="checkbox" name="is_active" value="1" id="newDeptActive" checked>
-                <label class="form-check-label fw-600" for="newDeptActive">Active</label>
-              </div>
             </div>
           </div>
           <div class="modal-footer">
