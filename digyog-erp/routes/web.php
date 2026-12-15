@@ -72,7 +72,11 @@ Route::middleware('auth')->group(function () {
 
     // Projects & Teams
     Route::get('/projects', [ProjectController::class, 'index'])->middleware('permission:projects.view')->name('projects.index');
+    Route::get('/projects/create', [ProjectController::class, 'create'])->middleware('permission:projects.manage')->name('projects.create');
     Route::post('/projects', [ProjectController::class, 'store'])->middleware('permission:projects.manage')->name('projects.store');
+    Route::get('/projects/{id}/edit', [ProjectController::class, 'edit'])->middleware('permission:projects.manage')->name('projects.edit');
+    Route::put('/projects/{id}', [ProjectController::class, 'update'])->middleware('permission:projects.manage')->name('projects.update');
+    Route::delete('/projects/{id}', [ProjectController::class, 'destroy'])->middleware('permission:projects.manage')->name('projects.destroy');
     Route::get('/teams', [ErpModuleController::class, 'teams'])->middleware('permission:teams.view')->name('teams.index');
 
     // Tasks & Kanban

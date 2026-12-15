@@ -7,34 +7,120 @@ use Illuminate\Support\Facades\DB;
 
 class ProjectController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $projects = DB::table('projects')
+        $q = DB::table('projects')
             ->leftJoin('employees', 'projects.manager_id', '=', 'employees.id')
-            ->select('projects.*', DB::raw("CONCAT(employees.first_name,' ',employees.last_name) as manager_name"))
-            ->orderByDesc('projects.id')->get();
+            ->select(
+                'projects.*',
+                DB::raw("CONCAT(employees.first_name,' ',employees.last_name) as manager_name"),
+                DB::raw('(SELECT COUNT(*) FROM tasks WHERE tasks.project_id = projects.id) as tasks_count')
+            );
+
+        if ($search = trim((string) $request->query('q'))) {
+            $q->where(function ($w) use ($search) {
+                $w->where('projects.code', 'like', "%$search%")
+                  ->orWhere('projects.name', 'like', "%$search%")
+                  ->orWhere('projects.client_name', 'like', "%$search%")
+                  ->orWhere('projects.tech_stack', 'like', "%$search%");
+            });
+        }
+        if ($status = $request->query('status')) {
+            $q->where('projects.status', $status);
+        }
+        if ($priority = $request->query('priority')) {
+            $q->where('projects.priority', $priority);
+        }
+
+        $projects = $q->orderByDesc('projects.id')->get();
+        $stats = [
+            'total' => DB::table('projects')->count(),
+            'in_progress' => DB::table('projects')->where('status', 'In Progress')->count(),
+            'completed' => DB::table('projects')->where('status', 'Completed')->count(),
+            'budget' => DB::table('projects')->sum('budget'),
+        ];
+
+        return view('projects.index', compact('projects', 'stats'));
+    }
+
+    public function create()
+    {
         $managers = DB::table('employees')->orderBy('first_name')->get();
-        return view('projects.index', compact('projects', 'managers'));
+        $nextCode = 'PRJ-' . (100 + DB::table('projects')->count() + 1);
+        return view('projects.create', compact('managers', 'nextCode'));
     }
 
     public function store(Request $request)
     {
         $data = $request->validate([
-            'code' => 'required|unique:projects,code',
+            'code' => 'required|string|max:20|unique:projects,code',
             'name' => 'required|string|max:180',
             'client_name' => 'required|string|max:180',
+            'description' => 'nullable|string',
             'manager_id' => 'nullable|exists:employees,id',
             'start_date' => 'required|date',
-            'end_date' => 'nullable|date',
-            'priority' => 'required|string',
-            'status' => 'required|string',
-            'budget' => 'nullable|numeric',
-            'tech_stack' => 'nullable|string',
+            'end_date' => 'nullable|date|after_or_equal:start_date',
+            'priority' => 'required|string|max:20',
+            'status' => 'required|string|max:30',
+            'progress_percent' => 'nullable|integer|min:0|max:100',
+            'estimated_hours' => 'nullable|numeric|min:0',
+            'actual_hours' => 'nullable|numeric|min:0',
+            'budget' => 'nullable|numeric|min:0',
+            'tech_stack' => 'nullable|string|max:255',
         ]);
+
+        $data['progress_percent'] = $data['progress_percent'] ?? 0;
+        $data['estimated_hours'] = $data['estimated_hours'] ?? 0;
+        $data['actual_hours'] = $data['actual_hours'] ?? 0;
+        $data['budget'] = $data['budget'] ?? 0;
         $data['created_at'] = now();
         $data['updated_at'] = now();
-        $data['progress_percent'] = 0;
+
         DB::table('projects')->insert($data);
-        return back()->with('success', 'Project created successfully!');
+        return redirect()->route('projects.index')->with('success', 'Project created successfully!');
+    }
+
+    public function edit(int $id)
+    {
+        $project = DB::table('projects')->where('id', $id)->firstOrFail();
+        $managers = DB::table('employees')->orderBy('first_name')->get();
+        return view('projects.edit', compact('project', 'managers'));
+    }
+
+    public function update(Request $request, int $id)
+    {
+        DB::table('projects')->where('id', $id)->firstOrFail();
+
+        $data = $request->validate([
+            'code' => 'required|string|max:20|unique:projects,code,' . $id,
+            'name' => 'required|string|max:180',
+            'client_name' => 'required|string|max:180',
+            'description' => 'nullable|string',
+            'manager_id' => 'nullable|exists:employees,id',
+            'start_date' => 'required|date',
+            'end_date' => 'nullable|date|after_or_equal:start_date',
+            'priority' => 'required|string|max:20',
+            'status' => 'required|string|max:30',
+            'progress_percent' => 'nullable|integer|min:0|max:100',
+            'estimated_hours' => 'nullable|numeric|min:0',
+            'actual_hours' => 'nullable|numeric|min:0',
+            'budget' => 'nullable|numeric|min:0',
+            'tech_stack' => 'nullable|string|max:255',
+        ]);
+
+        $data['progress_percent'] = $data['progress_percent'] ?? 0;
+        $data['estimated_hours'] = $data['estimated_hours'] ?? 0;
+        $data['actual_hours'] = $data['actual_hours'] ?? 0;
+        $data['budget'] = $data['budget'] ?? 0;
+        $data['updated_at'] = now();
+
+        DB::table('projects')->where('id', $id)->update($data);
+        return redirect()->route('projects.index')->with('success', 'Project updated successfully!');
+    }
+
+    public function destroy(int $id)
+    {
+        DB::table('projects')->where('id', $id)->delete();
+        return redirect()->route('projects.index')->with('success', 'Project deleted.');
     }
 }

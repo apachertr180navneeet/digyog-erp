@@ -1,34 +1,187 @@
 @extends('layouts.app')
 @section('title', 'Projects')
-@section('subtitle', 'Manage internal & client IT delivery projects.')
+@section('subtitle', 'Manage internal and client IT delivery projects, timelines, and budgets.')
+
+@section('actions')
+  @if(auth()->user()->hasPermission('projects.manage'))
+    <a href="{{ route('projects.create') }}" class="btn btn-sm btn-primary">
+      <i class="bi bi-folder-plus me-1"></i>New Project
+    </a>
+  @endif
+@endsection
 
 @section('content')
-  @if(auth()->user()->hasPermission('projects.manage'))
-  <div class="card mb-4"><div class="card-header">Create New Project</div><div class="card-body">
-    <form method="POST" action="{{ route('projects.store') }}" class="row g-3">@csrf
-      <div class="col-md-2"><input name="code" class="form-control" placeholder="PRJ-107" required></div>
-      <div class="col-md-3"><input name="name" class="form-control" placeholder="Project Name" required></div>
-      <div class="col-md-2"><input name="client_name" class="form-control" placeholder="Client" required></div>
-      <div class="col-md-2"><input type="date" name="start_date" class="form-control" value="{{ now()->toDateString() }}" required></div>
-      <div class="col-md-1"><select name="priority" class="form-select"><option>High</option><option selected>Medium</option><option>Low</option></select></div>
-      <input type="hidden" name="status" value="Planning">
-      <div class="col-md-2"><button class="btn btn-primary w-100">Add Project</button></div>
-    </form>
-  </div></div>
-  @endif
+  <!-- KPI Strip -->
+  <div class="row g-3 mb-4">
+    <div class="col-xl-3 col-sm-6">
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <div><div class="kpi-label">Total Projects</div><div class="kpi-value">{{ $stats['total'] }}</div></div>
+          <div class="kpi-icon primary"><i class="bi bi-kanban-fill"></i></div>
+        </div>
+        <div class="kpi-meta">All portfolio entries</div>
+      </div>
+    </div>
+    <div class="col-xl-3 col-sm-6">
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <div><div class="kpi-label">In Progress</div><div class="kpi-value">{{ $stats['in_progress'] }}</div></div>
+          <div class="kpi-icon info"><i class="bi bi-play-circle-fill"></i></div>
+        </div>
+        <div class="kpi-meta">Active delivery</div>
+      </div>
+    </div>
+    <div class="col-xl-3 col-sm-6">
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <div><div class="kpi-label">Completed</div><div class="kpi-value">{{ $stats['completed'] }}</div></div>
+          <div class="kpi-icon success"><i class="bi bi-check-circle-fill"></i></div>
+        </div>
+        <div class="kpi-meta">Delivered projects</div>
+      </div>
+    </div>
+    <div class="col-xl-3 col-sm-6">
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <div><div class="kpi-label">Total Budget (₹)</div><div class="kpi-value">₹{{ number_format($stats['budget']) }}</div></div>
+          <div class="kpi-icon warning"><i class="bi bi-currency-rupee"></i></div>
+        </div>
+        <div class="kpi-meta">Combined portfolio value</div>
+      </div>
+    </div>
+  </div>
 
-  <div class="card"><div class="card-header">All Projects</div><div class="table-responsive"><table class="table table-erp">
-    <thead><tr><th>Code</th><th>Project / Client</th><th>PM</th><th>Stack</th><th>Progress</th><th>Budget (₹)</th><th>Status</th></tr></thead>
-    <tbody>
-      @foreach($projects as $p)<tr>
-        <td class="fw-600">{{ $p->code }}</td>
-        <td><strong>{{ $p->name }}</strong><div class="fs-11 text-muted">{{ $p->client_name }}</div></td>
-        <td>{{ $p->manager_name ?? '—' }}</td>
-        <td class="fs-12">{{ $p->tech_stack }}</td>
-        <td><div class="d-flex align-items-center gap-2"><div class="progress" style="height:6px;width:70px;"><div class="progress-bar bg-primary" style="width:{{ $p->progress_percent }}%"></div></div><span class="fs-12">{{ $p->progress_percent }}%</span></div></td>
-        <td class="tabular-nums">₹{{ number_format($p->budget) }}</td>
-        <td><span class="badge-soft badge-soft-{{ $p->status === 'Completed' ? 'success' : ($p->status === 'In Progress' ? 'primary' : 'secondary') }}">{{ $p->status }}</span></td>
-      </tr>@endforeach
-    </tbody>
-  </table></div></div>
+  <!-- Projects DataGrid -->
+  <div class="card">
+    <div class="table-toolbar">
+      <form method="GET" action="{{ route('projects.index') }}" class="d-flex flex-wrap align-items-center gap-2 w-100">
+        <div class="input-group input-group-sm" style="max-width:290px;">
+          <span class="input-group-text bg-transparent"><i class="bi bi-search text-muted"></i></span>
+          <input type="search" name="q" value="{{ request('q') }}" class="form-control" placeholder="Search code, project, client, stack...">
+        </div>
+        <select name="status" class="form-select form-select-sm" style="width:auto;min-width:145px;">
+          <option value="">All Status</option>
+          @foreach(['Planning', 'Not Started', 'In Progress', 'On Hold', 'Completed', 'Cancelled'] as $st)
+            <option value="{{ $st }}" @selected(request('status') === $st)>{{ $st }}</option>
+          @endforeach
+        </select>
+        <select name="priority" class="form-select form-select-sm" style="width:auto;min-width:130px;">
+          <option value="">All Priority</option>
+          @foreach(['Low', 'Medium', 'High', 'Critical'] as $pr)
+            <option value="{{ $pr }}" @selected(request('priority') === $pr)>{{ $pr }}</option>
+          @endforeach
+        </select>
+        <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+        @if(request('q') || request('status') || request('priority'))
+          <a href="{{ route('projects.index') }}" class="btn btn-sm btn-outline-secondary">Reset</a>
+        @endif
+        <span class="ms-lg-auto badge-soft badge-soft-primary">{{ $projects->count() }} Project(s)</span>
+      </form>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table table-erp">
+        <thead>
+          <tr>
+            <th style="width:48px;" class="text-center">#</th>
+            <th>Code</th>
+            <th>Project &amp; Client</th>
+            <th>Manager</th>
+            <th>Timeline</th>
+            <th>Progress</th>
+            <th>Budget (₹)</th>
+            <th>Priority</th>
+            <th>Status</th>
+            @if(auth()->user()->hasPermission('projects.manage'))
+              <th class="text-end" style="width:110px;">Actions</th>
+            @endif
+          </tr>
+        </thead>
+        <tbody>
+          @forelse($projects as $idx => $p)
+            @php
+              $stTone = match($p->status) {
+                'Completed' => 'success',
+                'In Progress' => 'primary',
+                'On Hold' => 'warning',
+                'Cancelled' => 'danger',
+                default => 'secondary',
+              };
+              $prTone = match($p->priority) {
+                'Critical' => 'danger',
+                'High' => 'warning',
+                'Medium' => 'info',
+                default => 'secondary',
+              };
+            @endphp
+            <tr>
+              <td class="text-center text-muted fw-600 tabular-nums">{{ $idx + 1 }}</td>
+              <td><span class="code-pill">{{ $p->code }}</span></td>
+              <td>
+                <div class="d-flex align-items-center gap-2">
+                  <span class="tbl-entity-icon"><i class="bi bi-kanban"></i></span>
+                  <div>
+                    <div class="fw-600" style="line-height:1.25;">{{ $p->name }}</div>
+                    <div class="fs-11 text-muted">{{ $p->client_name }} @if($p->tech_stack) • {{ \Illuminate\Support\Str::limit($p->tech_stack, 28) }} @endif</div>
+                  </div>
+                </div>
+              </td>
+              <td>
+                @if($p->manager_name)
+                  <span class="d-inline-flex align-items-center gap-2">
+                    <span class="avatar avatar-sm" style="background:#2563EB;width:26px;height:26px;font-size:10px;">{{ strtoupper(substr($p->manager_name, 0, 2)) }}</span>
+                    <span class="fs-13">{{ $p->manager_name }}</span>
+                  </span>
+                @else
+                  <span class="text-muted fs-12">Unassigned</span>
+                @endif
+              </td>
+              <td class="fs-12 tabular-nums">
+                <div>{{ \Carbon\Carbon::parse($p->start_date)->format('d-m-Y') }}</div>
+                <div class="text-muted">{{ $p->end_date ? '→ ' . \Carbon\Carbon::parse($p->end_date)->format('d-m-Y') : 'No deadline' }}</div>
+              </td>
+              <td style="min-width:130px;">
+                <div class="d-flex align-items-center gap-2 mb-1">
+                  <div class="progress flex-grow-1" style="height:6px;"><div class="progress-bar bg-{{ $p->progress_percent == 100 ? 'success' : 'primary' }}" style="width:{{ $p->progress_percent }}%"></div></div>
+                  <span class="fs-12 fw-600 tabular-nums">{{ $p->progress_percent }}%</span>
+                </div>
+                <span class="fs-11 text-muted">{{ $p->tasks_count }} task(s)</span>
+              </td>
+              <td class="fw-600 tabular-nums">₹{{ number_format($p->budget) }}</td>
+              <td><span class="badge-soft badge-soft-{{ $prTone }}">{{ $p->priority }}</span></td>
+              <td><span class="badge-soft badge-soft-{{ $stTone }}">{{ $p->status }}</span></td>
+              @if(auth()->user()->hasPermission('projects.manage'))
+                <td class="text-end">
+                  <div class="d-inline-flex gap-1">
+                    <a href="{{ route('projects.edit', $p->id) }}" class="tbl-action-btn edit" title="Edit Project"><i class="bi bi-pencil"></i></a>
+                    <form method="POST" action="{{ route('projects.destroy', $p->id) }}" onsubmit="return confirm('Delete project {{ $p->name }}?')">
+                      @csrf @method('DELETE')
+                      <button type="submit" class="tbl-action-btn delete" title="Delete Project"><i class="bi bi-trash"></i></button>
+                    </form>
+                  </div>
+                </td>
+              @endif
+            </tr>
+          @empty
+            <tr>
+              <td colspan="10" class="text-center py-5">
+                <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:60px;height:60px;background:var(--dyg-primary-soft);color:var(--dyg-primary);">
+                  <i class="bi bi-kanban fs-3"></i>
+                </div>
+                <h6 class="fw-bold mb-1">No projects found</h6>
+                <p class="text-muted fs-13 mb-3">Create your first project to track milestones, teams, tasks, and delivery progress.</p>
+                @if(auth()->user()->hasPermission('projects.manage'))
+                  <a href="{{ route('projects.create') }}" class="btn btn-sm btn-primary"><i class="bi bi-folder-plus me-1"></i>Create First Project</a>
+                @endif
+              </td>
+            </tr>
+          @endforelse
+        </tbody>
+      </table>
+    </div>
+    <div class="card-footer d-flex flex-wrap justify-content-between align-items-center gap-2 fs-12 text-muted">
+      <span>Showing <strong class="text-body">{{ $projects->count() }}</strong> project(s)</span>
+      <span>Dates in DD-MM-YYYY • Budget in INR (₹)</span>
+    </div>
+  </div>
 @endsection
