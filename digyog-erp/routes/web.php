@@ -6,6 +6,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\ErpModuleController;
 use App\Http\Controllers\LeaveController;
+use App\Http\Controllers\MasterController;
 use App\Http\Controllers\PayrollController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\TaskController;
@@ -21,7 +22,7 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
-    // Employees
+    // Employees & Masters
     Route::get('/employees', [EmployeeController::class, 'index'])->name('employees.index');
     Route::get('/employees/create', [EmployeeController::class, 'create'])->name('employees.create');
     Route::post('/employees', [EmployeeController::class, 'store'])->name('employees.store');
@@ -29,6 +30,16 @@ Route::middleware('auth')->group(function () {
     Route::get('/employees/{id}/edit', [EmployeeController::class, 'edit'])->name('employees.edit');
     Route::put('/employees/{id}', [EmployeeController::class, 'update'])->name('employees.update');
     Route::delete('/employees/{id}', [EmployeeController::class, 'destroy'])->name('employees.destroy');
+
+    Route::get('/departments', [MasterController::class, 'departments'])->name('departments.index');
+    Route::post('/departments', [MasterController::class, 'storeDepartment'])->name('departments.store');
+    Route::put('/departments/{id}', [MasterController::class, 'updateDepartment'])->name('departments.update');
+    Route::delete('/departments/{id}', [MasterController::class, 'destroyDepartment'])->name('departments.destroy');
+
+    Route::get('/designations', [MasterController::class, 'designations'])->name('designations.index');
+    Route::post('/designations', [MasterController::class, 'storeDesignation'])->name('designations.store');
+    Route::put('/designations/{id}', [MasterController::class, 'updateDesignation'])->name('designations.update');
+    Route::delete('/designations/{id}', [MasterController::class, 'destroyDesignation'])->name('designations.destroy');
 
     // Attendance (Enforced Server Rules)
     Route::get('/attendance', [AttendanceController::class, 'index'])->name('attendance.index');

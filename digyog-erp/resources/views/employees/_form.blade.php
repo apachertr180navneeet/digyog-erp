@@ -63,7 +63,10 @@
             <input type="date" id="joining_date" name="joining_date" class="form-control" value="{{ old('joining_date', $emp->joining_date ?? now()->toDateString()) }}" required>
           </div>
           <div class="col-md-4">
-            <label class="form-label" for="department_id">Department</label>
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <label class="form-label mb-0" for="department_id">Department</label>
+              <a href="{{ route('departments.index') }}" class="fs-11 fw-600">+ Manage</a>
+            </div>
             <select id="department_id" name="department_id" class="form-select">
               <option value="">Select department</option>
               @foreach($departments as $d)
@@ -72,7 +75,10 @@
             </select>
           </div>
           <div class="col-md-4">
-            <label class="form-label" for="designation_id">Designation</label>
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <label class="form-label mb-0" for="designation_id">Designation</label>
+              <a href="{{ route('designations.index') }}" class="fs-11 fw-600">+ Manage</a>
+            </div>
             <select id="designation_id" name="designation_id" class="form-select">
               <option value="">Select designation</option>
               @foreach($designations as $d)

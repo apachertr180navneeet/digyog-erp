@@ -16,7 +16,7 @@
     $payrollCount = \Illuminate\Support\Facades\DB::table('payroll_runs')->count();
     $attPct = $stats['employees'] > 0 ? round(($stats['present_today'] / $stats['employees']) * 100) : 0;
     $setupSteps = [
-      ['Departments', $deptCount > 0, route('settings.index'), 'bi-building'],
+      ['Departments', $deptCount > 0, route('departments.index'), 'bi-building'],
       ['Employees', $stats['employees'] > 0, route('employees.create'), 'bi-people'],
       ['Projects', ($stats['active_projects'] + $stats['completed_projects']) > 0, route('projects.index'), 'bi-kanban'],
       ['Tasks', $stats['total_tasks'] > 0, route('tasks.index'), 'bi-check2-square'],

@@ -1,0 +1,146 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class MasterController extends Controller
+{
+    /* ======================== DEPARTMENTS ======================== */
+    public function departments()
+    {
+        $departments = DB::table('departments')
+            ->leftJoin('users', 'departments.head_user_id', '=', 'users.id')
+            ->select(
+                'departments.*',
+                'users.name as head_name',
+                DB::raw('(SELECT COUNT(*) FROM employees WHERE employees.department_id = departments.id) as employee_count'),
+                DB::raw('(SELECT COUNT(*) FROM designations WHERE designations.department_id = departments.id) as designation_count')
+            )
+            ->orderBy('departments.name')
+            ->get();
+
+        $users = DB::table('users')->where('is_active', true)->orderBy('name')->get();
+        $nextCode = 'DEP-' . str_pad(DB::table('departments')->count() + 1, 2, '0', STR_PAD_LEFT);
+
+        return view('masters.departments', compact('departments', 'users', 'nextCode'));
+    }
+
+    public function storeDepartment(Request $request)
+    {
+        $data = $request->validate([
+            'code' => 'required|string|max:20|unique:departments,code',
+            'name' => 'required|string|max:120|unique:departments,name',
+            'head_user_id' => 'nullable|exists:users,id',
+            'is_active' => 'nullable|boolean',
+        ]);
+
+        DB::table('departments')->insert([
+            'code' => strtoupper(trim($data['code'])),
+            'name' => trim($data['name']),
+            'head_user_id' => $data['head_user_id'] ?? null,
+            'is_active' => $request->boolean('is_active', true),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('success', 'Department added successfully!');
+    }
+
+    public function updateDepartment(Request $request, int $id)
+    {
+        $data = $request->validate([
+            'code' => 'required|string|max:20|unique:departments,code,' . $id,
+            'name' => 'required|string|max:120|unique:departments,name,' . $id,
+            'head_user_id' => 'nullable|exists:users,id',
+            'is_active' => 'nullable|boolean',
+        ]);
+
+        DB::table('departments')->where('id', $id)->update([
+            'code' => strtoupper(trim($data['code'])),
+            'name' => trim($data['name']),
+            'head_user_id' => $data['head_user_id'] ?? null,
+            'is_active' => $request->boolean('is_active', false),
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('success', 'Department updated successfully!');
+    }
+
+    public function destroyDepartment(int $id)
+    {
+        DB::table('departments')->where('id', $id)->delete();
+        return back()->with('success', 'Department deleted.');
+    }
+
+    /* ======================== DESIGNATIONS ======================== */
+    public function designations()
+    {
+        $designations = DB::table('designations')
+            ->leftJoin('departments', 'designations.department_id', '=', 'departments.id')
+            ->select(
+                'designations.*',
+                'departments.name as department_name',
+                DB::raw('(SELECT COUNT(*) FROM employees WHERE employees.designation_id = designations.id) as employee_count')
+            )
+            ->orderBy('designations.title')
+            ->get();
+
+        $departments = DB::table('departments')->where('is_active', true)->orderBy('name')->get();
+        $nextCode = 'DSG-' . str_pad(DB::table('designations')->count() + 1, 2, '0', STR_PAD_LEFT);
+
+        return view('masters.designations', compact('designations', 'departments', 'nextCode'));
+    }
+
+    public function storeDesignation(Request $request)
+    {
+        $data = $request->validate([
+            'code' => 'required|string|max:20|unique:designations,code',
+            'title' => 'required|string|max:120',
+            'department_id' => 'nullable|exists:departments,id',
+            'level' => 'nullable|string|max:20',
+            'is_active' => 'nullable|boolean',
+        ]);
+
+        DB::table('designations')->insert([
+            'code' => strtoupper(trim($data['code'])),
+            'title' => trim($data['title']),
+            'department_id' => $data['department_id'] ?? null,
+            'level' => $data['level'] ?? null,
+            'is_active' => $request->boolean('is_active', true),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('success', 'Designation added successfully!');
+    }
+
+    public function updateDesignation(Request $request, int $id)
+    {
+        $data = $request->validate([
+            'code' => 'required|string|max:20|unique:designations,code,' . $id,
+            'title' => 'required|string|max:120',
+            'department_id' => 'nullable|exists:departments,id',
+            'level' => 'nullable|string|max:20',
+            'is_active' => 'nullable|boolean',
+        ]);
+
+        DB::table('designations')->where('id', $id)->update([
+            'code' => strtoupper(trim($data['code'])),
+            'title' => trim($data['title']),
+            'department_id' => $data['department_id'] ?? null,
+            'level' => $data['level'] ?? null,
+            'is_active' => $request->boolean('is_active', false),
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('success', 'Designation updated successfully!');
+    }
+
+    public function destroyDesignation(int $id)
+    {
+        DB::table('designations')->where('id', $id)->delete();
+        return back()->with('success', 'Designation deleted.');
+    }
+}

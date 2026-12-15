@@ -33,6 +33,8 @@
 
           <div class="sidebar-section-label">People &amp; HR</div>
           <li class="sidebar-item"><a href="{{ route('employees.index') }}" class="sidebar-link {{ request()->routeIs('employees.*') ? 'active' : '' }}"><i class="bi bi-people-fill nav-icon"></i><span>Employees</span></a></li>
+          <li class="sidebar-item"><a href="{{ route('departments.index') }}" class="sidebar-link {{ request()->routeIs('departments.*') ? 'active' : '' }}"><i class="bi bi-building nav-icon"></i><span>Departments</span></a></li>
+          <li class="sidebar-item"><a href="{{ route('designations.index') }}" class="sidebar-link {{ request()->routeIs('designations.*') ? 'active' : '' }}"><i class="bi bi-award-fill nav-icon"></i><span>Designations</span></a></li>
           <li class="sidebar-item"><a href="{{ route('attendance.index') }}" class="sidebar-link {{ request()->routeIs('attendance.*') ? 'active' : '' }}"><i class="bi bi-clock-history nav-icon"></i><span>Attendance</span></a></li>
 
           <div class="sidebar-section-label">Delivery</div>
