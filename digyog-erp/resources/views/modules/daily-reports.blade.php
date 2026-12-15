@@ -3,6 +3,13 @@
 @section('subtitle', 'End-of-day updates linked to Employee → Project → Task.')
 
 @section('actions')
+  <form method="POST" action="{{ route('daily-reports.auto-generate') }}" class="d-inline">
+    @csrf
+    <input type="hidden" name="report_date" value="{{ now()->setTimezone('Asia/Kolkata')->toDateString() }}">
+    <button type="submit" class="btn btn-sm btn-success">
+      <i class="bi bi-magic me-1"></i>Auto-Generate Today
+    </button>
+  </form>
   <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addReportModal">
     <i class="bi bi-plus-lg me-1"></i>Submit Report
   </button>
@@ -68,13 +75,13 @@
               <td class="text-center text-muted fw-600 tabular-nums">{{ $idx + 1 }}</td>
               <td class="fs-13 tabular-nums">{{ \Carbon\Carbon::parse($r->report_date)->format('d-m-Y') }}</td>
               <td>
-                <span class="d-inline-flex align-items-center gap-2">
-                  <span class="avatar avatar-sm" style="background:{{ $r->avatar_color ?? '#2563EB' }};width:26px;height:26px;font-size:10px;">{{ strtoupper(substr($r->first_name,0,1).substr($r->last_name,0,1)) }}</span>
+                <a href="#" class="d-inline-flex align-items-center gap-2 text-decoration-none text-body" data-bs-toggle="modal" data-bs-target="#reportDetailModal{{ $r->id }}" title="Click to view full report details">
+                  <span class="avatar avatar-sm" style="background:{{ $r->avatar_color ?? '#2563EB' }};width:28px;height:28px;font-size:10.5px;">{{ strtoupper(substr($r->first_name,0,1).substr($r->last_name,0,1)) }}</span>
                   <div>
-                    <div class="fw-600 fs-13" style="line-height:1.2;">{{ $r->first_name }} {{ $r->last_name }}</div>
-                    <div class="fs-11 text-muted">{{ $r->employee_code }}</div>
+                    <div class="fw-600 fs-13 text-primary" style="line-height:1.2;">{{ $r->first_name }} {{ $r->last_name }}</div>
+                    <div class="fs-11 text-muted">{{ $r->employee_code }} • View Details</div>
                   </div>
-                </span>
+                </a>
               </td>
               <td>
                 <div class="fw-600 fs-13">{{ $r->project_code ? $r->project_code . ' — ' . $r->project_name : '—' }}</div>
@@ -87,6 +94,7 @@
               <td><span class="badge-soft badge-soft-{{ $tone }}">{{ $r->status }}</span></td>
               <td class="text-end">
                 <div class="d-inline-flex gap-1">
+                  <button type="button" class="tbl-action-btn edit" data-bs-toggle="modal" data-bs-target="#reportDetailModal{{ $r->id }}" title="Open Full Report Detail"><i class="bi bi-eye"></i></button>
                   @if(auth()->user()->hasPermission('tasks.manage') && $r->status === 'Submitted')
                     <form method="POST" action="{{ route('daily-reports.approve', $r->id) }}">@csrf<button type="submit" class="tbl-action-btn view" title="Approve"><i class="bi bi-check-lg"></i></button></form>
                     <form method="POST" action="{{ route('daily-reports.reject', $r->id) }}">@csrf<button type="submit" class="tbl-action-btn delete" title="Reject"><i class="bi bi-x-lg"></i></button></form>
@@ -95,6 +103,60 @@
                 </div>
               </td>
             </tr>
+
+            <!-- Employee Daily Report Detail Modal -->
+            <div class="modal fade" id="reportDetailModal{{ $r->id }}" tabindex="-1" aria-hidden="true">
+              <div class="modal-dialog modal-dialog-centered modal-lg">
+                <div class="modal-content">
+                  <div class="modal-header">
+                    <div class="d-flex align-items-center gap-3">
+                      <span class="avatar" style="background:{{ $r->avatar_color ?? '#2563EB' }};">{{ strtoupper(substr($r->first_name,0,1).substr($r->last_name,0,1)) }}</span>
+                      <div>
+                        <h6 class="modal-title fw-bold mb-0">{{ $r->first_name }} {{ $r->last_name }} ({{ $r->employee_code }})</h6>
+                        <div class="fs-12 text-muted">Daily Report • {{ \Carbon\Carbon::parse($r->report_date)->format('d-m-Y') }}</div>
+                      </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                  </div>
+                  <div class="modal-body d-flex flex-column gap-3">
+                    <div class="row g-2">
+                      <div class="col-md-4"><div class="p-3 rounded border" style="background:var(--dyg-surface-alt);"><div class="fs-11 text-muted text-uppercase fw-600">Hours Logged</div><div class="fs-5 fw-bold text-primary tabular-nums">{{ $r->hours_spent }}h</div></div></div>
+                      <div class="col-md-4"><div class="p-3 rounded border" style="background:var(--dyg-surface-alt);"><div class="fs-11 text-muted text-uppercase fw-600">Project</div><div class="fw-600 fs-13">{{ $r->project_code ? $r->project_code . ' — ' . $r->project_name : 'General' }}</div></div></div>
+                      <div class="col-md-4"><div class="p-3 rounded border" style="background:var(--dyg-surface-alt);"><div class="fs-11 text-muted text-uppercase fw-600">Status</div><span class="badge-soft badge-soft-{{ $tone }} mt-1">{{ $r->status }}</span></div></div>
+                    </div>
+                    <div class="p-3 rounded border">
+                      <div class="fw-bold fs-13 text-success mb-1"><i class="bi bi-check2-circle me-1"></i>Work Completed &amp; Attendance Summary</div>
+                      <div class="fs-13" style="white-space:pre-line;">{{ $r->work_completed }}</div>
+                    </div>
+                    <div class="row g-3">
+                      <div class="col-md-6">
+                        <div class="p-3 rounded border h-100">
+                          <div class="fw-bold fs-13 text-warning mb-1"><i class="bi bi-hourglass-split me-1"></i>Pending Work</div>
+                          <div class="fs-13" style="white-space:pre-line;">{{ $r->pending_work ?: 'None' }}</div>
+                        </div>
+                      </div>
+                      <div class="col-md-6">
+                        <div class="p-3 rounded border h-100">
+                          <div class="fw-bold fs-13 text-danger mb-1"><i class="bi bi-exclamation-triangle me-1"></i>Blockers / Issues</div>
+                          <div class="fs-13" style="white-space:pre-line;">{{ $r->blockers ?: 'No blockers reported.' }}</div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="p-3 rounded border">
+                      <div class="fw-bold fs-13 text-primary mb-1"><i class="bi bi-arrow-right-circle me-1"></i>Next Day Plan</div>
+                      <div class="fs-13" style="white-space:pre-line;">{{ $r->next_day_plan ?: '—' }}</div>
+                    </div>
+                  </div>
+                  <div class="modal-footer">
+                    @if(auth()->user()->hasPermission('tasks.manage') && $r->status === 'Submitted')
+                      <form method="POST" action="{{ route('daily-reports.reject', $r->id) }}">@csrf<button type="submit" class="btn btn-sm btn-outline-danger">Reject</button></form>
+                      <form method="POST" action="{{ route('daily-reports.approve', $r->id) }}">@csrf<button type="submit" class="btn btn-sm btn-success">Approve Report</button></form>
+                    @endif
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+                  </div>
+                </div>
+              </div>
+            </div>
           @empty
             <tr>
               <td colspan="8" class="text-center py-5">
