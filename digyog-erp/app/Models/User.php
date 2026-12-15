@@ -47,6 +47,21 @@ class User extends Authenticatable
         return in_array($this->roleSlug(), $slugs, true);
     }
 
+    public function hasPermission(string $slug): bool
+    {
+        if ($this->roleSlug() === 'admin') {
+            return true;
+        }
+        if (!$this->role_id) {
+            return false;
+        }
+        return DB::table('role_permissions')
+            ->join('permissions', 'role_permissions.permission_id', '=', 'permissions.id')
+            ->where('role_permissions.role_id', $this->role_id)
+            ->where('permissions.slug', $slug)
+            ->exists();
+    }
+
     public function employee()
     {
         return DB::table('employees')->where('user_id', $this->id)->first();

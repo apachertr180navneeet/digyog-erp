@@ -9,6 +9,7 @@ use App\Http\Controllers\LeaveController;
 use App\Http\Controllers\MasterController;
 use App\Http\Controllers\PayrollController;
 use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\RoleController;
 use App\Http\Controllers\TaskController;
 use Illuminate\Support\Facades\Route;
 
@@ -90,6 +91,14 @@ Route::middleware('auth')->group(function () {
     Route::get('/calendar', [ErpModuleController::class, 'calendar'])->name('calendar.index');
     Route::get('/reports', [ErpModuleController::class, 'reports'])->name('reports.index');
     Route::get('/notifications', [ErpModuleController::class, 'notifications'])->name('notifications.index');
+    // Roles & Permissions (RBAC)
+    Route::get('/roles', [RoleController::class, 'index'])->name('roles.index');
+    Route::post('/roles', [RoleController::class, 'store'])->name('roles.store');
+    Route::put('/roles/{id}', [RoleController::class, 'update'])->name('roles.update');
+    Route::delete('/roles/{id}', [RoleController::class, 'destroy'])->name('roles.destroy');
+    Route::get('/roles/{id}/permissions', [RoleController::class, 'permissions'])->name('roles.permissions');
+    Route::post('/roles/{id}/permissions', [RoleController::class, 'savePermissions'])->name('roles.permissions.save');
+
     Route::get('/settings', [ErpModuleController::class, 'settings'])->name('settings.index');
     Route::get('/profile', [ErpModuleController::class, 'profile'])->name('profile.index');
     Route::post('/profile', [ErpModuleController::class, 'updateProfile'])->name('profile.update');

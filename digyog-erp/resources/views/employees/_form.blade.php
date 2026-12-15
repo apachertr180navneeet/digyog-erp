@@ -140,7 +140,10 @@
       <div class="card-header fw-bold"><i class="bi bi-cash-stack text-primary me-2"></i>Access &amp; Compensation</div>
       <div class="card-body d-flex flex-column gap-3">
         <div>
-          <label class="form-label" for="role_id">System Role</label>
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <label class="form-label mb-0" for="role_id">System Role</label>
+            <a href="{{ route('roles.index') }}" class="fs-11 fw-600">+ Manage</a>
+          </div>
           <select id="role_id" name="role_id" class="form-select">
             @foreach($roles as $r)
               <option value="{{ $r->id }}" @selected(old('role_id', $emp->role_id ?? null) == $r->id || (!$emp && !old('role_id') && $r->slug === 'employee'))>{{ $r->name }}</option>
