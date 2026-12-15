@@ -25,17 +25,33 @@ class AuthController extends Controller
         ]);
 
         if (Auth::attempt($credentials, $request->boolean('remember'))) {
+            $user = Auth::user();
+            if (!$user->is_active) {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+                return back()->withErrors(['email' => 'Your account is deactivated. Please contact Admin.'])->onlyInput('email');
+            }
+
             $request->session()->regenerate();
-            DB::table('users')->where('id', Auth::id())->update(['last_login_at' => now()]);
+            DB::table('users')->where('id', $user->id)->update(['last_login_at' => now()]);
             DB::table('audit_logs')->insert([
-                'user_id' => Auth::id(),
+                'user_id' => $user->id,
                 'module' => 'Auth',
                 'action' => 'User Login',
-                'description' => Auth::user()->email . ' signed in.',
+                'description' => $user->email . ' (' . $user->roleName() . ') signed in.',
                 'ip_address' => $request->ip(),
                 'created_at' => now(), 'updated_at' => now(),
             ]);
-            return redirect()->intended(route('dashboard'));
+
+            // Redirect based on role permissions
+            $target = match (true) {
+                $user->hasPermission('dashboard.view') => route('dashboard'),
+                $user->hasPermission('tasks.view') => route('tasks.index'),
+                $user->hasPermission('attendance.mark') => route('attendance.index'),
+                default => route('profile.index'),
+            };
+            return redirect()->intended($target);
         }
 
         return back()->withErrors(['email' => 'Invalid email or password.'])->onlyInput('email');
