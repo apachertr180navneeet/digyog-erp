@@ -148,6 +148,14 @@
           </select>
         </div>
         <div>
+          <label class="form-label" for="password">{{ $emp ? 'New Login Password (Optional)' : 'Login Password' }}</label>
+          <input type="password" id="password" name="password" class="form-control" placeholder="{{ $emp ? 'Leave blank to keep current' : 'Min 6 chars (blank = password)' }}" autocomplete="new-password">
+        </div>
+        <div>
+          <label class="form-label" for="password_confirmation">Confirm Password</label>
+          <input type="password" id="password_confirmation" name="password_confirmation" class="form-control" placeholder="Re-enter password" autocomplete="new-password">
+        </div>
+        <div>
           <label class="form-label required" for="monthly_salary">Monthly Salary Reference (INR ₹)</label>
           <div class="input-group">
             <span class="input-group-text">₹</span>
@@ -155,12 +163,10 @@
           </div>
           <div class="form-text fs-11">Used with configured payroll divisor for <strong>Attendance-Based Salary</strong>.</div>
         </div>
-        @if(!$emp)
         <div class="policy-banner fs-12 mb-0">
-          <i class="bi bi-key text-primary"></i>
-          <span>A login account is auto-created with default password <strong>password</strong>.</span>
+          <i class="bi bi-box-arrow-in-right text-primary"></i>
+          <span>Employee can sign in with their <strong>Work Email</strong> to mark <strong>Attendance</strong>, view assigned <strong>Tasks</strong>, apply <strong>Leaves</strong> &amp; submit <strong>Daily Reports</strong>.</span>
         </div>
-        @endif
       </div>
     </div>
 

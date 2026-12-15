@@ -10,13 +10,21 @@ class TaskController extends Controller
 {
     public function index()
     {
-        $tasks = DB::table('tasks')
+        $user = Auth::user();
+        $employee = $user->employee();
+        $q = DB::table('tasks')
             ->join('projects', 'tasks.project_id', '=', 'projects.id')
             ->leftJoin('teams', 'tasks.team_id', '=', 'teams.id')
             ->leftJoin('employees', 'tasks.assignee_id', '=', 'employees.id')
             ->select('tasks.*', 'projects.code as project_code', 'projects.name as project_name',
-                'teams.name as team_name', DB::raw("CONCAT(employees.first_name,' ',employees.last_name) as assignee_name"))
-            ->orderByDesc('tasks.id')->get();
+                'teams.name as team_name', DB::raw("CONCAT(employees.first_name,' ',employees.last_name) as assignee_name"));
+
+        // Employees see their own assigned tasks by default
+        if ($user->roleSlug() === 'employee' && $employee) {
+            $q->where('tasks.assignee_id', $employee->id);
+        }
+
+        $tasks = $q->orderByDesc('tasks.id')->get();
         $projects = DB::table('projects')->orderBy('name')->get();
         $teams = DB::table('teams')->orderBy('name')->get();
         $employees = DB::table('employees')->orderBy('first_name')->get();
@@ -25,13 +33,19 @@ class TaskController extends Controller
 
     public function kanban()
     {
+        $user = Auth::user();
+        $employee = $user->employee();
         $columns = ['Backlog', 'To Do', 'In Progress', 'In Review', 'Testing', 'Completed'];
-        $tasks = DB::table('tasks')
+        $q = DB::table('tasks')
             ->join('projects', 'tasks.project_id', '=', 'projects.id')
             ->leftJoin('employees', 'tasks.assignee_id', '=', 'employees.id')
-            ->select('tasks.*', 'projects.code as project_code', DB::raw("CONCAT(employees.first_name,' ',employees.last_name) as assignee_name"))
-            ->get()
-            ->groupBy('status');
+            ->select('tasks.*', 'projects.code as project_code', DB::raw("CONCAT(employees.first_name,' ',employees.last_name) as assignee_name"));
+
+        if ($user->roleSlug() === 'employee' && $employee) {
+            $q->where('tasks.assignee_id', $employee->id);
+        }
+
+        $tasks = $q->get()->groupBy('status');
         return view('tasks.kanban', compact('columns', 'tasks'));
     }
 

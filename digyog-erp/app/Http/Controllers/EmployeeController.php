@@ -79,6 +79,7 @@ class EmployeeController extends Controller
             'designation_id' => 'nullable|exists:designations,id',
             'manager_id' => 'nullable|exists:employees,id',
             'role_id' => 'nullable|exists:roles,id',
+            'password' => 'nullable|string|min:6|confirmed',
             'employment_type' => 'nullable|string|max:30',
             'status' => 'nullable|string|max:30',
             'monthly_salary' => 'required|numeric|min:0',
@@ -90,7 +91,7 @@ class EmployeeController extends Controller
                 'role_id' => $data['role_id'] ?? DB::table('roles')->where('slug', 'employee')->value('id'),
                 'name' => trim($data['first_name'] . ' ' . $data['last_name']),
                 'email' => $data['email'],
-                'password' => Hash::make('password'),
+                'password' => Hash::make(!empty($data['password']) ? $data['password'] : 'password'),
                 'is_active' => true,
                 'created_at' => now(), 'updated_at' => now(),
             ]);
@@ -125,7 +126,10 @@ class EmployeeController extends Controller
             }
         });
 
-        return redirect()->route('employees.index')->with('success', 'Employee added successfully! Default login password: password');
+        $loginMsg = !empty($data['password'])
+            ? 'Employee added with custom login password!'
+            : 'Employee added! Default login password: password';
+        return redirect()->route('employees.index')->with('success', $loginMsg);
     }
 
     public function show(int $id)
@@ -176,6 +180,7 @@ class EmployeeController extends Controller
             'designation_id' => 'nullable|exists:designations,id',
             'manager_id' => 'nullable|exists:employees,id',
             'role_id' => 'nullable|exists:roles,id',
+            'password' => 'nullable|string|min:6|confirmed',
             'employment_type' => 'nullable|string|max:30',
             'status' => 'required|string|max:30',
             'monthly_salary' => 'required|numeric|min:0',
@@ -183,13 +188,17 @@ class EmployeeController extends Controller
         ]);
 
         DB::transaction(function () use ($data, $employee, $id) {
-            DB::table('users')->where('id', $employee->user_id)->update([
+            $userUpdate = [
                 'role_id' => $data['role_id'] ?? null,
                 'name' => trim($data['first_name'] . ' ' . $data['last_name']),
                 'email' => $data['email'],
                 'is_active' => $data['status'] !== 'Inactive',
                 'updated_at' => now(),
-            ]);
+            ];
+            if (!empty($data['password'])) {
+                $userUpdate['password'] = Hash::make($data['password']);
+            }
+            DB::table('users')->where('id', $employee->user_id)->update($userUpdate);
 
             DB::table('employees')->where('id', $id)->update([
                 'employee_code' => $data['employee_code'],
