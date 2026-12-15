@@ -181,4 +181,24 @@ class MasterController extends Controller
         DB::table('designations')->where('id', $id)->delete();
         return back()->with('success', 'Designation deleted.');
     }
+
+    /* ======================== EMPLOYMENT TYPES ======================== */
+    public function storeEmploymentType(Request $request)
+    {
+        $data = $request->validate([
+            'name' => 'required|string|max:60|unique:employment_types,name',
+        ]);
+        $name = trim($data['name']);
+        $id = DB::table('employment_types')->insertGetId([
+            'name' => $name,
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'id' => $id, 'name' => $name]);
+        }
+        return back()->with('success', "Employment type '{$name}' added!");
+    }
 }

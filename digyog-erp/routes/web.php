@@ -55,6 +55,8 @@ Route::middleware('auth')->group(function () {
         Route::delete('/designations/{id}', [MasterController::class, 'destroyDesignation'])->name('designations.destroy');
     });
 
+    Route::post('/employment-types', [MasterController::class, 'storeEmploymentType'])->middleware('permission:employees.create|employees.edit')->name('employment-types.store');
+
     // Attendance (Enforced Server Rules)
     Route::middleware('permission:attendance.view|attendance.mark')->group(function () {
         Route::get('/attendance', [AttendanceController::class, 'index'])->name('attendance.index');
@@ -63,6 +65,10 @@ Route::middleware('auth')->group(function () {
         Route::post('/attendance/break-start', [AttendanceController::class, 'startBreak'])->name('attendance.break.start');
         Route::post('/attendance/break-end', [AttendanceController::class, 'endBreak'])->name('attendance.break.end');
     });
+
+    // Attendance Settings (Admin Only)
+    Route::get('/attendance/settings', [AttendanceController::class, 'settings'])->middleware('permission:settings.manage')->name('attendance.settings');
+    Route::post('/attendance/settings', [AttendanceController::class, 'saveSettings'])->middleware('permission:settings.manage')->name('attendance.settings.save');
 
     // Projects & Teams
     Route::get('/projects', [ProjectController::class, 'index'])->middleware('permission:projects.view')->name('projects.index');

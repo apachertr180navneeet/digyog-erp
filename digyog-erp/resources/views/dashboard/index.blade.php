@@ -3,9 +3,15 @@
 @section('subtitle', now()->setTimezone('Asia/Kolkata')->format('l, d F Y') . ' • Digyog IT Solutions')
 
 @section('actions')
-  <a href="{{ route('tasks.kanban') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-columns-gap me-1"></i>Kanban</a>
-  <a href="{{ route('projects.index') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-folder-plus me-1"></i>Project</a>
-  <a href="{{ route('employees.create') }}" class="btn btn-sm btn-primary"><i class="bi bi-person-plus me-1"></i>Add Employee</a>
+  @if(auth()->user()->hasPermission('tasks.kanban'))
+    <a href="{{ route('tasks.kanban') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-columns-gap me-1"></i>Kanban</a>
+  @endif
+  @if(auth()->user()->hasPermission('projects.manage'))
+    <a href="{{ route('projects.index') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-folder-plus me-1"></i>Project</a>
+  @endif
+  @if(auth()->user()->hasPermission('employees.create'))
+    <a href="{{ route('employees.create') }}" class="btn btn-sm btn-primary"><i class="bi bi-person-plus me-1"></i>Add Employee</a>
+  @endif
 @endsection
 
 @section('content')
@@ -222,6 +228,7 @@
     </div>
 
     <div class="col-xl-4">
+      @if(auth()->user()->hasPermission('settings.manage'))
       <div class="bento-card d-flex flex-column justify-content-between">
         <div>
           <div class="d-flex justify-content-between align-items-center mb-3">
@@ -244,6 +251,24 @@
           </div>
         </div>
       </div>
+      @else
+      <div class="bento-card d-flex flex-column justify-content-between">
+        <div>
+          <div class="bento-label mb-1">My Workspace</div>
+          <h6 class="fw-bold mb-3">My Assigned Tasks</h6>
+          <div class="d-flex flex-column gap-2">
+            @forelse($myTasks->take(5) as $mt)
+              <a href="{{ route('tasks.index') }}" class="setup-tile justify-content-between">
+                <span class="text-truncate">{{ $mt->code }} — {{ $mt->title }}</span>
+                <span class="badge-soft badge-soft-primary">{{ $mt->status }}</span>
+              </a>
+            @empty
+              <div class="text-muted fs-13 py-4 text-center">No tasks assigned to you yet.</div>
+            @endforelse
+          </div>
+        </div>
+      </div>
+      @endif
     </div>
   </div>
 

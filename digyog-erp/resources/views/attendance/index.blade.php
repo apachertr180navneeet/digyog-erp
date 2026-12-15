@@ -2,8 +2,30 @@
 @section('title', 'Attendance Management')
 @section('subtitle', 'Server-timestamped multi-session attendance (UTC stored, IST displayed). Net Hours = Gross − Break.')
 
+@section('actions')
+  @if(auth()->user()->hasRole('admin'))
+    <a href="{{ route('attendance.settings') }}" class="btn btn-sm btn-outline-primary">
+      <i class="bi bi-sliders me-1"></i>Attendance Settings
+    </a>
+  @endif
+@endsection
+
 @section('content')
-  <div class="policy-banner mb-4"><i class="bi bi-shield-check text-primary fs-5"></i><div><strong>Enforced Rules:</strong> Overlapping sessions are strictly blocked • Breaks allowed only inside active sessions • Midnight-crossing shifts supported • Corrections require approval.</div></div>
+  @php
+    $startFmt = \Carbon\Carbon::createFromFormat('H:i', $policy['shift_start'])->format('h:i A');
+    $halfFmt = \Carbon\Carbon::createFromFormat('H:i', $policy['half_day_after'])->format('h:i A');
+    $endFmt = \Carbon\Carbon::createFromFormat('H:i', $policy['shift_end'])->format('h:i A');
+    $logoutFmt = \Carbon\Carbon::createFromFormat('H:i', $policy['auto_logout_time'])->format('h:i A');
+  @endphp
+  <div class="policy-banner mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div class="d-flex align-items-center gap-2">
+      <i class="bi bi-clock-history text-primary fs-5"></i>
+      <div><strong>Shift Policy:</strong> Check-In <strong>{{ $startFmt }} IST</strong> • Half Day if Check-In <strong>≥ {{ $halfFmt }} (+{{ $policy['half_day_after_hours'] }}h)</strong> or Net &lt; {{ $policy['full_day_hours'] }}h • Shift End <strong>{{ $endFmt }} IST ({{ $policy['full_day_hours'] }} hrs)</strong> • <strong>Auto Check-Out &amp; Logout daily at {{ $logoutFmt }} IST</strong>.</div>
+    </div>
+    @if(auth()->user()->hasRole('admin'))
+      <a href="{{ route('attendance.settings') }}" class="btn btn-sm btn-primary text-nowrap"><i class="bi bi-pencil-square me-1"></i>Edit Policy</a>
+    @endif
+  </div>
 
   @if($employee)
   <div class="card mb-4 border-primary"><div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">

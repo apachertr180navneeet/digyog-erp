@@ -14,13 +14,14 @@ class EmployeeController extends Controller
             ->leftJoin('users', 'employees.user_id', '=', 'users.id')
             ->leftJoin('departments', 'employees.department_id', '=', 'departments.id')
             ->leftJoin('designations', 'employees.designation_id', '=', 'designations.id')
+            ->leftJoin('users as mgr_u', 'employees.manager_user_id', '=', 'mgr_u.id')
             ->leftJoin('employees as mgr', 'employees.manager_id', '=', 'mgr.id')
             ->select(
                 'employees.*',
                 'users.email',
                 'departments.name as department_name',
                 'designations.title as designation_title',
-                DB::raw("CONCAT(mgr.first_name,' ',mgr.last_name) as manager_name")
+                DB::raw("COALESCE(mgr_u.name, CONCAT(mgr.first_name,' ',mgr.last_name)) as manager_name")
             );
 
         if ($search = trim((string) $request->query('q'))) {
@@ -54,12 +55,19 @@ class EmployeeController extends Controller
 
     public function create()
     {
-        $departments = DB::table('departments')->orderBy('name')->get();
-        $designations = DB::table('designations')->orderBy('title')->get();
+        $departments = DB::table('departments')->where('is_active', true)->orderBy('name')->get();
+        $designations = DB::table('designations')->where('is_active', true)->orderBy('title')->get();
+        $employmentTypes = DB::table('employment_types')->where('is_active', true)->orderBy('name')->get();
         $roles = DB::table('roles')->orderBy('id')->get();
-        $managers = DB::table('employees')->orderBy('first_name')->get();
+        $managers = DB::table('users')
+            ->leftJoin('roles', 'users.role_id', '=', 'roles.id')
+            ->where('users.is_active', true)
+            ->select('users.id', 'users.name', 'roles.name as role_name')
+            ->orderBy('roles.id')
+            ->orderBy('users.name')
+            ->get();
         $nextCode = 'DYG-' . str_pad(DB::table('employees')->count() + 1, 3, '0', STR_PAD_LEFT);
-        return view('employees.create', compact('departments', 'designations', 'roles', 'managers', 'nextCode'));
+        return view('employees.create', compact('departments', 'designations', 'employmentTypes', 'roles', 'managers', 'nextCode'));
     }
 
     public function store(Request $request)
@@ -77,7 +85,7 @@ class EmployeeController extends Controller
             'joining_date' => 'required|date',
             'department_id' => 'nullable|exists:departments,id',
             'designation_id' => 'nullable|exists:designations,id',
-            'manager_id' => 'nullable|exists:employees,id',
+            'manager_user_id' => 'nullable|exists:users,id',
             'role_id' => 'nullable|exists:roles,id',
             'password' => 'nullable|string|min:6|confirmed',
             'employment_type' => 'nullable|string|max:30',
@@ -109,7 +117,7 @@ class EmployeeController extends Controller
                 'joining_date' => $data['joining_date'],
                 'department_id' => $data['department_id'] ?? null,
                 'designation_id' => $data['designation_id'] ?? null,
-                'manager_id' => $data['manager_id'] ?? null,
+                'manager_user_id' => $data['manager_user_id'] ?? null,
                 'employment_type' => $data['employment_type'] ?? 'Full-Time',
                 'status' => $data['status'] ?? 'Active',
                 'monthly_salary' => $data['monthly_salary'],
@@ -154,11 +162,19 @@ class EmployeeController extends Controller
             ->where('employees.id', $id)
             ->select('employees.*', 'users.email', 'users.role_id')
             ->firstOrFail();
-        $departments = DB::table('departments')->orderBy('name')->get();
-        $designations = DB::table('designations')->orderBy('title')->get();
+        $departments = DB::table('departments')->where('is_active', true)->orderBy('name')->get();
+        $designations = DB::table('designations')->where('is_active', true)->orderBy('title')->get();
+        $employmentTypes = DB::table('employment_types')->where('is_active', true)->orderBy('name')->get();
         $roles = DB::table('roles')->orderBy('id')->get();
-        $managers = DB::table('employees')->where('id', '!=', $id)->orderBy('first_name')->get();
-        return view('employees.edit', compact('employee', 'departments', 'designations', 'roles', 'managers'));
+        $managers = DB::table('users')
+            ->leftJoin('roles', 'users.role_id', '=', 'roles.id')
+            ->where('users.is_active', true)
+            ->where('users.id', '!=', $employee->user_id)
+            ->select('users.id', 'users.name', 'roles.name as role_name')
+            ->orderBy('roles.id')
+            ->orderBy('users.name')
+            ->get();
+        return view('employees.edit', compact('employee', 'departments', 'designations', 'employmentTypes', 'roles', 'managers'));
     }
 
     public function update(Request $request, int $id)
@@ -178,7 +194,7 @@ class EmployeeController extends Controller
             'joining_date' => 'required|date',
             'department_id' => 'nullable|exists:departments,id',
             'designation_id' => 'nullable|exists:designations,id',
-            'manager_id' => 'nullable|exists:employees,id',
+            'manager_user_id' => 'nullable|exists:users,id',
             'role_id' => 'nullable|exists:roles,id',
             'password' => 'nullable|string|min:6|confirmed',
             'employment_type' => 'nullable|string|max:30',
@@ -210,7 +226,7 @@ class EmployeeController extends Controller
                 'joining_date' => $data['joining_date'],
                 'department_id' => $data['department_id'] ?? null,
                 'designation_id' => $data['designation_id'] ?? null,
-                'manager_id' => $data['manager_id'] ?? null,
+                'manager_user_id' => $data['manager_user_id'] ?? null,
                 'employment_type' => $data['employment_type'] ?? 'Full-Time',
                 'monthly_salary' => $data['monthly_salary'],
                 'skills' => $data['skills'] ?? null,

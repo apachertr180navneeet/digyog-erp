@@ -202,19 +202,24 @@
             </select>
           </div>
           <div class="col-md-6">
-            <label class="form-label" for="manager_id">Reporting Manager</label>
-            <select id="manager_id" name="manager_id" class="form-select">
+            <label class="form-label" for="manager_user_id">Reporting Manager</label>
+            <select id="manager_user_id" name="manager_user_id" class="form-select">
               <option value="">None</option>
               @foreach($managers as $m)
-                <option value="{{ $m->id }}" @selected(old('manager_id', $emp->manager_id ?? '') == $m->id)>{{ $m->first_name }} {{ $m->last_name }} ({{ $m->employee_code }})</option>
+                <option value="{{ $m->id }}" @selected(old('manager_user_id', $emp->manager_user_id ?? '') == $m->id)>
+                  {{ $m->name }}{{ $m->role_name ? ' (' . $m->role_name . ')' : '' }}
+                </option>
               @endforeach
             </select>
           </div>
           <div class="col-md-6">
-            <label class="form-label" for="employment_type">Employment Type</label>
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <label class="form-label mb-0" for="employment_type">Employment Type</label>
+              <button type="button" class="btn btn-link p-0 fs-11 fw-600 text-decoration-none" data-bs-toggle="modal" data-bs-target="#quickEmpTypeModal">+ Add New</button>
+            </div>
             <select id="employment_type" name="employment_type" class="form-select">
-              @foreach(['Full-Time', 'Contract', 'Intern', 'Probation'] as $t)
-                <option value="{{ $t }}" @selected(old('employment_type', $emp->employment_type ?? 'Full-Time') === $t)>{{ $t }}</option>
+              @foreach($employmentTypes as $t)
+                <option value="{{ $t->name }}" @selected(old('employment_type', $emp->employment_type ?? 'Full-Time') === $t->name)>{{ $t->name }}</option>
               @endforeach
             </select>
           </div>
@@ -378,6 +383,29 @@
   </div>
 </div>
 
+<!-- Quick Add Employment Type Modal -->
+<div class="modal fade" id="quickEmpTypeModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-bold"><i class="bi bi-briefcase text-primary"></i>Add Employment Type</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="quickEmpTypeForm">
+        <div class="modal-body">
+          <div id="quickEmpTypeError" class="d-none mb-2"><div class="alert alert-danger py-2 fs-12 mb-0"></div></div>
+          <label class="form-label required">Type Name</label>
+          <input type="text" name="name" class="form-control" placeholder="e.g. Freelancer, Consultant" required>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-sm btn-primary">Save &amp; Select</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
 <script>
   (function () {
     const fn = document.getElementById('first_name');
@@ -460,6 +488,27 @@
       bootstrap.Modal.getInstance(document.getElementById('quickDesigModal'))?.hide();
       this.reset();
       window.showToast?.(`Designation "${data.title}" added & selected!`, 'success');
+    });
+
+    document.getElementById('quickEmpTypeForm')?.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const errWrap = document.getElementById('quickEmpTypeError');
+      errWrap.classList.add('d-none');
+      const res = await fetch('{{ route("employment-types.store") }}', {
+        method: 'POST',
+        headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+        body: new FormData(this)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        errWrap.querySelector('.alert').textContent = data.message || 'Could not save employment type.';
+        errWrap.classList.remove('d-none');
+        return;
+      }
+      document.getElementById('employment_type')?.add(new Option(data.name, data.name, true, true));
+      bootstrap.Modal.getInstance(document.getElementById('quickEmpTypeModal'))?.hide();
+      this.reset();
+      window.showToast?.(`Employment type "${data.name}" added & selected!`, 'success');
     });
   })();
 </script>

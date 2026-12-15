@@ -44,7 +44,10 @@
           <li class="sidebar-item"><a href="{{ route('designations.index') }}" class="sidebar-link {{ request()->routeIs('designations.*') ? 'active' : '' }}"><i class="bi bi-award-fill nav-icon"></i><span>Designations</span></a></li>
           @endif
           @if(auth()->user()->hasPermission('attendance.view') || auth()->user()->hasPermission('attendance.mark'))
-          <li class="sidebar-item"><a href="{{ route('attendance.index') }}" class="sidebar-link {{ request()->routeIs('attendance.*') ? 'active' : '' }}"><i class="bi bi-clock-history nav-icon"></i><span>Attendance</span></a></li>
+          <li class="sidebar-item"><a href="{{ route('attendance.index') }}" class="sidebar-link {{ request()->routeIs('attendance.index') ? 'active' : '' }}"><i class="bi bi-clock-history nav-icon"></i><span>Attendance</span></a></li>
+          @endif
+          @if(auth()->user()->hasRole('admin'))
+          <li class="sidebar-item"><a href="{{ route('attendance.settings') }}" class="sidebar-link {{ request()->routeIs('attendance.settings') ? 'active' : '' }}"><i class="bi bi-sliders nav-icon"></i><span>Attendance Settings</span></a></li>
           @endif
 
           <div class="sidebar-section-label">Delivery</div>

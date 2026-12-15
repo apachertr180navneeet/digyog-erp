@@ -3,6 +3,7 @@
 @section('subtitle', 'Manage internal & client IT delivery projects.')
 
 @section('content')
+  @if(auth()->user()->hasPermission('projects.manage'))
   <div class="card mb-4"><div class="card-header">Create New Project</div><div class="card-body">
     <form method="POST" action="{{ route('projects.store') }}" class="row g-3">@csrf
       <div class="col-md-2"><input name="code" class="form-control" placeholder="PRJ-107" required></div>
@@ -14,6 +15,7 @@
       <div class="col-md-2"><button class="btn btn-primary w-100">Add Project</button></div>
     </form>
   </div></div>
+  @endif
 
   <div class="card"><div class="card-header">All Projects</div><div class="table-responsive"><table class="table table-erp">
     <thead><tr><th>Code</th><th>Project / Client</th><th>PM</th><th>Stack</th><th>Progress</th><th>Budget (₹)</th><th>Status</th></tr></thead>
