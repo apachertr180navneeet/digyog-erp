@@ -79,7 +79,7 @@ class PermissionSeeder extends Seeder
                 'leaves.view','leaves.apply','leaves.approve_manager','calendar.view','notifications.view',
             ],
             'employee' => [
-                'dashboard.view','attendance.mark','tasks.view','tasks.kanban',
+                'dashboard.view','attendance.mark','projects.view','tasks.view','tasks.kanban',
                 'time_tracking.view','daily_reports.view','leaves.view','leaves.apply',
                 'calendar.view','notifications.view',
             ],
