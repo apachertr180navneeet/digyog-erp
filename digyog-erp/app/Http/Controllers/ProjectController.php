@@ -9,6 +9,10 @@ class ProjectController extends Controller
 {
     public function index(Request $request)
     {
+        $user = auth()->user();
+        $employee = $user->employee();
+        $isAdmin = $user->roleSlug() === 'admin';
+
         $q = DB::table('projects')
             ->leftJoin('employees', 'projects.manager_id', '=', 'employees.id')
             ->select(
@@ -16,6 +20,27 @@ class ProjectController extends Controller
                 DB::raw("CONCAT(employees.first_name,' ',employees.last_name) as manager_name"),
                 DB::raw('(SELECT COUNT(*) FROM tasks WHERE tasks.project_id = projects.id) as tasks_count')
             );
+
+        // Admin sees ALL projects; Employee, Team Leader & other roles see only their assigned projects
+        if (!$isAdmin) {
+            if (!$employee) {
+                $q->whereRaw('1 = 0');
+            } else {
+                $teamIds = DB::table('team_members')->where('employee_id', $employee->id)->pluck('team_id')
+                    ->merge(DB::table('teams')->where('leader_id', $employee->id)->pluck('id'))
+                    ->unique()->toArray();
+                $projIds = DB::table('project_members')->where('employee_id', $employee->id)->pluck('project_id')
+                    ->merge(!empty($teamIds) ? DB::table('project_teams')->whereIn('team_id', $teamIds)->pluck('project_id') : collect())
+                    ->merge(DB::table('projects')->where('manager_id', $employee->id)->pluck('id'))
+                    ->unique()->toArray();
+
+                if (empty($projIds)) {
+                    $q->whereRaw('1 = 0');
+                } else {
+                    $q->whereIn('projects.id', $projIds);
+                }
+            }
+        }
 
         if ($search = trim((string) $request->query('q'))) {
             $q->where(function ($w) use ($search) {
@@ -33,14 +58,19 @@ class ProjectController extends Controller
         }
 
         $projects = $q->orderByDesc('projects.id')->get();
+        $projectTeams = DB::table('project_teams')
+            ->join('teams', 'project_teams.team_id', '=', 'teams.id')
+            ->select('project_teams.project_id', 'teams.id as team_id', 'teams.code', 'teams.name')
+            ->get()
+            ->groupBy('project_id');
         $stats = [
-            'total' => DB::table('projects')->count(),
-            'in_progress' => DB::table('projects')->where('status', 'In Progress')->count(),
-            'completed' => DB::table('projects')->where('status', 'Completed')->count(),
-            'budget' => DB::table('projects')->sum('budget'),
+            'total' => $isAdmin ? DB::table('projects')->count() : $projects->count(),
+            'in_progress' => $isAdmin ? DB::table('projects')->where('status', 'In Progress')->count() : $projects->where('status', 'In Progress')->count(),
+            'completed' => $isAdmin ? DB::table('projects')->where('status', 'Completed')->count() : $projects->where('status', 'Completed')->count(),
+            'budget' => $isAdmin ? DB::table('projects')->sum('budget') : $projects->sum('budget'),
         ];
 
-        return view('projects.index', compact('projects', 'stats'));
+        return view('projects.index', compact('projects', 'projectTeams', 'stats'));
     }
 
     public function create()

@@ -11,6 +11,7 @@ use App\Http\Controllers\PayrollController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\TaskController;
+use App\Http\Controllers\TeamController;
 use Illuminate\Support\Facades\Route;
 
 // Public / Auth
@@ -77,7 +78,17 @@ Route::middleware('auth')->group(function () {
     Route::get('/projects/{id}/edit', [ProjectController::class, 'edit'])->middleware('permission:projects.manage')->name('projects.edit');
     Route::put('/projects/{id}', [ProjectController::class, 'update'])->middleware('permission:projects.manage')->name('projects.update');
     Route::delete('/projects/{id}', [ProjectController::class, 'destroy'])->middleware('permission:projects.manage')->name('projects.destroy');
-    Route::get('/teams', [ErpModuleController::class, 'teams'])->middleware('permission:teams.view')->name('teams.index');
+    // Teams (CRUD + Assign Employees & Projects)
+    Route::get('/teams', [TeamController::class, 'index'])->middleware('permission:teams.view')->name('teams.index');
+    Route::post('/teams', [TeamController::class, 'store'])->middleware('permission:projects.manage')->name('teams.store');
+    Route::get('/teams/{id}', [TeamController::class, 'show'])->middleware('permission:teams.view')->name('teams.show');
+    Route::put('/teams/{id}', [TeamController::class, 'update'])->middleware('permission:projects.manage')->name('teams.update');
+    Route::post('/teams/{id}/toggle-status', [TeamController::class, 'toggleStatus'])->middleware('permission:projects.manage')->name('teams.toggle');
+    Route::delete('/teams/{id}', [TeamController::class, 'destroy'])->middleware('permission:projects.manage')->name('teams.destroy');
+    Route::post('/teams/{id}/members', [TeamController::class, 'addMember'])->middleware('permission:projects.manage')->name('teams.members.add');
+    Route::delete('/teams/{id}/members/{employeeId}', [TeamController::class, 'removeMember'])->middleware('permission:projects.manage')->name('teams.members.remove');
+    Route::post('/teams/{id}/projects', [TeamController::class, 'assignProject'])->middleware('permission:projects.manage')->name('teams.projects.assign');
+    Route::delete('/teams/{id}/projects/{projectId}', [TeamController::class, 'removeProject'])->middleware('permission:projects.manage')->name('teams.projects.remove');
 
     // Tasks & Kanban
     Route::get('/tasks', [TaskController::class, 'index'])->middleware('permission:tasks.view')->name('tasks.index');
