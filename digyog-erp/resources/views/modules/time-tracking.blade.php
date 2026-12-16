@@ -111,7 +111,22 @@
           </button>
         </div>
 
-        <select class="form-select form-select-sm" id="ttSourceFilter" style="width:auto;min-width:132px;padding-right:2rem;">
+        <select class="form-select form-select-sm" id="ttProjectFilter" style="width:auto;min-width:155px;padding-right:2rem;">
+          <option value="all">All Projects</option>
+          @foreach($groupedProjects as $pid => $projGroup)
+            @php $pf = $projGroup->first(); @endphp
+            <option value="{{ $pid }}">{{ $pf->project_code }} — {{ $pf->project_name }}</option>
+          @endforeach
+        </select>
+
+        <select class="form-select form-select-sm" id="ttStatusFilter" style="width:auto;min-width:136px;padding-right:2rem;">
+          <option value="all">All Status</option>
+          @foreach(['Backlog', 'To Do', 'In Progress', 'In Review', 'Testing', 'Completed', 'On Hold'] as $st)
+            <option value="{{ $st }}">{{ $st }}</option>
+          @endforeach
+        </select>
+
+        <select class="form-select form-select-sm" id="ttSourceFilter" style="width:auto;min-width:128px;padding-right:2rem;">
           <option value="all">All Sources</option>
           <option value="Timer">Timer</option>
           <option value="Manual">Manual</option>
@@ -119,7 +134,7 @@
       </div>
 
       <span class="badge-soft badge-soft-primary">
-        <span id="ttVisibleCount">{{ $entries->count() }}</span> Entry(s) in {{ $groupedProjects->count() }} Project(s)
+        <span id="ttVisibleCount">{{ $entries->count() }}</span> Entry(s) in <span id="ttVisibleProjCount">{{ $groupedProjects->count() }}</span> Project(s)
       </span>
     </div>
   </div>
@@ -143,7 +158,7 @@
       $projLoggedM = $projLoggedMins % 60;
       $collapseId = 'projGroup' . $projectId;
     @endphp
-    <div class="card border-0 shadow-sm mb-3 overflow-hidden tt-project-card" data-project-text="{{ strtolower($first->project_code . ' ' . $first->project_name) }}">
+    <div class="card border-0 shadow-sm mb-3 overflow-hidden tt-project-card" data-project-id="{{ $projectId }}" data-project-text="{{ strtolower($first->project_code . ' ' . $first->project_name) }}">
       <div class="p-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2 tt-project-header"
            data-bs-toggle="collapse" data-bs-target="#{{ $collapseId }}" aria-expanded="true">
         <div class="d-flex align-items-center gap-2">
@@ -216,6 +231,7 @@
                     data-tier="{{ $tier }}"
                     data-running="{{ $e->is_running ? '1' : '0' }}"
                     data-source="{{ $e->source }}"
+                    data-task-status="{{ $e->task_status ?? '' }}"
                     data-search="{{ $searchBlob }}"
                     data-normal="{{ $catNormal }}"
                     data-delay="{{ $catDelay }}"
@@ -389,17 +405,24 @@
     const allRows = Array.from(document.querySelectorAll('tr.tt-row'));
     const filterBtns = document.querySelectorAll('#ttTierFilter button');
     const searchInput = document.getElementById('ttSearchInput');
+    const projectFilter = document.getElementById('ttProjectFilter');
+    const statusFilter = document.getElementById('ttStatusFilter');
     const sourceSelect = document.getElementById('ttSourceFilter');
     const countEl = document.getElementById('ttVisibleCount');
+    const projCountEl = document.getElementById('ttVisibleProjCount');
 
     let currentTier = 'all';
 
     function applyFilters() {
       const q = (searchInput?.value || '').trim().toLowerCase();
+      const projId = projectFilter?.value || 'all';
+      const taskStatus = statusFilter?.value || 'all';
       const src = sourceSelect?.value || 'all';
       let visibleTotal = 0;
+      let visibleProjects = 0;
 
       projectCards.forEach(card => {
+        const matchProject = projId === 'all' || card.dataset.projectId === projId;
         const rows = Array.from(card.querySelectorAll('tr.tt-row'));
         let cardVisible = 0;
         rows.forEach(row => {
@@ -408,15 +431,18 @@
             (currentTier === 'running' && row.dataset.running === '1') ||
             row.dataset.tier === currentTier;
           const matchSource = src === 'all' || row.dataset.source === src;
+          const matchStatus = taskStatus === 'all' || row.dataset.taskStatus === taskStatus;
           const matchSearch = !q || (row.dataset.search || '').includes(q);
-          const show = matchTier && matchSource && matchSearch;
+          const show = matchProject && matchTier && matchSource && matchStatus && matchSearch;
           row.style.display = show ? '' : 'none';
           if (show) { cardVisible++; visibleTotal++; }
         });
         card.style.display = cardVisible > 0 ? '' : 'none';
+        if (cardVisible > 0) visibleProjects++;
       });
 
       if (countEl) countEl.textContent = visibleTotal;
+      if (projCountEl) projCountEl.textContent = visibleProjects;
     }
 
     filterBtns.forEach(btn => {
@@ -429,6 +455,8 @@
     });
 
     if (searchInput) searchInput.addEventListener('input', applyFilters);
+    if (projectFilter) projectFilter.addEventListener('change', applyFilters);
+    if (statusFilter) statusFilter.addEventListener('change', applyFilters);
     if (sourceSelect) sourceSelect.addEventListener('change', applyFilters);
 
     // Live Timer + Threshold Coloring + Progress Bar

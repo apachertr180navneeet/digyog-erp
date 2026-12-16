@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>@yield('title', 'Dashboard') — Digyog ERP</title>
-  <link rel="icon" type="image/svg+xml" href="{{ asset('assets/images/logo.svg') }}">
+  <link rel="icon" type="image/webp" href="{{ asset('assets/images/logo.webp') }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -19,11 +19,9 @@
   <div class="erp-wrapper">
     <!-- Sidebar -->
     <aside class="erp-sidebar" id="erpSidebar">
-      <a href="{{ route('dashboard') }}" class="sidebar-brand text-decoration-none">
-        <img src="{{ asset('assets/images/logo.svg') }}" alt="Digyog Logo">
-        <div class="sidebar-brand-text">
-          <strong>Digyog ERP</strong>
-          <span>Enterprise Suite</span>
+      <a href="{{ route('dashboard') }}" class="sidebar-brand text-decoration-none justify-content-center px-3">
+        <div class="d-flex align-items-center justify-content-center bg-white rounded-3 px-3 py-1 shadow-sm" style="height:46px;width:100%;">
+          <img src="{{ asset('assets/images/logo.webp') }}" alt="Digiyog Technosoft" style="height:38px;width:auto;max-width:100%;object-fit:contain;">
         </div>
       </a>
       <div class="sidebar-scroll">
@@ -163,22 +161,8 @@
         @yield('content')
       </main>
 
-      <footer class="erp-footer">
-        <div class="d-flex align-items-center gap-2">
-          <img src="{{ asset('assets/images/logo.svg') }}" width="18" height="18" alt="Digyog">
-          <span>© 2026 <strong>Digyog IT Solutions Pvt. Ltd.</strong></span>
-          <span class="footer-chip">v1.0</span>
-        </div>
-        <div class="d-none d-md-flex align-items-center gap-3 footer-links">
-          <a href="{{ route('dashboard') }}">Dashboard</a>
-          <a href="{{ route('reports.index') }}">Reports</a>
-          <a href="{{ route('settings.index') }}">Settings</a>
-        </div>
-        <div class="d-flex align-items-center gap-2">
-          <span class="footer-status"><span class="footer-dot"></span>Online</span>
-          <span class="footer-chip">IST</span>
-          <span class="footer-chip">INR (₹)</span>
-        </div>
+      <footer class="erp-footer justify-content-center">
+        <span>© 2026 <strong>Digiyog Technosoft</strong>. All Rights Reserved.</span>
       </footer>
     </div>
   </div>

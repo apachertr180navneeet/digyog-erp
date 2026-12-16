@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sign In — Digyog ERP</title>
-  <link rel="icon" type="image/svg+xml" href="{{ asset('assets/images/logo.svg') }}">
+  <link rel="icon" type="image/webp" href="{{ asset('assets/images/logo.webp') }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -298,10 +298,8 @@
     <section class="image-panel">
       <div class="image-top">
         <a href="{{ url('/') }}" class="brand">
-          <img src="{{ asset('assets/images/logo.svg') }}" alt="Digyog Logo">
-          <div>
-            <div class="brand-name">Digyog ERP</div>
-            <div class="brand-sub">IT Management Suite</div>
+          <div class="bg-white rounded-3 px-3 py-2 shadow-sm d-inline-flex align-items-center">
+            <img src="{{ asset('assets/images/logo.webp') }}" alt="Digiyog Technosoft" style="height:42px;width:auto;object-fit:contain;">
           </div>
         </a>
       </div>
@@ -316,7 +314,7 @@
     <main class="form-panel">
       <div class="d-flex justify-content-between align-items-center">
         <div class="d-flex align-items-center gap-2 d-lg-none">
-          <img src="{{ asset('assets/images/logo.svg') }}" width="34" height="34" alt="Digyog Logo">
+          <img src="{{ asset('assets/images/logo.webp') }}" width="34" height="34" alt="Digyog Logo" style="object-fit:contain;">
           <strong>Digyog ERP</strong>
         </div>
         <div class="ist-chip d-none d-lg-inline-flex">
@@ -330,7 +328,7 @@
 
       <div class="form-box">
         <div class="form-logo-chip">
-          <img src="{{ asset('assets/images/logo.svg') }}" width="28" height="28" alt="Digyog Logo">
+          <img src="{{ asset('assets/images/logo.webp') }}" width="32" height="32" alt="Digyog Logo" style="object-fit:contain;">
         </div>
         <h1>Sign in</h1>
         <p class="sub">Enter your Digyog credentials to continue.</p>
