@@ -3,6 +3,9 @@
 @section('subtitle', 'Monitor live running tasks grouped by project with category-based time thresholds.')
 
 @section('actions')
+  <a href="{{ route('tasks.index') }}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-check2-square me-1"></i>All Tasks
+  </a>
   @if($emp)
     <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#manualTimeModal">
       <i class="bi bi-plus-lg me-1"></i>Manual Entry

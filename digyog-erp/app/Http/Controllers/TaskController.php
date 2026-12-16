@@ -227,11 +227,6 @@ class TaskController extends Controller
         $data['updated_at'] = now();
 
         $taskId = DB::table('tasks')->insertGetId($data);
-        $task = DB::table('tasks')->where('id', $taskId)->first();
-
-        if ($data['status'] === 'In Progress') {
-            self::syncTaskTimer($task, 'In Progress');
-        }
         self::syncProjectProgress((int) $data['project_id']);
 
         return back()->with('success', 'Task created! Project progress updated automatically.');
@@ -260,11 +255,6 @@ class TaskController extends Controller
         $data['updated_at'] = now();
 
         DB::table('tasks')->where('id', $id)->update($data);
-        $updatedTask = DB::table('tasks')->where('id', $id)->first();
-
-        if ($oldTask->status !== $data['status']) {
-            self::syncTaskTimer($updatedTask, $data['status']);
-        }
         self::syncProjectProgress((int) $oldTask->project_id);
         if ((int) $data['project_id'] !== (int) $oldTask->project_id) {
             self::syncProjectProgress((int) $data['project_id']);
@@ -291,35 +281,19 @@ class TaskController extends Controller
         $task = DB::table('tasks')->where('id', $id)->firstOrFail();
 
         DB::table('tasks')->where('id', $id)->update(['status' => $status, 'updated_at' => now()]);
-        $updatedTask = DB::table('tasks')->where('id', $id)->first();
-
-        // Auto-start/stop timer & recalculate project progress %
-        self::syncTaskTimer($updatedTask, $status);
         self::syncProjectProgress((int) $task->project_id);
 
         if ($request->expectsJson()) {
             $pct = DB::table('projects')->where('id', $task->project_id)->value('progress_percent');
-            $runningStartedAt = DB::table('time_entries')
-                ->where('task_id', $id)
-                ->where('is_running', true)
-                ->value('started_at');
-            $extra = $status === 'In Progress'
-                ? ' Timer started!'
-                : ($status === 'Completed' ? ' Timer stopped & progress updated!' : ' Timer stopped.');
             return response()->json([
                 'ok' => true,
                 'status' => $status,
                 'project_progress' => $pct,
-                'timer_running' => (bool) $runningStartedAt,
-                'timer_started_at' => $runningStartedAt ? Carbon::parse($runningStartedAt, 'UTC')->toIso8601String() : null,
-                'message' => "Task {$task->code} → {$status}.{$extra}",
+                'message' => "Task {$task->code} → {$status}.",
             ]);
         }
 
-        $extra = $status === 'In Progress'
-            ? ' Timer auto-started!'
-            : ($status === 'Completed' ? ' Timer stopped & project progress updated!' : '');
-        return back()->with('success', "Task {$task->code} → {$status}.{$extra}");
+        return back()->with('success', "Task {$task->code} → {$status}.");
     }
 
     public function carryForward(Request $request, int $id)

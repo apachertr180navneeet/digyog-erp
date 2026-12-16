@@ -100,9 +100,9 @@
     </div>
   @else
     <!-- Admin / Manager Full Portfolio View -->
-    <div class="row g-3 mb-4">
+    <div class="row g-3 mb-4" id="prjKpiFilterStrip">
       <div class="col-xl-3 col-sm-6">
-        <div class="kpi-card">
+        <div class="kpi-card prj-kpi-filter active" data-filter-status="all" style="cursor:pointer;box-shadow:0 0 0 2px #2563EB;">
           <div class="kpi-top">
             <div><div class="kpi-label">Total Projects</div><div class="kpi-value">{{ $stats['total'] }}</div></div>
             <div class="kpi-icon primary"><i class="bi bi-kanban-fill"></i></div>
@@ -111,7 +111,7 @@
         </div>
       </div>
       <div class="col-xl-3 col-sm-6">
-        <div class="kpi-card">
+        <div class="kpi-card prj-kpi-filter" data-filter-status="In Progress" style="cursor:pointer;">
           <div class="kpi-top">
             <div><div class="kpi-label">In Progress</div><div class="kpi-value">{{ $stats['in_progress'] }}</div></div>
             <div class="kpi-icon info"><i class="bi bi-play-circle-fill"></i></div>
@@ -120,7 +120,7 @@
         </div>
       </div>
       <div class="col-xl-3 col-sm-6">
-        <div class="kpi-card">
+        <div class="kpi-card prj-kpi-filter" data-filter-status="Completed" style="cursor:pointer;">
           <div class="kpi-top">
             <div><div class="kpi-label">Completed</div><div class="kpi-value">{{ $stats['completed'] }}</div></div>
             <div class="kpi-icon success"><i class="bi bi-check-circle-fill"></i></div>
@@ -215,7 +215,7 @@
                   default => 'secondary',
                 };
               @endphp
-              <tr>
+              <tr data-prj-status="{{ $p->status }}">
                 <td class="text-center text-muted fw-600 tabular-nums">{{ $idx + 1 }}</td>
                 <td><span class="code-pill">{{ $p->code }}</span></td>
                 <td>
@@ -289,7 +289,7 @@
                 @endif
               </tr>
             @empty
-              <tr>
+              <tr data-prj-status="{{ $p->status }}">
                 <td colspan="10" class="text-center py-5">
                   <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:60px;height:60px;background:var(--dyg-primary-soft);color:var(--dyg-primary);">
                     <i class="bi bi-kanban fs-3"></i>
@@ -337,7 +337,7 @@
                 default => 'linear-gradient(135deg, #1E293B 0%, #1E3A8A 55%, #2563EB 100%)',
               };
             @endphp
-            <div class="col-xl-4 col-md-6" data-ajax-item>
+            <div class="col-xl-4 col-md-6" data-ajax-item data-prj-status="{{ $p->status }}">
               <div class="card h-100 prj-grid-card shadow-sm">
                 <div class="prj-card-top" style="{{ empty($p->image_path) ? 'background:' . $coverGrad . ';border-bottom:none;' : 'background:var(--dyg-surface-alt);' }}">
                   <span class="badge rounded-pill px-2 py-1 fw-600 fs-11" style="background:rgba(255,255,255,0.94);color:#0F172A;border:1px solid var(--dyg-border);">{{ $p->code }}</span>
@@ -460,6 +460,39 @@
 
     setView(localStorage.getItem(STORAGE_KEY) === 'card' ? 'card' : 'table');
     btns.forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+
+    // Clickable KPI Cards filter projects in both Table & Cards views
+    const kpiCards = document.querySelectorAll('#prjKpiFilterStrip .prj-kpi-filter');
+    const tableRows = Array.from(document.querySelectorAll('#projectsTableView tbody tr[data-prj-status]'));
+    const gridCards = Array.from(document.querySelectorAll('#projectsCardView [data-prj-status]'));
+    const countPill = document.querySelector('.table-toolbar .badge-soft-primary');
+    const footerStrong = document.querySelector('.card-footer strong');
+
+    kpiCards.forEach(card => {
+      card.addEventListener('click', () => {
+        const st = card.dataset.filterStatus;
+        kpiCards.forEach(c => {
+          c.classList.remove('active');
+          c.style.boxShadow = '';
+        });
+        card.classList.add('active');
+        card.style.boxShadow = '0 0 0 2px #2563EB';
+
+        let visible = 0;
+        tableRows.forEach(r => {
+          const ok = st === 'all' || r.dataset.prjStatus === st;
+          r.style.display = ok ? '' : 'none';
+          if (ok) visible++;
+        });
+        gridCards.forEach(g => {
+          const ok = st === 'all' || g.dataset.prjStatus === st;
+          g.style.display = ok ? '' : 'none';
+        });
+
+        if (countPill) countPill.textContent = visible + ' Project(s)';
+        if (footerStrong) footerStrong.textContent = visible;
+      });
+    });
   })();
 </script>
 @endpush

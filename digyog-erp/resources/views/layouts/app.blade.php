@@ -48,10 +48,7 @@
           <li class="sidebar-item"><a href="{{ route('task-categories.index') }}" class="sidebar-link {{ request()->routeIs('task-categories.*') ? 'active' : '' }}"><i class="bi bi-tags-fill nav-icon"></i><span>Task Categories</span></a></li>
           @endif
           @if(auth()->user()->hasPermission('tasks.view'))
-          <li class="sidebar-item"><a href="{{ route('tasks.index') }}" class="sidebar-link {{ request()->routeIs('tasks.index') ? 'active' : '' }}"><i class="bi bi-check2-square nav-icon"></i><span>Tasks</span></a></li>
-          @endif
-          @if(auth()->user()->hasPermission('time_tracking.view'))
-          <li class="sidebar-item"><a href="{{ route('time-tracking.index') }}" class="sidebar-link {{ request()->routeIs('time-tracking.*') ? 'active' : '' }}"><i class="bi bi-stopwatch-fill nav-icon"></i><span>Time Tracking</span></a></li>
+          <li class="sidebar-item"><a href="{{ route('tasks.index') }}" class="sidebar-link {{ request()->routeIs('tasks.*') || request()->routeIs('time-tracking.*') ? 'active' : '' }}"><i class="bi bi-check2-square nav-icon"></i><span>Tasks</span></a></li>
           @endif
 
           <div class="sidebar-section-label">People &amp; HR</div>

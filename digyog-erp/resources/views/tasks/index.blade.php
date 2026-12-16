@@ -12,9 +12,9 @@
 
 @section('content')
   <!-- KPI Summary Strip -->
-  <div class="row g-3 mb-4">
+  <div class="row g-3 mb-4" id="taskKpiFilterStrip">
     <div class="col-xl-3 col-sm-6">
-      <div class="kpi-card">
+      <div class="kpi-card task-kpi-filter active" data-filter-status="all" style="cursor:pointer;box-shadow:0 0 0 2px #2563EB;">
         <div class="kpi-top">
           <div><div class="kpi-label">Total Tasks</div><div class="kpi-value">{{ $stats['total'] }}</div></div>
           <div class="kpi-icon primary"><i class="bi bi-check2-square"></i></div>
@@ -23,7 +23,7 @@
       </div>
     </div>
     <div class="col-xl-3 col-sm-6">
-      <div class="kpi-card">
+      <div class="kpi-card task-kpi-filter" data-filter-status="In Progress" style="cursor:pointer;">
         <div class="kpi-top">
           <div><div class="kpi-label">In Progress</div><div class="kpi-value">{{ $stats['in_progress'] }}</div></div>
           <div class="kpi-icon info"><i class="bi bi-play-circle-fill"></i></div>
@@ -32,7 +32,7 @@
       </div>
     </div>
     <div class="col-xl-3 col-sm-6">
-      <div class="kpi-card">
+      <div class="kpi-card task-kpi-filter" data-filter-status="Overdue" style="cursor:pointer;">
         <div class="kpi-top">
           <div><div class="kpi-label">Overdue</div><div class="kpi-value">{{ $stats['overdue'] }}</div></div>
           <div class="kpi-icon danger"><i class="bi bi-exclamation-octagon-fill"></i></div>
@@ -41,7 +41,7 @@
       </div>
     </div>
     <div class="col-xl-3 col-sm-6">
-      <div class="kpi-card">
+      <div class="kpi-card task-kpi-filter" data-filter-status="Completed" style="cursor:pointer;">
         <div class="kpi-top">
           <div><div class="kpi-label">Completed</div><div class="kpi-value">{{ $stats['completed'] }}</div></div>
           <div class="kpi-icon success"><i class="bi bi-check-circle-fill"></i></div>
@@ -143,6 +143,7 @@
               }
             @endphp
             <tr class="task-time-row"
+                data-task-status="{{ $t->status }}"
                 data-base-mins="{{ $actualMins }}"
                 data-started="{{ $runningIso ?? '' }}"
                 data-normal="{{ $catNormal }}"
@@ -391,38 +392,35 @@
     if (mInput) mInput.value = mins % 60;
   });
 
-  // Live update Tasks table row colors based on category Normal / Delay thresholds
+  // Clickable KPI Cards filter tasks instantly
   (function () {
-    const rows = Array.from(document.querySelectorAll('.task-time-row')).filter(r => r.dataset.started);
-    if (!rows.length) return;
-    function updateRows() {
-      const now = Date.now();
-      rows.forEach(row => {
-        const normal = parseInt(row.dataset.normal || '0', 10);
-        const delay = parseInt(row.dataset.delay || '0', 10);
-        if (normal <= 0) return;
-        const baseMins = parseInt(row.dataset.baseMins || '0', 10);
-        const startMs = Date.parse(row.dataset.started || '');
-        if (isNaN(startMs)) return;
-        const totalMins = baseMins + ((now - startMs) / 60000);
-        const badge = row.querySelector('.task-tier-badge');
-        if (delay > 0 && totalMins > delay) {
-          row.style.background = 'rgba(220,38,38,0.16)';
-          row.style.boxShadow = 'inset 4px 0 0 #DC2626';
-          if (badge) { badge.style.background = '#DC2626'; badge.style.color = '#FFFFFF'; badge.textContent = 'Delay Work'; }
-        } else if (totalMins > normal) {
-          row.style.background = 'rgba(239,68,68,0.08)';
-          row.style.boxShadow = 'inset 4px 0 0 #F87171';
-          if (badge) { badge.style.background = 'rgba(239,68,68,0.16)'; badge.style.color = '#DC2626'; badge.textContent = 'Delay'; }
-        } else {
-          row.style.background = 'rgba(37,99,235,0.06)';
-          row.style.boxShadow = 'inset 4px 0 0 #2563EB';
-          if (badge) { badge.style.background = 'rgba(37,99,235,0.14)'; badge.style.color = '#2563EB'; badge.textContent = 'Normal'; }
-        }
+    const cards = document.querySelectorAll('#taskKpiFilterStrip .task-kpi-filter');
+    const rows = Array.from(document.querySelectorAll('tr.task-time-row'));
+    const countBadge = document.querySelector('.table-toolbar .badge-soft-primary');
+    const footerStrong = document.querySelector('.card-footer strong');
+    if (!cards.length) return;
+
+    cards.forEach(card => {
+      card.addEventListener('click', () => {
+        const targetStatus = card.dataset.filterStatus;
+        cards.forEach(c => {
+          c.classList.remove('active');
+          c.style.boxShadow = '';
+        });
+        card.classList.add('active');
+        card.style.boxShadow = '0 0 0 2px #2563EB';
+
+        let visible = 0;
+        rows.forEach(row => {
+          const match = targetStatus === 'all' || row.dataset.taskStatus === targetStatus;
+          row.style.display = match ? '' : 'none';
+          if (match) visible++;
+        });
+
+        if (countBadge) countBadge.textContent = visible + ' Task(s)';
+        if (footerStrong) footerStrong.textContent = visible;
       });
-    }
-    updateRows();
-    setInterval(updateRows, 10000);
+    });
   })();
 </script>
 @endpush

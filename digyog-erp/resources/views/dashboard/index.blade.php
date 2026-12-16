@@ -255,18 +255,9 @@
           <h6 class="fw-bold mb-3">My Assigned Tasks</h6>
           <div class="d-flex flex-column gap-2">
             @forelse($myTasks->take(5) as $mt)
-              @php $mtStartedIso = $runningTimers->get($mt->id); @endphp
               <a href="{{ route('tasks.index') }}" class="setup-tile justify-content-between gap-2">
                 <span class="text-truncate">{{ $mt->code }} — {{ $mt->title }}</span>
-                <span class="d-inline-flex align-items-center gap-2 flex-shrink-0">
-                  @if($mtStartedIso)
-                    <span class="badge-soft badge-soft-success d-inline-flex align-items-center gap-1 tabular-nums fs-11 dash-live-timer" data-started-at="{{ $mtStartedIso }}">
-                      <i class="bi bi-record-fill text-success" style="font-size:8px;"></i>
-                      <span class="timer-text">00:00:00</span>
-                    </span>
-                  @endif
-                  <span class="badge-soft badge-soft-primary">{{ $mt->status }}</span>
-                </span>
+                <span class="badge-soft badge-soft-primary">{{ $mt->status }}</span>
               </a>
             @empty
               <div class="text-muted fs-13 py-4 text-center">No tasks assigned to you yet.</div>
@@ -323,30 +314,3 @@
     </div>
   </div>
 @endsection
-
-@push('scripts')
-<script>
-  (function () {
-    const timers = document.querySelectorAll('.dash-live-timer');
-    if (!timers.length) return;
-    function fmt(sec) {
-      sec = Math.max(0, Math.floor(sec));
-      const h = String(Math.floor(sec / 3600)).padStart(2, '0');
-      const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
-      const s = String(sec % 60).padStart(2, '0');
-      return `${h}:${m}:${s}`;
-    }
-    function tick() {
-      const now = Date.now();
-      timers.forEach(el => {
-        const startMs = Date.parse(el.dataset.startedAt || '');
-        if (isNaN(startMs)) return;
-        const txt = el.querySelector('.timer-text');
-        if (txt) txt.textContent = fmt((now - startMs) / 1000);
-      });
-    }
-    tick();
-    setInterval(tick, 1000);
-  })();
-</script>
-@endpush
