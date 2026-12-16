@@ -134,20 +134,20 @@
             <label class="form-label" for="budget">Budget (INR ₹)</label>
             <div class="input-group">
               <span class="input-group-text fw-bold">₹</span>
-              <input type="number" step="0.01" min="0" id="budget" name="budget" class="form-control tabular-nums fw-600" value="{{ old('budget', $prj->budget ?? 0) }}">
+              <input type="number" step="any" min="0" id="budget" name="budget" class="form-control tabular-nums fw-600" value="{{ old('budget', $prj->budget ?? 0) }}">
             </div>
           </div>
           <div class="col-md-4">
             <label class="form-label" for="estimated_hours">Estimated Days</label>
             <div class="input-group">
-              <input type="number" step="0.5" min="0" id="estimated_hours" name="estimated_hours" class="form-control tabular-nums" value="{{ old('estimated_hours', $prj->estimated_hours ?? 0) }}">
+              <input type="number" step="any" min="0" id="estimated_hours" name="estimated_hours" class="form-control tabular-nums" value="{{ old('estimated_hours', $prj->estimated_hours ?? 0) }}">
               <span class="input-group-text fs-12 text-muted">days</span>
             </div>
           </div>
           <div class="col-md-4">
             <label class="form-label" for="actual_hours">Actual Days</label>
             <div class="input-group">
-              <input type="number" step="0.5" min="0" id="actual_hours" name="actual_hours" class="form-control tabular-nums" value="{{ old('actual_hours', $prj->actual_hours ?? 0) }}">
+              <input type="number" step="any" min="0" id="actual_hours" name="actual_hours" class="form-control tabular-nums" value="{{ old('actual_hours', $prj->actual_hours ?? 0) }}">
               <span class="input-group-text fs-12 text-muted">days</span>
             </div>
           </div>
