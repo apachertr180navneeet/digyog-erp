@@ -42,6 +42,7 @@ class ErpModuleController extends Controller
                 'tasks.code as task_code',
                 'tasks.title as task_title',
                 'task_categories.name as category_name',
+                'task_categories.color as cat_color',
                 'task_categories.duration_minutes as cat_normal_mins',
                 'task_categories.delay_minutes as cat_delay_mins'
             );

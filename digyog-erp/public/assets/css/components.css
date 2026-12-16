@@ -222,6 +222,10 @@
   background-color: rgba(15, 23, 42, 0.30);
 }
 
+.table-erp tbody tr[style*="background"] > td {
+  background-color: transparent !important;
+}
+
 .table-erp tbody tr {
   transition: background-color 0.14s ease, box-shadow 0.14s ease;
 }

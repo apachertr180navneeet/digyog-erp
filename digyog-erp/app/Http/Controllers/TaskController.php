@@ -177,8 +177,13 @@ class TaskController extends Controller
         $employees = DB::table('employees')->where('status', 'Active')->orderBy('first_name')->get();
         $categories = DB::table('task_categories')->where('is_active', true)->orderBy('name')->get();
         $nextCode = 'TSK-' . (200 + DB::table('tasks')->count() + 1);
+        $runningTimers = DB::table('time_entries')
+            ->where('is_running', true)
+            ->whereNotNull('task_id')
+            ->pluck('started_at', 'task_id')
+            ->map(fn ($dt) => Carbon::parse($dt, 'UTC')->toIso8601String());
 
-        return view('tasks.index', compact('tasks', 'stats', 'projects', 'employees', 'categories', 'nextCode'));
+        return view('tasks.index', compact('tasks', 'stats', 'projects', 'employees', 'categories', 'nextCode', 'runningTimers'));
     }
 
     public function store(Request $request)

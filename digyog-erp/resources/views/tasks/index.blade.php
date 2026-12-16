@@ -117,8 +117,37 @@
                 'Medium' => 'info',
                 default => 'secondary',
               };
+              $catNormal = isset($t->category_normal_mins) ? (int) $t->category_normal_mins : 0;
+              $catDelay = isset($t->category_delay_mins) ? (int) $t->category_delay_mins : 0;
+              $actualMins = (int) round(((float) ($t->actual_hours ?? 0)) * 60);
+              $runningIso = $runningTimers->get($t->id);
+              $liveElapsedMins = $runningIso ? (int) \Carbon\Carbon::parse($runningIso, 'UTC')->diffInMinutes(\Carbon\Carbon::now('UTC')) : 0;
+              $totalTrackedMins = $actualMins + $liveElapsedMins;
+              $rowBg = '';
+              $rowBorder = '';
+              $delayBadge = null;
+              if ($catNormal > 0 && ($totalTrackedMins > 0 || $runningIso)) {
+                if ($catDelay > 0 && $totalTrackedMins > $catDelay) {
+                  $rowBg = 'background:rgba(220,38,38,0.16);';
+                  $rowBorder = 'box-shadow:inset 4px 0 0 #DC2626;';
+                  $delayBadge = ['text' => 'Delay Work', 'style' => 'background:#DC2626;color:#FFFFFF;'];
+                } elseif ($totalTrackedMins > $catNormal) {
+                  $rowBg = 'background:rgba(239,68,68,0.08);';
+                  $rowBorder = 'box-shadow:inset 4px 0 0 #F87171;';
+                  $delayBadge = ['text' => 'Delay', 'style' => 'background:rgba(239,68,68,0.16);color:#DC2626;'];
+                } else {
+                  $rowBg = 'background:rgba(37,99,235,0.06);';
+                  $rowBorder = 'box-shadow:inset 4px 0 0 #2563EB;';
+                  $delayBadge = ['text' => 'Normal', 'style' => 'background:rgba(37,99,235,0.14);color:#2563EB;'];
+                }
+              }
             @endphp
-            <tr>
+            <tr class="task-time-row"
+                data-base-mins="{{ $actualMins }}"
+                data-started="{{ $runningIso ?? '' }}"
+                data-normal="{{ $catNormal }}"
+                data-delay="{{ $catDelay }}"
+                style="{{ $rowBg }}{{ $rowBorder }}">
               <td class="text-center text-muted fw-600 tabular-nums">{{ $idx + 1 }}</td>
               <td><span class="code-pill">{{ $t->code }}</span></td>
               <td>
@@ -130,6 +159,9 @@
                       <span>{{ $t->project_code }} • {{ $t->project_name }}</span>
                       @if($t->category_name)
                         <span class="badge rounded-pill" style="background:{{ $t->category_color ?? '#2563EB' }};color:#fff;font-size:10px;padding:2px 7px;">{{ $t->category_name }}</span>
+                      @endif
+                      @if($delayBadge)
+                        <span class="badge rounded-pill task-tier-badge" style="{{ $delayBadge['style'] }}font-size:10px;padding:2px 7px;">{{ $delayBadge['text'] }}</span>
                       @endif
                     </div>
                   </div>
@@ -347,5 +379,39 @@
     if (hInput) hInput.value = Math.floor(mins / 60);
     if (mInput) mInput.value = mins % 60;
   });
+
+  // Live update Tasks table row colors based on category Normal / Delay thresholds
+  (function () {
+    const rows = Array.from(document.querySelectorAll('.task-time-row')).filter(r => r.dataset.started);
+    if (!rows.length) return;
+    function updateRows() {
+      const now = Date.now();
+      rows.forEach(row => {
+        const normal = parseInt(row.dataset.normal || '0', 10);
+        const delay = parseInt(row.dataset.delay || '0', 10);
+        if (normal <= 0) return;
+        const baseMins = parseInt(row.dataset.baseMins || '0', 10);
+        const startMs = Date.parse(row.dataset.started || '');
+        if (isNaN(startMs)) return;
+        const totalMins = baseMins + ((now - startMs) / 60000);
+        const badge = row.querySelector('.task-tier-badge');
+        if (delay > 0 && totalMins > delay) {
+          row.style.background = 'rgba(220,38,38,0.16)';
+          row.style.boxShadow = 'inset 4px 0 0 #DC2626';
+          if (badge) { badge.style.background = '#DC2626'; badge.style.color = '#FFFFFF'; badge.textContent = 'Delay Work'; }
+        } else if (totalMins > normal) {
+          row.style.background = 'rgba(239,68,68,0.08)';
+          row.style.boxShadow = 'inset 4px 0 0 #F87171';
+          if (badge) { badge.style.background = 'rgba(239,68,68,0.16)'; badge.style.color = '#DC2626'; badge.textContent = 'Delay'; }
+        } else {
+          row.style.background = 'rgba(37,99,235,0.06)';
+          row.style.boxShadow = 'inset 4px 0 0 #2563EB';
+          if (badge) { badge.style.background = 'rgba(37,99,235,0.14)'; badge.style.color = '#2563EB'; badge.textContent = 'Normal'; }
+        }
+      });
+    }
+    updateRows();
+    setInterval(updateRows, 10000);
+  })();
 </script>
 @endpush

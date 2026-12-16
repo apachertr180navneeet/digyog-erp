@@ -1,6 +1,6 @@
 @extends('layouts.app')
 @section('title', 'Time Tracking')
-@section('subtitle', 'Track work hours with a single active timer per employee and manual timesheet logs.')
+@section('subtitle', 'Monitor live running tasks and category-based time thresholds (Normal / Delay / Delay Work).')
 
 @section('actions')
   @if($emp)
@@ -11,18 +11,51 @@
 @endsection
 
 @section('content')
-  <!-- KPI Strip -->
+  @php
+    $runningCount = $entries->where('is_running', true)->count();
+    $delayCount = 0;
+    $criticalCount = 0;
+    $normalCount = 0;
+    foreach ($entries as $item) {
+      $cn = (int) ($item->cat_normal_mins ?? 0);
+      $cd = (int) ($item->cat_delay_mins ?? 0);
+      $em = $item->is_running
+        ? ($item->started_at ? (int) \Carbon\Carbon::parse($item->started_at, 'UTC')->diffInMinutes(\Carbon\Carbon::now('UTC')) : 0)
+        : (int) $item->duration_minutes;
+      if ($cn > 0 && $cd > 0 && $em > $cd) {
+        $criticalCount++;
+      } elseif ($cn > 0 && $em > $cn) {
+        $delayCount++;
+      } else {
+        $normalCount++;
+      }
+    }
+  @endphp
+
+  <!-- KPI Summary Strip -->
   <div class="row g-3 mb-4">
     <div class="col-xl-3 col-sm-6">
       <div class="kpi-card">
         <div class="kpi-top">
           <div>
+            <div class="kpi-label">Running Now</div>
+            <div class="kpi-value tabular-nums">{{ $runningCount }}</div>
+          </div>
+          <div class="kpi-icon success"><i class="bi bi-broadcast"></i></div>
+        </div>
+        <div class="kpi-meta">{{ $runningCount > 0 ? 'Active live timer(s)' : 'No active timers' }}</div>
+      </div>
+    </div>
+    <div class="col-xl-3 col-sm-6">
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <div>
             <div class="kpi-label">Logged Today</div>
-            <div class="kpi-value">{{ intdiv($stats['today_mins'], 60) }}h {{ $stats['today_mins'] % 60 }}m</div>
+            <div class="kpi-value tabular-nums">{{ intdiv($stats['today_mins'], 60) }}h {{ $stats['today_mins'] % 60 }}m</div>
           </div>
           <div class="kpi-icon primary"><i class="bi bi-clock-fill"></i></div>
         </div>
-        <div class="kpi-meta">{{ now()->setTimezone('Asia/Kolkata')->format('d-m-Y') }}</div>
+        <div class="kpi-meta">{{ now()->setTimezone('Asia/Kolkata')->format('d M Y') }} (IST)</div>
       </div>
     </div>
     <div class="col-xl-3 col-sm-6">
@@ -30,67 +63,79 @@
         <div class="kpi-top">
           <div>
             <div class="kpi-label">This Week</div>
-            <div class="kpi-value">{{ intdiv($stats['week_mins'], 60) }}h {{ $stats['week_mins'] % 60 }}m</div>
+            <div class="kpi-value tabular-nums">{{ intdiv($stats['week_mins'], 60) }}h {{ $stats['week_mins'] % 60 }}m</div>
           </div>
-          <div class="kpi-icon success"><i class="bi bi-calendar-week-fill"></i></div>
+          <div class="kpi-icon info"><i class="bi bi-calendar-week-fill"></i></div>
         </div>
-        <div class="kpi-meta">Mon – Sun total</div>
+        <div class="kpi-meta">{{ $normalCount }} normal • Mon–Sun</div>
       </div>
     </div>
     <div class="col-xl-3 col-sm-6">
       <div class="kpi-card">
         <div class="kpi-top">
           <div>
-            <div class="kpi-label">Billable Entries</div>
-            <div class="kpi-value">{{ $stats['billable_count'] }}</div>
+            <div class="kpi-label">Delayed Entries</div>
+            <div class="kpi-value tabular-nums {{ ($delayCount + $criticalCount) > 0 ? 'text-danger' : '' }}">{{ $delayCount + $criticalCount }}</div>
           </div>
-          <div class="kpi-icon info"><i class="bi bi-currency-rupee"></i></div>
+          <div class="kpi-icon danger"><i class="bi bi-exclamation-triangle-fill"></i></div>
         </div>
-        <div class="kpi-meta">Across all logs</div>
-      </div>
-    </div>
-    <div class="col-xl-3 col-sm-6">
-      <div class="kpi-card">
-        <div class="kpi-top">
-          <div>
-            <div class="kpi-label">Pending Approval</div>
-            <div class="kpi-value">{{ $stats['pending_count'] }}</div>
-          </div>
-          <div class="kpi-icon warning"><i class="bi bi-hourglass-split"></i></div>
-        </div>
-        <div class="kpi-meta">Awaiting manager review</div>
+        <div class="kpi-meta">{{ $delayCount }} delay • {{ $criticalCount }} delay work</div>
       </div>
     </div>
   </div>
 
-  <!-- Time Entries DataGrid -->
-  <div class="card">
-    <div class="table-toolbar">
+  <!-- Time Entries Card -->
+  <div class="card border-0 shadow-sm overflow-hidden">
+    <!-- Filter Toolbar & Legend -->
+    <div class="p-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-3">
       <div class="d-flex flex-wrap align-items-center gap-2">
-        <div class="input-group input-group-sm" style="width:250px;">
+        <div class="input-group input-group-sm" style="width:230px;">
           <span class="input-group-text bg-transparent"><i class="bi bi-search text-muted"></i></span>
           <input type="search" class="form-control" placeholder="Search employee, project, task..." data-table-search="timeTbl">
         </div>
-        <select class="form-select form-select-sm" style="width:auto;" data-table-filter="timeTbl">
+
+        <div class="d-inline-flex align-items-center gap-1 p-1 rounded-3 border" id="ttTierFilter" style="background:rgba(148,163,184,0.08);">
+          <button type="button" class="btn btn-sm border-0 rounded-2 px-2 py-1 fw-600 fs-12 tt-seg-btn active" data-tier-filter="all">All</button>
+          <button type="button" class="btn btn-sm border-0 rounded-2 px-2 py-1 fw-600 fs-12 tt-seg-btn d-inline-flex align-items-center gap-1" data-tier-filter="running">
+            <span style="width:7px;height:7px;border-radius:50%;background:#16A34A;display:inline-block;"></span>Running
+          </button>
+          <button type="button" class="btn btn-sm border-0 rounded-2 px-2 py-1 fw-600 fs-12 tt-seg-btn d-inline-flex align-items-center gap-1" data-tier-filter="normal">
+            <span style="width:7px;height:7px;border-radius:50%;background:#2563EB;display:inline-block;"></span>Normal
+          </button>
+          <button type="button" class="btn btn-sm border-0 rounded-2 px-2 py-1 fw-600 fs-12 tt-seg-btn d-inline-flex align-items-center gap-1" data-tier-filter="delay">
+            <span style="width:7px;height:7px;border-radius:50%;background:#F87171;display:inline-block;"></span>Delay
+          </button>
+          <button type="button" class="btn btn-sm border-0 rounded-2 px-2 py-1 fw-600 fs-12 tt-seg-btn d-inline-flex align-items-center gap-1" data-tier-filter="critical">
+            <span style="width:7px;height:7px;border-radius:50%;background:#DC2626;display:inline-block;"></span>Delay Work
+          </button>
+        </div>
+
+        <select class="form-select form-select-sm" style="width:auto;min-width:132px;padding-right:2rem;" data-table-filter="timeTbl">
           <option value="all">All Sources</option>
           <option value="Timer">Timer</option>
           <option value="Manual">Manual</option>
         </select>
       </div>
+
       <span class="badge-soft badge-soft-primary"><span data-table-count="timeTbl">{{ $entries->count() }}</span> Entry(s)</span>
     </div>
+    <style>
+      #ttTierFilter .tt-seg-btn { color: var(--dyg-text-muted, #64748B); background: transparent; transition: all 0.15s ease; }
+      #ttTierFilter .tt-seg-btn:hover { color: var(--dyg-text, #0F172A); }
+      #ttTierFilter .tt-seg-btn.active { background: var(--dyg-surface, #FFFFFF); color: var(--dyg-text, #0F172A); box-shadow: 0 1px 3px rgba(15,23,42,0.1); }
+    </style>
 
     <div class="table-responsive">
-      <table class="table table-erp" id="timeTbl">
+      <table class="table table-erp mb-0" id="timeTbl">
         <thead>
           <tr>
             <th style="width:46px;" class="text-center">#</th>
-            <th>Date</th>
+            <th style="width:118px;">Date</th>
             <th>Employee</th>
             <th>Project &amp; Task</th>
-            <th>Duration</th>
-            <th>Source</th>
-            <th class="text-end" style="width:80px;">Action</th>
+            <th style="min-width:210px;">Duration</th>
+            <th style="width:105px;">Source</th>
+            <th class="text-end" style="width:76px;">Action</th>
           </tr>
         </thead>
         <tbody>
@@ -98,47 +143,72 @@
             @php
               $h = intdiv($e->duration_minutes, 60);
               $m = $e->duration_minutes % 60;
+              $durText = $h . 'h ' . str_pad($m, 2, '0', STR_PAD_LEFT) . 'm';
+              $catNormal = isset($e->cat_normal_mins) ? (int) $e->cat_normal_mins : 0;
+              $catDelay = isset($e->cat_delay_mins) ? (int) $e->cat_delay_mins : 0;
+              $elapsedMins = $e->is_running
+                ? ($e->started_at ? (int) \Carbon\Carbon::parse($e->started_at, 'UTC')->diffInMinutes(\Carbon\Carbon::now('UTC')) : 0)
+                : (int) $e->duration_minutes;
+
+              $tier = 'normal';
+              if ($catNormal > 0 && $catDelay > 0 && $elapsedMins > $catDelay) {
+                $tier = 'critical';
+              } elseif ($catNormal > 0 && $elapsedMins > $catNormal) {
+                $tier = 'delay';
+              }
+
+              $rowStyle = '';
+              $barColor = '#2563EB';
+              if ($catNormal > 0) {
+                if ($tier === 'critical') {
+                  $rowStyle = 'background:rgba(220,38,38,0.16);box-shadow:inset 4px 0 0 #DC2626;';
+                  $barColor = '#DC2626';
+                } elseif ($tier === 'delay') {
+                  $rowStyle = 'background:rgba(239,68,68,0.08);box-shadow:inset 4px 0 0 #F87171;';
+                  $barColor = '#F87171';
+                } else {
+                  $rowStyle = 'background:rgba(37,99,235,0.06);box-shadow:inset 4px 0 0 #2563EB;';
+                  $barColor = '#2563EB';
+                }
+              }
+              $maxRef = $catDelay > 0 ? $catDelay : $catNormal;
+              $pct = $maxRef > 0 ? min(100, (int) round(($elapsedMins / $maxRef) * 100)) : 0;
+              $fmtShort = fn ($mins) => $mins >= 60 ? (intdiv($mins, 60) . 'h' . (($mins % 60) ? ' ' . ($mins % 60) . 'm' : '')) : ($mins . 'm');
             @endphp
-            <tr>
+            <tr class="tt-row"
+                data-tier="{{ $tier }}"
+                data-running="{{ $e->is_running ? '1' : '0' }}"
+                data-normal="{{ $catNormal }}"
+                data-delay="{{ $catDelay }}"
+                data-started="{{ $e->is_running && $e->started_at ? \Carbon\Carbon::parse($e->started_at, 'UTC')->toIso8601String() : '' }}"
+                style="{{ $rowStyle }}">
               <td class="text-center text-muted fw-600 tabular-nums">{{ $idx + 1 }}</td>
-              <td class="fs-13 tabular-nums">{{ \Carbon\Carbon::parse($e->work_date)->format('d-m-Y') }}</td>
+              <td class="fs-13 tabular-nums">
+                <div class="fw-600">{{ \Carbon\Carbon::parse($e->work_date)->format('d M Y') }}</div>
+                @if($e->started_at)
+                  <div class="fs-11 text-muted">{{ \Carbon\Carbon::parse($e->started_at, 'UTC')->setTimezone('Asia/Kolkata')->format('h:i A') }}</div>
+                @endif
+              </td>
               <td>
                 <span class="d-inline-flex align-items-center gap-2">
-                  <span class="avatar avatar-sm" style="background:{{ $e->avatar_color ?? '#2563EB' }};width:26px;height:26px;font-size:10px;">{{ strtoupper(substr($e->first_name,0,1).substr($e->last_name,0,1)) }}</span>
+                  <span class="avatar avatar-sm" style="background:{{ $e->avatar_color ?? '#2563EB' }};width:30px;height:30px;font-size:11px;">{{ strtoupper(substr($e->first_name,0,1).substr($e->last_name,0,1)) }}</span>
                   <span class="fw-600 fs-13">{{ $e->first_name }} {{ $e->last_name }}</span>
                 </span>
               </td>
               <td>
-                <div class="fw-600 fs-13">{{ $e->project_code }} — {{ $e->project_name }}</div>
-                <div class="fs-11 text-muted">
-                  {{ $e->task_code ? $e->task_code . ' • ' . $e->task_title : ($e->notes ?? 'General work') }}
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                  <span class="fw-600 fs-13">{{ $e->project_code }} — {{ $e->project_name }}</span>
                   @if(!empty($e->category_name))
-                    <span class="ms-1 badge-soft badge-soft-secondary">{{ $e->category_name }}</span>
+                    <span class="badge rounded-pill fs-11 fw-600" style="background:{{ $e->cat_color ?? '#2563EB' }};color:#FFFFFF;padding:2px 8px;">{{ $e->category_name }}</span>
                   @endif
+                </div>
+                <div class="fs-11 text-muted mt-1">
+                  {{ $e->task_code ? $e->task_code . ' • ' . $e->task_title : ($e->notes ?? 'General work') }}
                 </div>
               </td>
               <td>
-                @php
-                  $catNormal = isset($e->cat_normal_mins) ? (int) $e->cat_normal_mins : 0;
-                  $catDelay = isset($e->cat_delay_mins) ? (int) $e->cat_delay_mins : 0;
-                  $tier = 'normal';
-                  $tierLabel = '';
-                  if (!$e->is_running && $catNormal > 0) {
-                    if ($catDelay > 0 && $e->duration_minutes > $catDelay) {
-                      $tier = 'critical';
-                      $tierLabel = 'Delay Work';
-                    } elseif ($e->duration_minutes > $catNormal) {
-                      $tier = 'delay';
-                      $tierLabel = 'Delay';
-                    }
-                  }
-                  $durText = $h . 'h ' . str_pad($m, 2, '0', STR_PAD_LEFT) . 'm';
-                @endphp
                 @if($e->is_running)
                   <span class="tt-status-badge badge rounded-pill px-2 py-1 d-inline-flex align-items-center gap-1 tabular-nums fs-11 fw-600"
-                        data-started="{{ $e->started_at ? \Carbon\Carbon::parse($e->started_at, 'UTC')->toIso8601String() : '' }}"
-                        data-normal="{{ $catNormal }}"
-                        data-delay="{{ $catDelay }}"
                         style="background:rgba(37,99,235,0.12);color:#2563EB;">
                     <i class="bi bi-record-fill"></i>
                     <span class="tt-live-text">00:00:00</span>
@@ -150,10 +220,24 @@
                   @elseif($tier === 'delay')
                     <span class="badge rounded-pill px-2 py-1 tabular-nums fs-11 fw-600" style="background:rgba(239,68,68,0.14);color:#DC2626;">{{ $durText }} • Delay</span>
                   @elseif($catNormal > 0)
-                    <span class="badge rounded-pill px-2 py-1 tabular-nums fs-11 fw-600" style="background:rgba(37,99,235,0.12);color:#2563EB;">{{ $durText }}</span>
+                    <span class="badge rounded-pill px-2 py-1 tabular-nums fs-11 fw-600" style="background:rgba(37,99,235,0.12);color:#2563EB;">{{ $durText }} • Normal</span>
                   @else
                     <span class="code-pill">{{ $durText }}</span>
                   @endif
+                @endif
+
+                @if($catNormal > 0)
+                  <div class="mt-2">
+                    <div class="progress" style="height:5px;background:rgba(148,163,184,0.22);border-radius:99px;">
+                      <div class="progress-bar tt-progress-bar" style="width:{{ $pct }}%;background:{{ $barColor }};border-radius:99px;transition:width 0.6s ease, background 0.3s ease;"></div>
+                    </div>
+                    <div class="d-flex justify-content-between fs-10 text-muted mt-1 tabular-nums">
+                      <span>Normal: {{ $fmtShort($catNormal) }}</span>
+                      @if($catDelay > 0)
+                        <span>Max: {{ $fmtShort($catDelay) }}</span>
+                      @endif
+                    </div>
+                  </div>
                 @endif
               </td>
               <td>
@@ -171,9 +255,11 @@
           @empty
             <tr>
               <td colspan="7" class="text-center py-5">
-                <i class="bi bi-stopwatch fs-2 text-muted d-block mb-2"></i>
-                <div class="fw-600 mb-1">No time entries yet</div>
-                <div class="fs-12 text-muted">Start the live timer above or log a manual entry.</div>
+                <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:60px;height:60px;background:var(--dyg-primary-soft);color:var(--dyg-primary);">
+                  <i class="bi bi-stopwatch fs-3"></i>
+                </div>
+                <h6 class="fw-bold mb-1">No time entries yet</h6>
+                <p class="text-muted fs-13 mb-0">Move a task to <strong>In Progress</strong> to auto-start tracking or add a manual entry.</p>
               </td>
             </tr>
           @endforelse
@@ -214,15 +300,15 @@
             </div>
             <div class="col-md-6">
               <label class="form-label required">Work Date</label>
-              <input type="date" name="work_date" value="{{ now()->toDateString() }}" class="form-control" required>
+              <input type="date" name="work_date" class="form-control" value="{{ now()->setTimezone('Asia/Kolkata')->toDateString() }}" required>
             </div>
             <div class="col-md-6">
-              <label class="form-label required">Hours Spent</label>
-              <input type="number" step="0.25" min="0.25" max="24" name="hours" class="form-control" placeholder="e.g. 2.5" required>
+              <label class="form-label required">Duration (Minutes)</label>
+              <input type="number" name="duration_minutes" class="form-control" min="1" max="1440" placeholder="e.g. 90" required>
             </div>
             <div class="col-12">
-              <label class="form-label required">Entry Reason / Notes</label>
-              <textarea name="notes" class="form-control" rows="2" placeholder="Describe work completed..." required></textarea>
+              <label class="form-label">Notes</label>
+              <textarea name="notes" class="form-control" rows="2" placeholder="What did you work on?"></textarea>
             </div>
           </div>
           <div class="modal-footer">
@@ -247,40 +333,84 @@
       return `${h}:${m}:${s}`;
     };
 
-    const badges = document.querySelectorAll('.tt-status-badge');
-    if (!badges.length) return;
+    // Tier Filter Chips
+    const filterBtns = document.querySelectorAll('#ttTierFilter button');
+    const allRows = Array.from(document.querySelectorAll('#timeTbl tbody tr.tt-row'));
+    const countEl = document.querySelector('[data-table-count="timeTbl"]');
 
-    const applyTier = (badge, elapsedMins) => {
-      const normal = parseInt(badge.dataset.normal || '0', 10);
-      const delay = parseInt(badge.dataset.delay || '0', 10);
-      const labelEl = badge.querySelector('.tt-live-label');
-      if (normal > 0 && delay > 0 && elapsedMins > delay) {
-        badge.style.background = '#DC2626';
-        badge.style.color = '#FFFFFF';
-        if (labelEl) labelEl.textContent = '• Delay Work';
-      } else if (normal > 0 && elapsedMins > normal) {
-        badge.style.background = 'rgba(239,68,68,0.14)';
-        badge.style.color = '#DC2626';
-        if (labelEl) labelEl.textContent = '• Delay';
-      } else {
-        badge.style.background = 'rgba(37,99,235,0.12)';
-        badge.style.color = '#2563EB';
-        if (labelEl) labelEl.textContent = '';
-      }
-    };
+    filterBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        filterBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const mode = btn.dataset.tierFilter;
+        let visible = 0;
+        allRows.forEach(row => {
+          const match =
+            mode === 'all' ||
+            (mode === 'running' && row.dataset.running === '1') ||
+            row.dataset.tier === mode;
+          row.style.display = match ? '' : 'none';
+          if (match) visible++;
+        });
+        if (countEl) countEl.textContent = visible;
+      });
+    });
+
+    // Live Timer + Threshold Coloring + Progress Bar
+    const runningRows = allRows.filter(r => r.dataset.running === '1' && r.dataset.started);
+    if (!runningRows.length) return;
 
     const tick = () => {
       const now = Date.now();
-      badges.forEach(badge => {
-        if (!badge.dataset.started) return;
-        const startMs = Date.parse(badge.dataset.started);
+      runningRows.forEach(row => {
+        const startMs = Date.parse(row.dataset.started);
         if (isNaN(startMs)) return;
         const elapsedSec = (now - startMs) / 1000;
-        const txt = badge.querySelector('.tt-live-text');
+        const elapsedMins = elapsedSec / 60;
+        const normal = parseInt(row.dataset.normal || '0', 10);
+        const delay = parseInt(row.dataset.delay || '0', 10);
+
+        const txt = row.querySelector('.tt-live-text');
+        const badge = row.querySelector('.tt-status-badge');
+        const labelEl = row.querySelector('.tt-live-label');
+        const bar = row.querySelector('.tt-progress-bar');
+
         if (txt) txt.textContent = formatSec(elapsedSec);
-        applyTier(badge, elapsedSec / 60);
+
+        let barColor = '#2563EB';
+        if (normal > 0 && delay > 0 && elapsedMins > delay) {
+          row.dataset.tier = 'critical';
+          row.style.background = 'rgba(220,38,38,0.16)';
+          row.style.boxShadow = 'inset 4px 0 0 #DC2626';
+          if (badge) { badge.style.background = '#DC2626'; badge.style.color = '#FFFFFF'; }
+          if (labelEl) labelEl.textContent = '• Delay Work';
+          barColor = '#DC2626';
+        } else if (normal > 0 && elapsedMins > normal) {
+          row.dataset.tier = 'delay';
+          row.style.background = 'rgba(239,68,68,0.08)';
+          row.style.boxShadow = 'inset 4px 0 0 #F87171';
+          if (badge) { badge.style.background = 'rgba(239,68,68,0.14)'; badge.style.color = '#DC2626'; }
+          if (labelEl) labelEl.textContent = '• Delay';
+          barColor = '#F87171';
+        } else {
+          row.dataset.tier = 'normal';
+          if (normal > 0) {
+            row.style.background = 'rgba(37,99,235,0.06)';
+            row.style.boxShadow = 'inset 4px 0 0 #2563EB';
+          }
+          if (badge) { badge.style.background = 'rgba(37,99,235,0.12)'; badge.style.color = '#2563EB'; }
+          if (labelEl) labelEl.textContent = '• Normal';
+          barColor = '#2563EB';
+        }
+
+        if (bar && normal > 0) {
+          const maxRef = delay > 0 ? delay : normal;
+          bar.style.width = `${Math.min(100, Math.round((elapsedMins / maxRef) * 100))}%`;
+          bar.style.background = barColor;
+        }
       });
     };
+
     tick();
     setInterval(tick, 1000);
   })();
