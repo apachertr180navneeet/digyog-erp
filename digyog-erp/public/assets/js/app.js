@@ -215,7 +215,9 @@
         if (draggedCard) {
           col.appendChild(draggedCard);
           const colName = parentCol ? parentCol.dataset.status || "column" : "column";
-          showToast(`Demo: Task moved to ${colName}.`, "success");
+          if (!col.closest("#liveKanban")) {
+            showToast(`Demo: Task moved to ${colName}.`, "success");
+          }
         }
       });
     });

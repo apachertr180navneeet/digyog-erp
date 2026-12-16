@@ -194,7 +194,14 @@ class TaskController extends Controller
         }
 
         $tasks = $q->get()->groupBy('status');
-        return view('tasks.kanban', compact('columns', 'tasks'));
+
+        $runningTimers = DB::table('time_entries')
+            ->where('is_running', true)
+            ->whereNotNull('task_id')
+            ->pluck('started_at', 'task_id')
+            ->map(fn ($dt) => Carbon::parse($dt, 'UTC')->toIso8601String());
+
+        return view('tasks.kanban', compact('columns', 'tasks', 'runningTimers'));
     }
 
     public function store(Request $request)
@@ -290,7 +297,21 @@ class TaskController extends Controller
 
         if ($request->expectsJson()) {
             $pct = DB::table('projects')->where('id', $task->project_id)->value('progress_percent');
-            return response()->json(['ok' => true, 'status' => $status, 'project_progress' => $pct]);
+            $runningStartedAt = DB::table('time_entries')
+                ->where('task_id', $id)
+                ->where('is_running', true)
+                ->value('started_at');
+            $extra = $status === 'In Progress'
+                ? ' Timer started!'
+                : ($status === 'Completed' ? ' Timer stopped & progress updated!' : ' Timer stopped.');
+            return response()->json([
+                'ok' => true,
+                'status' => $status,
+                'project_progress' => $pct,
+                'timer_running' => (bool) $runningStartedAt,
+                'timer_started_at' => $runningStartedAt ? Carbon::parse($runningStartedAt, 'UTC')->toIso8601String() : null,
+                'message' => "Task {$task->code} → {$status}.{$extra}",
+            ]);
         }
 
         $extra = $status === 'In Progress'
