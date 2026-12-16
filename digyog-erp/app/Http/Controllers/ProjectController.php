@@ -67,10 +67,17 @@ class ProjectController extends Controller
 
     public function create()
     {
-        $managers = DB::table('employees')->where('status', 'Active')->orderBy('first_name')->get();
+        $adminUser = DB::table('users')
+            ->join('roles', 'users.role_id', '=', 'roles.id')
+            ->where('roles.slug', 'admin')
+            ->select('users.id', 'users.name')
+            ->first();
+        $adminEmployeeId = $adminUser
+            ? DB::table('employees')->where('user_id', $adminUser->id)->value('id')
+            : null;
+        $adminLabel = ($adminUser->name ?? 'Admin') . ' (Admin)';
         $nextCode = CodeGenerator::next('projects', 'code', 'PRJ-', 3, 101);
-        $defaultManagerId = auth()->user()?->employee()?->id ?? $managers->first()?->id;
-        return view('projects.create', compact('managers', 'nextCode', 'defaultManagerId'));
+        return view('projects.create', compact('nextCode', 'adminEmployeeId', 'adminLabel'));
     }
 
     public function store(Request $request)
@@ -114,8 +121,16 @@ class ProjectController extends Controller
     public function edit(int $id)
     {
         $project = DB::table('projects')->where('id', $id)->firstOrFail();
-        $managers = DB::table('employees')->orderBy('first_name')->get();
-        return view('projects.edit', compact('project', 'managers'));
+        $adminUser = DB::table('users')
+            ->join('roles', 'users.role_id', '=', 'roles.id')
+            ->where('roles.slug', 'admin')
+            ->select('users.id', 'users.name')
+            ->first();
+        $adminEmployeeId = $adminUser
+            ? DB::table('employees')->where('user_id', $adminUser->id)->value('id')
+            : null;
+        $adminLabel = ($adminUser->name ?? 'Admin') . ' (Admin)';
+        return view('projects.edit', compact('project', 'adminEmployeeId', 'adminLabel'));
     }
 
     public function update(Request $request, int $id)

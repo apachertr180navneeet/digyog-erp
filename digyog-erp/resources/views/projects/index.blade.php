@@ -215,7 +215,10 @@
                       <span class="fs-13">{{ $p->manager_name }}</span>
                     </span>
                   @else
-                    <span class="text-muted fs-12">Unassigned</span>
+                    <span class="d-inline-flex align-items-center gap-2">
+                      <span class="avatar avatar-sm" style="background:#2563EB;width:26px;height:26px;font-size:10px;">AD</span>
+                      <span class="fs-13 fw-600">Admin</span>
+                    </span>
                   @endif
                 </td>
                 <td class="fs-12 tabular-nums">

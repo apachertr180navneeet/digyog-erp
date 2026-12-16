@@ -60,15 +60,12 @@
             </div>
           </div>
           <div class="col-md-6">
-            <label class="form-label" for="manager_id">Project Manager</label>
-            <select id="manager_id" name="manager_id" class="form-select">
-              <option value="">Unassigned</option>
-              @foreach($managers as $m)
-                <option value="{{ $m->id }}" @selected(old('manager_id', $prj->manager_id ?? ($defaultManagerId ?? '')) == $m->id)>
-                  {{ $m->first_name }} {{ $m->last_name }} ({{ $m->employee_code }})
-                </option>
-              @endforeach
-            </select>
+            <label class="form-label" for="manager_display">Project Manager</label>
+            <input type="hidden" name="manager_id" value="{{ old('manager_id', $prj->manager_id ?? ($adminEmployeeId ?? '')) }}">
+            <div class="input-group">
+              <span class="input-group-text"><i class="bi bi-shield-check text-primary"></i></span>
+              <input type="text" id="manager_display" class="form-control bg-light fw-600" value="{{ $adminLabel ?? 'Admin (Admin)' }}" readonly>
+            </div>
           </div>
           <div class="col-12">
             <label class="form-label" for="description">Description &amp; Scope</label>
