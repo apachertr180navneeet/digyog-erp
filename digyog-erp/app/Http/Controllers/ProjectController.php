@@ -89,8 +89,12 @@ class ProjectController extends Controller
             'actual_hours' => 'nullable|numeric|min:0',
             'budget' => 'nullable|numeric|min:0',
             'tech_stack' => 'nullable|string|max:255',
+            'drive_link' => 'nullable|url|max:500',
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
 
+        unset($data['image']);
+        $data['image_path'] = $this->uploadImage($request, 'projects');
         $data['progress_percent'] = $data['progress_percent'] ?? 0;
         $data['estimated_hours'] = $data['estimated_hours'] ?? 0;
         $data['actual_hours'] = $data['actual_hours'] ?? 0;
@@ -111,7 +115,7 @@ class ProjectController extends Controller
 
     public function update(Request $request, int $id)
     {
-        DB::table('projects')->where('id', $id)->firstOrFail();
+        $project = DB::table('projects')->where('id', $id)->firstOrFail();
 
         $data = $request->validate([
             'code' => 'required|string|max:20|unique:projects,code,' . $id,
@@ -128,8 +132,12 @@ class ProjectController extends Controller
             'actual_hours' => 'nullable|numeric|min:0',
             'budget' => 'nullable|numeric|min:0',
             'tech_stack' => 'nullable|string|max:255',
+            'drive_link' => 'nullable|url|max:500',
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
 
+        unset($data['image']);
+        $data['image_path'] = $this->uploadImage($request, 'projects', $project->image_path ?? null);
         $data['progress_percent'] = $data['progress_percent'] ?? 0;
         $data['estimated_hours'] = $data['estimated_hours'] ?? 0;
         $data['actual_hours'] = $data['actual_hours'] ?? 0;
@@ -142,10 +150,32 @@ class ProjectController extends Controller
 
     public function destroy(Request $request, int $id)
     {
+        $project = DB::table('projects')->where('id', $id)->firstOrFail();
+        if (!empty($project->image_path) && file_exists(public_path($project->image_path))) {
+            @unlink(public_path($project->image_path));
+        }
         DB::table('projects')->where('id', $id)->delete();
         if ($request->expectsJson()) {
             return response()->json(['ok' => true, 'message' => 'Project deleted.']);
         }
         return redirect()->route('projects.index')->with('success', 'Project deleted.');
+    }
+
+    private function uploadImage(Request $request, string $folder, ?string $oldPath = null): ?string
+    {
+        if (!$request->hasFile('image')) {
+            return $oldPath;
+        }
+        $dir = public_path("uploads/{$folder}");
+        if (!is_dir($dir)) {
+            mkdir($dir, 0755, true);
+        }
+        if ($oldPath && file_exists(public_path($oldPath))) {
+            @unlink(public_path($oldPath));
+        }
+        $file = $request->file('image');
+        $filename = uniqid($folder . '_', true) . '.' . $file->getClientOriginalExtension();
+        $file->move($dir, $filename);
+        return "uploads/{$folder}/{$filename}";
     }
 }

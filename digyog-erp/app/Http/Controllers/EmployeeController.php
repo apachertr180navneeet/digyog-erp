@@ -93,9 +93,12 @@ class EmployeeController extends Controller
             'status' => 'nullable|string|max:30',
             'monthly_salary' => 'required|numeric|min:0',
             'skills' => 'nullable|string|max:500',
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
 
-        DB::transaction(function () use ($data) {
+        $imagePath = $this->uploadImage($request, 'employees');
+
+        DB::transaction(function () use ($data, $imagePath) {
             $uid = DB::table('users')->insertGetId([
                 'role_id' => $data['role_id'] ?? DB::table('roles')->where('slug', 'employee')->value('id'),
                 'name' => trim($data['first_name'] . ' ' . $data['last_name']),
@@ -124,6 +127,7 @@ class EmployeeController extends Controller
                 'monthly_salary' => $data['monthly_salary'],
                 'skills' => $data['skills'] ?? null,
                 'avatar_color' => $colors[array_rand($colors)],
+                'image_path' => $imagePath,
                 'created_at' => now(), 'updated_at' => now(),
             ]);
             foreach (DB::table('leave_types')->where('annual_quota', '>', 0)->get() as $lt) {
@@ -201,9 +205,12 @@ class EmployeeController extends Controller
             'employment_type' => 'nullable|string|max:30',
             'monthly_salary' => 'required|numeric|min:0',
             'skills' => 'nullable|string|max:500',
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
 
-        DB::transaction(function () use ($data, $employee, $id) {
+        $imagePath = $this->uploadImage($request, 'employees', $employee->image_path ?? null);
+
+        DB::transaction(function () use ($data, $employee, $id, $imagePath) {
             $userUpdate = [
                 'role_id' => $data['role_id'] ?? null,
                 'name' => trim($data['first_name'] . ' ' . $data['last_name']),
@@ -231,6 +238,7 @@ class EmployeeController extends Controller
                 'employment_type' => $data['employment_type'] ?? 'Full-Time',
                 'monthly_salary' => $data['monthly_salary'],
                 'skills' => $data['skills'] ?? null,
+                'image_path' => $imagePath,
                 'updated_at' => now(),
             ]);
         });
@@ -262,10 +270,31 @@ class EmployeeController extends Controller
     public function destroy(Request $request, int $id)
     {
         $emp = DB::table('employees')->where('id', $id)->firstOrFail();
+        if (!empty($emp->image_path) && file_exists(public_path($emp->image_path))) {
+            @unlink(public_path($emp->image_path));
+        }
         DB::table('users')->where('id', $emp->user_id)->delete();
         if ($request->expectsJson()) {
             return response()->json(['ok' => true, 'message' => 'Employee deleted.']);
         }
         return redirect()->route('employees.index')->with('success', 'Employee deleted.');
+    }
+
+    private function uploadImage(Request $request, string $folder, ?string $oldPath = null): ?string
+    {
+        if (!$request->hasFile('image')) {
+            return $oldPath;
+        }
+        $dir = public_path("uploads/{$folder}");
+        if (!is_dir($dir)) {
+            mkdir($dir, 0755, true);
+        }
+        if ($oldPath && file_exists(public_path($oldPath))) {
+            @unlink(public_path($oldPath));
+        }
+        $file = $request->file('image');
+        $filename = uniqid($folder . '_', true) . '.' . $file->getClientOriginalExtension();
+        $file->move($dir, $filename);
+        return "uploads/{$folder}/{$filename}";
     }
 }

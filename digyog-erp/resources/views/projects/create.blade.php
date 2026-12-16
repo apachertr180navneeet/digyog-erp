@@ -9,7 +9,7 @@
 @endsection
 
 @section('content')
-  <form method="POST" action="{{ route('projects.store') }}">
+  <form method="POST" action="{{ route('projects.store') }}" enctype="multipart/form-data">
     @csrf
     @include('projects._form', ['project' => null])
   </form>

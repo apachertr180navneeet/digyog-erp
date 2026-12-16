@@ -74,6 +74,22 @@
             <label class="form-label" for="description">Description &amp; Scope</label>
             <textarea id="description" name="description" class="form-control" rows="3" placeholder="Brief summary of deliverables, goals, and key modules...">{{ old('description', $prj->description ?? '') }}</textarea>
           </div>
+          <div class="col-md-6">
+            <label class="form-label" for="drive_link">Google Drive Link</label>
+            <div class="input-group">
+              <span class="input-group-text"><i class="bi bi-folder-symlink text-primary"></i></span>
+              <input type="url" id="drive_link" name="drive_link" class="form-control" value="{{ old('drive_link', $prj->drive_link ?? '') }}" placeholder="https://drive.google.com/...">
+            </div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="image">Project Image</label>
+            <div class="d-flex align-items-center gap-2">
+              @if(!empty($prj->image_path))
+                <img src="{{ asset($prj->image_path) }}" alt="Project Image" class="rounded border flex-shrink-0" style="width:42px;height:42px;object-fit:cover;">
+              @endif
+              <input type="file" id="image" name="image" class="form-control" accept="image/jpeg,image/png,image/webp">
+            </div>
+          </div>
         </div>
       </div>
     </div>

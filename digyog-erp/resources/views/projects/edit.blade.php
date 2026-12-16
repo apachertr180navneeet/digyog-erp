@@ -9,7 +9,7 @@
 @endsection
 
 @section('content')
-  <form method="POST" action="{{ route('projects.update', $project->id) }}">
+  <form method="POST" action="{{ route('projects.update', $project->id) }}" enctype="multipart/form-data">
     @csrf
     @method('PUT')
     @include('projects._form', ['project' => $project])

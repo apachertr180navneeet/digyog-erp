@@ -12,7 +12,7 @@
 @endsection
 
 @section('content')
-  <form method="POST" action="{{ route('employees.update', $employee->id) }}">
+  <form method="POST" action="{{ route('employees.update', $employee->id) }}" enctype="multipart/form-data">
     @csrf
     @method('PUT')
     @include('employees._form', ['employee' => $employee])

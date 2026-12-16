@@ -5,7 +5,11 @@
 
 @section('content')
   <div class="card mb-4"><div class="card-body d-flex flex-wrap align-items-center gap-3">
-    <div class="avatar avatar-xl" style="background:{{ $employee->avatar_color }};">{{ strtoupper(substr($employee->first_name,0,1).substr($employee->last_name,0,1)) }}</div>
+    @if(!empty($employee->image_path))
+      <img src="{{ asset($employee->image_path) }}" alt="{{ $employee->first_name }}" class="rounded-circle border" style="width:68px;height:68px;object-fit:cover;">
+    @else
+      <div class="avatar avatar-xl" style="background:{{ $employee->avatar_color }};">{{ strtoupper(substr($employee->first_name,0,1).substr($employee->last_name,0,1)) }}</div>
+    @endif
     <div>
       <h4 class="fw-bold mb-1">{{ $employee->first_name }} {{ $employee->last_name }} <span class="fs-13 text-muted fw-normal">({{ $employee->employee_code }})</span></h4>
       <div class="fs-13 text-muted">{{ $employee->email }} • {{ $employee->phone }} • Joined {{ \Carbon\Carbon::parse($employee->joining_date)->format('d-m-Y') }}</div>

@@ -190,9 +190,20 @@
                 <td><span class="code-pill">{{ $p->code }}</span></td>
                 <td>
                   <div class="d-flex align-items-center gap-2">
-                    <span class="tbl-entity-icon"><i class="bi bi-kanban"></i></span>
+                    @if(!empty($p->image_path))
+                      <img src="{{ asset($p->image_path) }}" alt="{{ $p->name }}" class="rounded flex-shrink-0 border" style="width:36px;height:36px;object-fit:cover;">
+                    @else
+                      <span class="tbl-entity-icon"><i class="bi bi-kanban"></i></span>
+                    @endif
                     <div>
-                      <div class="fw-600" style="line-height:1.25;">{{ $p->name }}</div>
+                      <div class="fw-600 d-flex align-items-center gap-2" style="line-height:1.25;">
+                        <span>{{ $p->name }}</span>
+                        @if(!empty($p->drive_link))
+                          <a href="{{ $p->drive_link }}" target="_blank" rel="noopener noreferrer" class="badge-soft badge-soft-info text-decoration-none fs-11" title="Open Drive Folder">
+                            <i class="bi bi-folder-symlink me-1"></i>Drive
+                          </a>
+                        @endif
+                      </div>
                       <div class="fs-11 text-muted">{{ $p->client_name }} @if($p->tech_stack) • {{ \Illuminate\Support\Str::limit($p->tech_stack, 28) }} @endif</div>
                     </div>
                   </div>
@@ -280,8 +291,24 @@
                         <span class="badge-soft badge-soft-{{ $stTone }}">{{ $p->status }}</span>
                       </div>
                     </div>
-                    <h6 class="fw-bold mb-1">{{ $p->name }}</h6>
-                    <div class="fs-12 text-muted mb-3">{{ $p->client_name }} @if($p->tech_stack) • {{ \Illuminate\Support\Str::limit($p->tech_stack, 32) }} @endif</div>
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                      @if(!empty($p->image_path))
+                        <img src="{{ asset($p->image_path) }}" alt="{{ $p->name }}" class="rounded border flex-shrink-0" style="width:40px;height:40px;object-fit:cover;">
+                      @endif
+                      <div>
+                        <h6 class="fw-bold mb-0">{{ $p->name }}</h6>
+                        <div class="fs-12 text-muted">{{ $p->client_name }} @if($p->tech_stack) • {{ \Illuminate\Support\Str::limit($p->tech_stack, 32) }} @endif</div>
+                      </div>
+                    </div>
+                    @if(!empty($p->drive_link))
+                      <div class="mb-2 mt-2">
+                        <a href="{{ $p->drive_link }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary py-0 px-2 fs-11">
+                          <i class="bi bi-folder-symlink me-1"></i>Open Drive Link
+                        </a>
+                      </div>
+                    @else
+                      <div class="mb-2"></div>
+                    @endif
 
                     <div class="d-flex justify-content-between align-items-center fs-12 mb-1">
                       <span class="text-muted">Progress ({{ $p->tasks_count }} tasks)</span>

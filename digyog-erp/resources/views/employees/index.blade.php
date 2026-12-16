@@ -118,7 +118,11 @@
               <td><span class="fw-600 text-primary">{{ $e->employee_code }}</span></td>
               <td>
                 <div class="d-flex align-items-center gap-2">
-                  <span class="avatar avatar-sm" style="background:{{ $e->avatar_color ?? '#2563EB' }};">{{ $initials }}</span>
+                  @if(!empty($e->image_path))
+                    <img src="{{ asset($e->image_path) }}" alt="{{ $e->first_name }}" class="rounded-circle flex-shrink-0" style="width:32px;height:32px;object-fit:cover;">
+                  @else
+                    <span class="avatar avatar-sm" style="background:{{ $e->avatar_color ?? '#2563EB' }};">{{ $initials }}</span>
+                  @endif
                   <div>
                     <a href="{{ route('employees.show', $e->id) }}" class="fw-600 text-body d-block" style="line-height:1.25;">{{ $e->first_name }} {{ $e->last_name }}</a>
                     <div class="fs-11 text-muted">{{ $e->email }} {{ $e->phone ? '• ' . $e->phone : '' }}</div>

@@ -158,6 +158,16 @@
             <label class="form-label" for="address">Residential Address</label>
             <textarea id="address" name="address" class="form-control" rows="2" placeholder="Street, City, State, PIN code">{{ old('address', $emp->address ?? '') }}</textarea>
           </div>
+          <div class="col-12">
+            <label class="form-label" for="image">Profile Photo</label>
+            <div class="d-flex align-items-center gap-3">
+              @if(!empty($emp->image_path))
+                <img src="{{ asset($emp->image_path) }}" alt="Employee Photo" class="rounded-circle border" style="width:52px;height:52px;object-fit:cover;">
+              @endif
+              <input type="file" id="image" name="image" class="form-control" accept="image/jpeg,image/png,image/webp">
+            </div>
+            <div class="form-text">JPG, PNG, or WEBP up to 2 MB.</div>
+          </div>
         </div>
       </div>
     </div>

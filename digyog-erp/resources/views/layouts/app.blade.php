@@ -30,25 +30,17 @@
           @if(auth()->user()->hasPermission('dashboard.view'))
           <li class="sidebar-item"><a href="{{ route('dashboard') }}" class="sidebar-link {{ request()->routeIs('dashboard') ? 'active' : '' }}"><i class="bi bi-grid-1x2-fill nav-icon"></i><span>Dashboard</span></a></li>
           @endif
-
-          <div class="sidebar-section-label">People &amp; HR</div>
-          @if(auth()->user()->hasPermission('employees.view'))
-          <li class="sidebar-item"><a href="{{ route('employees.index') }}" class="sidebar-link {{ request()->routeIs('employees.*') ? 'active' : '' }}"><i class="bi bi-people-fill nav-icon"></i><span>Employees</span></a></li>
-          @endif
-          @if(auth()->user()->hasPermission('departments.manage'))
-          <li class="sidebar-item"><a href="{{ route('departments.index') }}" class="sidebar-link {{ request()->routeIs('departments.*') ? 'active' : '' }}"><i class="bi bi-building nav-icon"></i><span>Departments</span></a></li>
-          @endif
-          @if(auth()->user()->hasPermission('designations.manage'))
-          <li class="sidebar-item"><a href="{{ route('designations.index') }}" class="sidebar-link {{ request()->routeIs('designations.*') ? 'active' : '' }}"><i class="bi bi-award-fill nav-icon"></i><span>Designations</span></a></li>
-          @endif
-          @if(auth()->user()->hasPermission('attendance.view') || auth()->user()->hasPermission('attendance.mark'))
-          <li class="sidebar-item"><a href="{{ route('attendance.index') }}" class="sidebar-link {{ request()->routeIs('attendance.index') ? 'active' : '' }}"><i class="bi bi-clock-history nav-icon"></i><span>Attendance</span></a></li>
-          @endif
           @if(auth()->user()->hasRole('admin'))
-          <li class="sidebar-item"><a href="{{ route('attendance.settings') }}" class="sidebar-link {{ request()->routeIs('attendance.settings') ? 'active' : '' }}"><i class="bi bi-sliders nav-icon"></i><span>Attendance Settings</span></a></li>
+          <li class="sidebar-item"><a href="{{ route('todos.index') }}" class="sidebar-link {{ request()->routeIs('todos.*') ? 'active' : '' }}"><i class="bi bi-check2-circle nav-icon"></i><span>My To-Do List</span></a></li>
+          @endif
+          @if(auth()->user()->hasPermission('calendar.view'))
+          <li class="sidebar-item"><a href="{{ route('calendar.index') }}" class="sidebar-link {{ request()->routeIs('calendar.*') ? 'active' : '' }}"><i class="bi bi-calendar3 nav-icon"></i><span>Calendar</span></a></li>
+          @endif
+          @if(auth()->user()->hasPermission('notifications.view'))
+          <li class="sidebar-item"><a href="{{ route('notifications.index') }}" class="sidebar-link {{ request()->routeIs('notifications.*') ? 'active' : '' }}"><i class="bi bi-bell-fill nav-icon"></i><span>Notifications</span></a></li>
           @endif
 
-          <div class="sidebar-section-label">Delivery</div>
+          <div class="sidebar-section-label">Work &amp; Delivery</div>
           @if(auth()->user()->hasPermission('projects.view'))
           <li class="sidebar-item"><a href="{{ route('projects.index') }}" class="sidebar-link {{ request()->routeIs('projects.*') ? 'active' : '' }}"><i class="bi bi-kanban-fill nav-icon"></i><span>Projects</span></a></li>
           @endif
@@ -62,7 +54,19 @@
           <li class="sidebar-item"><a href="{{ route('time-tracking.index') }}" class="sidebar-link {{ request()->routeIs('time-tracking.*') ? 'active' : '' }}"><i class="bi bi-stopwatch-fill nav-icon"></i><span>Time Tracking</span></a></li>
           @endif
 
-          <div class="sidebar-section-label">HR &amp; Finance</div>
+          <div class="sidebar-section-label">People &amp; HR</div>
+          @if(auth()->user()->hasPermission('departments.manage'))
+          <li class="sidebar-item"><a href="{{ route('departments.index') }}" class="sidebar-link {{ request()->routeIs('departments.*') ? 'active' : '' }}"><i class="bi bi-building nav-icon"></i><span>Departments</span></a></li>
+          @endif
+          @if(auth()->user()->hasPermission('designations.manage'))
+          <li class="sidebar-item"><a href="{{ route('designations.index') }}" class="sidebar-link {{ request()->routeIs('designations.*') ? 'active' : '' }}"><i class="bi bi-award-fill nav-icon"></i><span>Designations</span></a></li>
+          @endif
+          @if(auth()->user()->hasPermission('employees.view'))
+          <li class="sidebar-item"><a href="{{ route('employees.index') }}" class="sidebar-link {{ request()->routeIs('employees.*') ? 'active' : '' }}"><i class="bi bi-people-fill nav-icon"></i><span>Employees</span></a></li>
+          @endif
+          @if(auth()->user()->hasPermission('attendance.view') || auth()->user()->hasPermission('attendance.mark'))
+          <li class="sidebar-item"><a href="{{ route('attendance.index') }}" class="sidebar-link {{ request()->routeIs('attendance.index') ? 'active' : '' }}"><i class="bi bi-clock-history nav-icon"></i><span>Attendance</span></a></li>
+          @endif
           @if(auth()->user()->hasPermission('leaves.view') || auth()->user()->hasPermission('leaves.apply'))
           <li class="sidebar-item"><a href="{{ route('leaves.index') }}" class="sidebar-link {{ request()->routeIs('leaves.*') ? 'active' : '' }}"><i class="bi bi-calendar2-minus-fill nav-icon"></i><span>Leaves</span></a></li>
           @endif
@@ -70,24 +74,18 @@
           <li class="sidebar-item"><a href="{{ route('payroll.index') }}" class="sidebar-link {{ request()->routeIs('payroll.*') ? 'active' : '' }}"><i class="bi bi-cash-stack nav-icon"></i><span>Payroll</span></a></li>
           @endif
 
-          <div class="sidebar-section-label">Insights &amp; System</div>
+          <div class="sidebar-section-label">Insights &amp; Admin</div>
           @if(auth()->user()->hasPermission('performance.view'))
           <li class="sidebar-item"><a href="{{ route('performance.index') }}" class="sidebar-link {{ request()->routeIs('performance.*') ? 'active' : '' }}"><i class="bi bi-graph-up-arrow nav-icon"></i><span>Performance</span></a></li>
           @endif
-          @if(auth()->user()->hasPermission('calendar.view'))
-          <li class="sidebar-item"><a href="{{ route('calendar.index') }}" class="sidebar-link {{ request()->routeIs('calendar.*') ? 'active' : '' }}"><i class="bi bi-calendar3 nav-icon"></i><span>Calendar</span></a></li>
-          @endif
           @if(auth()->user()->hasPermission('reports.view'))
           <li class="sidebar-item"><a href="{{ route('reports.index') }}" class="sidebar-link {{ request()->routeIs('reports.*') ? 'active' : '' }}"><i class="bi bi-file-earmark-bar-graph-fill nav-icon"></i><span>Reports</span></a></li>
-          @endif
-          @if(auth()->user()->hasPermission('notifications.view'))
-          <li class="sidebar-item"><a href="{{ route('notifications.index') }}" class="sidebar-link {{ request()->routeIs('notifications.*') ? 'active' : '' }}"><i class="bi bi-bell-fill nav-icon"></i><span>Notifications</span></a></li>
           @endif
           @if(auth()->user()->hasPermission('roles.manage'))
           <li class="sidebar-item"><a href="{{ route('roles.index') }}" class="sidebar-link {{ request()->routeIs('roles.*') ? 'active' : '' }}"><i class="bi bi-shield-lock-fill nav-icon"></i><span>Roles &amp; Permissions</span></a></li>
           @endif
           @if(auth()->user()->hasRole('admin'))
-          <li class="sidebar-item"><a href="{{ route('todos.index') }}" class="sidebar-link {{ request()->routeIs('todos.*') ? 'active' : '' }}"><i class="bi bi-check2-circle nav-icon"></i><span>My To-Do List</span></a></li>
+          <li class="sidebar-item"><a href="{{ route('attendance.settings') }}" class="sidebar-link {{ request()->routeIs('attendance.settings') ? 'active' : '' }}"><i class="bi bi-sliders nav-icon"></i><span>Attendance Settings</span></a></li>
           @endif
           @if(auth()->user()->hasPermission('settings.manage'))
           <li class="sidebar-item"><a href="{{ route('settings.index') }}" class="sidebar-link {{ request()->routeIs('settings.*') ? 'active' : '' }}"><i class="bi bi-gear-fill nav-icon"></i><span>Settings</span></a></li>
