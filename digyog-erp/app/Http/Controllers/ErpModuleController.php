@@ -152,9 +152,12 @@ class ErpModuleController extends Controller
         return back()->with('success', 'Manual time entry logged for manager approval.');
     }
 
-    public function destroyTimeEntry(int $id)
+    public function destroyTimeEntry(Request $request, int $id)
     {
         DB::table('time_entries')->where('id', $id)->delete();
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'message' => 'Time entry deleted.']);
+        }
         return back()->with('success', 'Time entry deleted.');
     }
 
@@ -277,9 +280,12 @@ class ErpModuleController extends Controller
         return back()->with('success', 'Daily report rejected.');
     }
 
-    public function destroyDailyReport(int $id)
+    public function destroyDailyReport(Request $request, int $id)
     {
         DB::table('daily_reports')->where('id', $id)->delete();
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'message' => 'Daily report deleted.']);
+        }
         return back()->with('success', 'Daily report deleted.');
     }
 

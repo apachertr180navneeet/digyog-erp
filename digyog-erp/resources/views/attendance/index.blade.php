@@ -16,6 +16,14 @@
     $halfFmt = \Carbon\Carbon::createFromFormat('H:i', $policy['half_day_after'])->format('h:i A');
     $endFmt = \Carbon\Carbon::createFromFormat('H:i', $policy['shift_end'])->format('h:i A');
     $logoutFmt = \Carbon\Carbon::createFromFormat('H:i', $policy['auto_logout_time'])->format('h:i A');
+    $fmtDuration = function ($minutes) {
+      $total = (int) round((float) ($minutes ?? 0));
+      $h = intdiv($total, 60);
+      $m = $total % 60;
+      if ($h > 0 && $m > 0) return "{$h}h {$m}m";
+      if ($h > 0) return "{$h}h";
+      return "{$m}m";
+    };
   @endphp
   <div class="policy-banner mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
     <div class="d-flex align-items-center gap-2">
@@ -45,14 +53,14 @@
   @endif
 
   <div class="card mb-4"><div class="card-header">Daily Attendance — {{ \Carbon\Carbon::parse($today)->format('d-m-Y') }}</div>
-    <div class="table-responsive"><table class="table table-erp"><thead><tr><th>Emp ID</th><th>Name</th><th>Department</th><th>Gross (min)</th><th>Break (min)</th><th>Net (min)</th><th>Status</th></tr></thead><tbody>
-      @foreach($daily as $d)<tr><td class="fw-600">{{ $d->employee_code }}</td><td>{{ $d->first_name }} {{ $d->last_name }}</td><td>{{ $d->dept_name }}</td><td>{{ $d->gross_minutes }}</td><td>{{ $d->break_minutes }}</td><td class="fw-600">{{ $d->net_minutes }}</td><td><span class="badge-soft badge-soft-{{ $d->status === 'Late' ? 'warning' : 'success' }}">{{ $d->status }}</span></td></tr>@endforeach
+    <div class="table-responsive"><table class="table table-erp"><thead><tr><th>Emp ID</th><th>Name</th><th>Department</th><th>Gross (hrs)</th><th>Break (hrs)</th><th>Net (hrs)</th><th>Status</th></tr></thead><tbody>
+      @foreach($daily as $d)<tr><td class="fw-600">{{ $d->employee_code }}</td><td>{{ $d->first_name }} {{ $d->last_name }}</td><td>{{ $d->dept_name }}</td><td class="tabular-nums">{{ $fmtDuration($d->gross_minutes) }}</td><td class="tabular-nums">{{ $fmtDuration($d->break_minutes) }}</td><td class="fw-600 tabular-nums">{{ $fmtDuration($d->net_minutes) }}</td><td><span class="badge-soft badge-soft-{{ $d->status === 'Late' ? 'warning' : 'success' }}">{{ $d->status }}</span></td></tr>@endforeach
     </tbody></table></div>
   </div>
 
   <div class="card"><div class="card-header">Recent Sessions</div>
-    <div class="table-responsive"><table class="table table-erp"><thead><tr><th>ID</th><th>Employee</th><th>Check In (IST)</th><th>Check Out (IST)</th><th>Duration (min)</th></tr></thead><tbody>
-      @forelse($sessions as $s)<tr><td>#{{ $s->id }}</td><td>{{ $s->first_name }} {{ $s->last_name }}</td><td>{{ \Carbon\Carbon::parse($s->checked_in_at)->setTimezone('Asia/Kolkata')->format('d-m-Y H:i:s') }}</td><td>{{ $s->checked_out_at ? \Carbon\Carbon::parse($s->checked_out_at)->setTimezone('Asia/Kolkata')->format('d-m-Y H:i:s') : 'Active' }}</td><td>{{ $s->duration_minutes }}</td></tr>@empty<tr><td colspan="5" class="text-center text-muted py-3">Click Check In above to create your first live session.</td></tr>@endforelse
+    <div class="table-responsive"><table class="table table-erp"><thead><tr><th>ID</th><th>Employee</th><th>Check In (IST)</th><th>Check Out (IST)</th><th>Duration (hrs)</th></tr></thead><tbody>
+      @forelse($sessions as $s)<tr><td>#{{ $s->id }}</td><td>{{ $s->first_name }} {{ $s->last_name }}</td><td>{{ \Carbon\Carbon::parse($s->checked_in_at)->setTimezone('Asia/Kolkata')->format('d-m-Y H:i:s') }}</td><td>{{ $s->checked_out_at ? \Carbon\Carbon::parse($s->checked_out_at)->setTimezone('Asia/Kolkata')->format('d-m-Y H:i:s') : 'Active' }}</td><td class="fw-600 tabular-nums">{{ $fmtDuration($s->duration_minutes) }}</td></tr>@empty<tr><td colspan="5" class="text-center text-muted py-3">Click Check In above to create your first live session.</td></tr>@endforelse
     </tbody></table></div>
   </div>
 @endsection

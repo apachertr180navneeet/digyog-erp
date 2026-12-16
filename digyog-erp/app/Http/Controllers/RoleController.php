@@ -62,17 +62,28 @@ class RoleController extends Controller
         return back()->with('success', 'Role updated successfully!');
     }
 
-    public function destroy(int $id)
+    public function destroy(Request $request, int $id)
     {
         $role = DB::table('roles')->where('id', $id)->firstOrFail();
         if ($role->slug === 'admin') {
-            return back()->with('error', 'The Admin role cannot be deleted.');
+            $msg = 'The Admin role cannot be deleted.';
+            if ($request->expectsJson()) {
+                return response()->json(['ok' => false, 'message' => $msg], 422);
+            }
+            return back()->with('error', $msg);
         }
         $usersCount = DB::table('users')->where('role_id', $id)->count();
         if ($usersCount > 0) {
-            return back()->with('error', "Cannot delete {$role->name} — {$usersCount} user(s) are assigned to this role.");
+            $msg = "Cannot delete {$role->name} — {$usersCount} user(s) are assigned to this role.";
+            if ($request->expectsJson()) {
+                return response()->json(['ok' => false, 'message' => $msg], 422);
+            }
+            return back()->with('error', $msg);
         }
         DB::table('roles')->where('id', $id)->delete();
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'message' => 'Role deleted.']);
+        }
         return back()->with('success', 'Role deleted.');
     }
 

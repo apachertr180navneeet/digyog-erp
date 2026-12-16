@@ -153,9 +153,12 @@
               <td><span class="badge-soft badge-soft-{{ $prTone }}">{{ $t->priority }}</span></td>
               <td class="fs-13 tabular-nums">
                 @if($t->due_date)
-                  {{ \Carbon\Carbon::parse($t->due_date)->format('d-m-Y') }}
+                  <div>{{ \Carbon\Carbon::parse($t->due_date)->format('d-m-Y') }}</div>
                 @else
                   <span class="text-muted">—</span>
+                @endif
+                @if($t->start_date)
+                  <div class="fs-11 text-muted">Assign: {{ \Carbon\Carbon::parse($t->start_date)->format('d-m-Y') }}</div>
                 @endif
               </td>
               <td><span class="tbl-count-chip">{{ $t->carry_forward_count }}x</span></td>
@@ -176,7 +179,7 @@
                       <button type="button" class="tbl-action-btn view" data-bs-toggle="modal" data-bs-target="#cfModal{{ $t->id }}" title="Carry Forward (Keep Task ID)"><i class="bi bi-arrow-repeat"></i></button>
                     @endif
                     <button type="button" class="tbl-action-btn edit" data-bs-toggle="modal" data-bs-target="#editTaskModal{{ $t->id }}" title="Edit Task"><i class="bi bi-pencil"></i></button>
-                    <form method="POST" action="{{ route('tasks.destroy', $t->id) }}" onsubmit="return confirm('Delete task {{ $t->code }}?')">
+                    <form method="POST" action="{{ route('tasks.destroy', $t->id) }}" data-confirm="Delete task {{ $t->code }}?">
                       @csrf @method('DELETE')
                       <button type="submit" class="tbl-action-btn delete" title="Delete Task"><i class="bi bi-trash"></i></button>
                     </form>
@@ -233,8 +236,9 @@
                       <div class="col-md-8"><label class="form-label required">Task Title</label><input type="text" name="title" class="form-control" value="{{ $t->title }}" required></div>
                       <div class="col-md-6"><label class="form-label required">Project</label><select name="project_id" class="form-select" required>@foreach($projects as $p)<option value="{{ $p->id }}" @selected($t->project_id == $p->id)>{{ $p->code }} — {{ $p->name }}</option>@endforeach</select></div>
                       <div class="col-md-6"><label class="form-label">Category</label><select name="category_id" class="form-select"><option value="">No category</option>@foreach($categories as $cat)<option value="{{ $cat->id }}" @selected($t->category_id == $cat->id)>{{ $cat->name }}</option>@endforeach</select></div>
-                      <div class="col-md-6"><label class="form-label">Assignee</label><select name="assignee_id" class="form-select"><option value="">Unassigned</option>@foreach($employees as $e)<option value="{{ $e->id }}" @selected($t->assignee_id == $e->id)>{{ $e->first_name }} {{ $e->last_name }}</option>@endforeach</select></div>
-                      <div class="col-md-6"><label class="form-label">Due Date</label><input type="date" name="due_date" class="form-control" value="{{ $t->due_date }}"></div>
+                      <div class="col-md-4"><label class="form-label">Assignee</label><select name="assignee_id" class="form-select"><option value="">Unassigned</option>@foreach($employees as $e)<option value="{{ $e->id }}" @selected($t->assignee_id == $e->id)>{{ $e->first_name }} {{ $e->last_name }}</option>@endforeach</select></div>
+                      <div class="col-md-4"><label class="form-label">Assign Date</label><input type="date" name="start_date" class="form-control" value="{{ $t->start_date }}"></div>
+                      <div class="col-md-4"><label class="form-label">Due Date</label><input type="date" name="due_date" class="form-control" value="{{ $t->due_date }}"></div>
                       <div class="col-md-6"><label class="form-label required">Priority</label><select name="priority" class="form-select" required>@foreach(['Low','Medium','High','Critical'] as $pr)<option @selected($t->priority===$pr)>{{ $pr }}</option>@endforeach</select></div>
                       <div class="col-md-6"><label class="form-label required">Status</label><select name="status" class="form-select" required>@foreach(['Backlog','To Do','In Progress','In Review','Testing','Completed','Overdue','On Hold'] as $st)<option @selected($t->status===$st)>{{ $st }}</option>@endforeach</select></div>
                       <div class="col-12"><label class="form-label">Description</label><textarea name="description" class="form-control" rows="2">{{ $t->description }}</textarea></div>
@@ -293,8 +297,9 @@
               </div>
               <select name="category_id" class="form-select"><option value="">Select category</option>@foreach($categories as $cat)<option value="{{ $cat->id }}">{{ $cat->name }}</option>@endforeach</select>
             </div>
-            <div class="col-md-6"><label class="form-label">Assignee</label><select name="assignee_id" class="form-select"><option value="">Unassigned</option>@foreach($employees as $e)<option value="{{ $e->id }}">{{ $e->first_name }} {{ $e->last_name }} ({{ $e->employee_code }})</option>@endforeach</select></div>
-            <div class="col-md-6"><label class="form-label">Due Date</label><input type="date" name="due_date" class="form-control"></div>
+            <div class="col-md-4"><label class="form-label">Assignee</label><select name="assignee_id" class="form-select"><option value="">Unassigned</option>@foreach($employees as $e)<option value="{{ $e->id }}">{{ $e->first_name }} {{ $e->last_name }} ({{ $e->employee_code }})</option>@endforeach</select></div>
+            <div class="col-md-4"><label class="form-label">Assign Date</label><input type="date" name="start_date" class="form-control" value="{{ date('Y-m-d') }}"></div>
+            <div class="col-md-4"><label class="form-label">Due Date</label><input type="date" name="due_date" class="form-control"></div>
             <div class="col-md-6"><label class="form-label required">Priority</label><select name="priority" class="form-select" required><option>Low</option><option selected>Medium</option><option>High</option><option>Critical</option></select></div>
             <div class="col-md-6"><label class="form-label required">Status</label><select name="status" class="form-select" required><option>Backlog</option><option selected>To Do</option><option>In Progress</option><option>In Review</option><option>Testing</option><option>Completed</option><option>On Hold</option></select></div>
             <div class="col-12"><label class="form-label">Description</label><textarea name="description" class="form-control" rows="2" placeholder="Task scope and acceptance criteria..."></textarea></div>

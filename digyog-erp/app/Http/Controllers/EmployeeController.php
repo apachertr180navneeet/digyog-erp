@@ -237,7 +237,7 @@ class EmployeeController extends Controller
         return redirect()->route('employees.index')->with('success', 'Employee updated successfully!');
     }
 
-    public function toggleStatus(int $id)
+    public function toggleStatus(Request $request, int $id)
     {
         $emp = DB::table('employees')->where('id', $id)->firstOrFail();
         $nextStatus = $emp->status === 'Active' ? 'Inactive' : 'Active';
@@ -251,13 +251,20 @@ class EmployeeController extends Controller
                 'updated_at' => now(),
             ]);
         });
-        return back()->with('success', "{$emp->first_name} {$emp->last_name} marked as {$nextStatus}.");
+        $msg = "{$emp->first_name} {$emp->last_name} marked as {$nextStatus}.";
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'is_active' => $nextStatus === 'Active', 'status' => $nextStatus, 'message' => $msg]);
+        }
+        return back()->with('success', $msg);
     }
 
-    public function destroy(int $id)
+    public function destroy(Request $request, int $id)
     {
         $emp = DB::table('employees')->where('id', $id)->firstOrFail();
         DB::table('users')->where('id', $emp->user_id)->delete();
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'message' => 'Employee deleted.']);
+        }
         return redirect()->route('employees.index')->with('success', 'Employee deleted.');
     }
 }

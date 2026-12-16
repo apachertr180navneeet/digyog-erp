@@ -19,38 +19,32 @@
   const savedTheme = localStorage.getItem(THEME_KEY) || "light";
   applyTheme(savedTheme);
 
-  // Toast helper
+  // Toast helper (delegates to SweetAlert2)
   window.showToast = function (message, type = "primary") {
-    let container = document.getElementById("erpToastContainer");
-    if (!container) {
-      container = document.createElement("div");
-      container.id = "erpToastContainer";
-      container.className = "toast-container position-fixed bottom-0 end-0 p-3";
-      document.body.appendChild(container);
-    }
     const iconMap = {
-      success: "bi-check-circle-fill text-success",
-      danger: "bi-x-circle-fill text-danger",
-      warning: "bi-exclamation-triangle-fill text-warning",
-      primary: "bi-info-circle-fill text-primary"
+      success: "success",
+      danger: "error",
+      error: "error",
+      warning: "warning",
+      primary: "info",
+      info: "info",
     };
-    const toastEl = document.createElement("div");
-    toastEl.className = "toast align-items-center border-0 shadow-lg show mb-2";
-    toastEl.setAttribute("role", "alert");
-    toastEl.style.background = "var(--dyg-surface)";
-    toastEl.style.color = "var(--dyg-text)";
-    toastEl.innerHTML = `
-      <div class="d-flex">
-        <div class="toast-body d-flex align-items-center gap-2">
-          <i class="bi ${iconMap[type] || iconMap.primary}"></i>
-          <span>${message}</span>
-        </div>
-        <button type="button" class="btn-close me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
-      </div>`;
-    container.appendChild(toastEl);
-    setTimeout(() => {
-      toastEl.remove();
-    }, 3500);
+    const icon = iconMap[type] || "info";
+    if (typeof window.swalToast === "function") {
+      window.swalToast(icon, message);
+      return;
+    }
+    if (typeof Swal !== "undefined") {
+      Swal.fire({
+        toast: true,
+        position: "top-end",
+        showConfirmButton: false,
+        timer: 3800,
+        timerProgressBar: true,
+        icon,
+        title: message,
+      });
+    }
   };
 
   // Generic demo action handler
@@ -235,15 +229,17 @@
     }
   }
 
-  // Confirmation modal helper
+  // Confirmation modal helper (SweetAlert2)
   window.confirmDelete = function (itemLabel) {
-    const target = document.getElementById("deleteItemName");
-    if (target) target.textContent = itemLabel || "this record";
-    const modalEl = document.getElementById("confirmDeleteModal");
-    if (modalEl && window.bootstrap) {
-      new bootstrap.Modal(modalEl).show();
-    } else if (confirm(`Delete ${itemLabel || "this record"}? (Demo only)`)) {
-      showToast(`Demo: Deleted ${itemLabel || "record"}.`, "danger");
+    if (typeof window.confirmAction === "function") {
+      window.confirmAction({
+        title: "Are you sure?",
+        text: `Delete ${itemLabel || "this record"}?`,
+        icon: "warning",
+        confirmButtonText: "Yes, delete",
+      }).then((ok) => {
+        if (ok) showToast(`Demo: Deleted ${itemLabel || "record"}.`, "danger");
+      });
     }
   };
 

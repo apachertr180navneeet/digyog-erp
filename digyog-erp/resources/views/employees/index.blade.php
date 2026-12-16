@@ -145,7 +145,7 @@
                 <div class="d-inline-flex gap-1">
                   <a href="{{ route('employees.show', $e->id) }}" class="tbl-action-btn view" title="View Profile"><i class="bi bi-eye"></i></a>
                   <a href="{{ route('employees.edit', $e->id) }}" class="tbl-action-btn edit" title="Edit Employee &amp; Login"><i class="bi bi-pencil"></i></a>
-                  <form method="POST" action="{{ route('employees.destroy', $e->id) }}" onsubmit="return confirm('Delete {{ $e->first_name }} {{ $e->last_name }}?')">
+                  <form method="POST" action="{{ route('employees.destroy', $e->id) }}" data-confirm="Delete {{ $e->first_name }} {{ $e->last_name }}?">
                     @csrf @method('DELETE')
                     <button type="submit" class="tbl-action-btn delete" title="Delete Employee"><i class="bi bi-trash"></i></button>
                   </form>

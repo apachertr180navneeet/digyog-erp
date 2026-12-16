@@ -209,9 +209,11 @@ class TaskController extends Controller
             'task_type' => 'nullable|string|max:30',
             'priority' => 'required|string|max:20',
             'status' => 'required|string|max:30',
+            'start_date' => 'nullable|date',
             'due_date' => 'nullable|date',
             'estimated_hours' => 'nullable|numeric|min:0',
         ]);
+        $data['start_date'] = $data['start_date'] ?? now()->toDateString();
         $data['task_type'] = $data['task_type'] ?? 'Feature';
         $data['estimated_hours'] = $data['estimated_hours'] ?? 0;
         $data['created_by'] = Auth::id();
@@ -241,6 +243,7 @@ class TaskController extends Controller
             'description' => 'nullable|string',
             'priority' => 'required|string|max:20',
             'status' => 'required|string|max:30',
+            'start_date' => 'nullable|date',
             'due_date' => 'nullable|date',
             'estimated_hours' => 'nullable|numeric|min:0',
         ]);
@@ -261,12 +264,15 @@ class TaskController extends Controller
         return back()->with('success', 'Task updated! Timer & project progress synced.');
     }
 
-    public function destroy(int $id)
+    public function destroy(Request $request, int $id)
     {
         $task = DB::table('tasks')->where('id', $id)->firstOrFail();
         $projectId = (int) $task->project_id;
         DB::table('tasks')->where('id', $id)->delete();
         self::syncProjectProgress($projectId);
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'message' => 'Task deleted & project progress recalculated.']);
+        }
         return back()->with('success', 'Task deleted & project progress recalculated.');
     }
 

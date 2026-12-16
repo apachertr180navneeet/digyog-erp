@@ -139,9 +139,12 @@ class ProjectController extends Controller
         return redirect()->route('projects.index')->with('success', 'Project updated successfully!');
     }
 
-    public function destroy(int $id)
+    public function destroy(Request $request, int $id)
     {
         DB::table('projects')->where('id', $id)->delete();
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'message' => 'Project deleted.']);
+        }
         return redirect()->route('projects.index')->with('success', 'Project deleted.');
     }
 }

@@ -99,7 +99,7 @@
                   <button type="button" class="tbl-action-btn edit" data-bs-toggle="modal" data-bs-target="#editDesigModal{{ $d->id }}" title="Edit">
                     <i class="bi bi-pencil"></i>
                   </button>
-                  <form method="POST" action="{{ route('designations.destroy', $d->id) }}" onsubmit="return confirm('Delete designation {{ $d->title }}?')">
+                  <form method="POST" action="{{ route('designations.destroy', $d->id) }}" data-confirm="Delete designation {{ $d->title }}?">
                     @csrf @method('DELETE')
                     <button type="submit" class="tbl-action-btn delete" title="Delete"><i class="bi bi-trash"></i></button>
                   </form>

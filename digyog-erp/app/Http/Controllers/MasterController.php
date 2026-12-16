@@ -76,7 +76,7 @@ class MasterController extends Controller
         return back()->with('success', 'Department updated successfully!');
     }
 
-    public function toggleDepartment(int $id)
+    public function toggleDepartment(Request $request, int $id)
     {
         $dept = DB::table('departments')->where('id', $id)->firstOrFail();
         $next = !$dept->is_active;
@@ -84,12 +84,19 @@ class MasterController extends Controller
             'is_active' => $next,
             'updated_at' => now(),
         ]);
-        return back()->with('success', $dept->name . ' marked as ' . ($next ? 'Active' : 'Inactive') . '.');
+        $msg = $dept->name . ' marked as ' . ($next ? 'Active' : 'Inactive') . '.';
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'is_active' => $next, 'status' => $next ? 'Active' : 'Inactive', 'message' => $msg]);
+        }
+        return back()->with('success', $msg);
     }
 
-    public function destroyDepartment(int $id)
+    public function destroyDepartment(Request $request, int $id)
     {
         DB::table('departments')->where('id', $id)->delete();
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'message' => 'Department deleted.']);
+        }
         return back()->with('success', 'Department deleted.');
     }
 
@@ -165,7 +172,7 @@ class MasterController extends Controller
         return back()->with('success', 'Designation updated successfully!');
     }
 
-    public function toggleDesignation(int $id)
+    public function toggleDesignation(Request $request, int $id)
     {
         $desig = DB::table('designations')->where('id', $id)->firstOrFail();
         $next = !$desig->is_active;
@@ -173,12 +180,19 @@ class MasterController extends Controller
             'is_active' => $next,
             'updated_at' => now(),
         ]);
-        return back()->with('success', $desig->title . ' marked as ' . ($next ? 'Active' : 'Inactive') . '.');
+        $msg = $desig->title . ' marked as ' . ($next ? 'Active' : 'Inactive') . '.';
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'is_active' => $next, 'status' => $next ? 'Active' : 'Inactive', 'message' => $msg]);
+        }
+        return back()->with('success', $msg);
     }
 
-    public function destroyDesignation(int $id)
+    public function destroyDesignation(Request $request, int $id)
     {
         DB::table('designations')->where('id', $id)->delete();
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'message' => 'Designation deleted.']);
+        }
         return back()->with('success', 'Designation deleted.');
     }
 
@@ -266,17 +280,24 @@ class MasterController extends Controller
         return back()->with('success', 'Task category updated!');
     }
 
-    public function toggleTaskCategory(int $id)
+    public function toggleTaskCategory(Request $request, int $id)
     {
         $cat = DB::table('task_categories')->where('id', $id)->firstOrFail();
         $next = !$cat->is_active;
         DB::table('task_categories')->where('id', $id)->update(['is_active' => $next, 'updated_at' => now()]);
-        return back()->with('success', $cat->name . ' marked as ' . ($next ? 'Active' : 'Inactive') . '.');
+        $msg = $cat->name . ' marked as ' . ($next ? 'Active' : 'Inactive') . '.';
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'is_active' => $next, 'status' => $next ? 'Active' : 'Inactive', 'message' => $msg]);
+        }
+        return back()->with('success', $msg);
     }
 
-    public function destroyTaskCategory(int $id)
+    public function destroyTaskCategory(Request $request, int $id)
     {
         DB::table('task_categories')->where('id', $id)->delete();
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'message' => 'Task category deleted.']);
+        }
         return back()->with('success', 'Task category deleted.');
     }
 

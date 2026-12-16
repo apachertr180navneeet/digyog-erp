@@ -77,7 +77,7 @@
               <td class="text-end">
                 <div class="d-inline-flex gap-1">
                   <button type="button" class="tbl-action-btn edit" data-bs-toggle="modal" data-bs-target="#editCatModal{{ $c->id }}" title="Edit"><i class="bi bi-pencil"></i></button>
-                  <form method="POST" action="{{ route('task-categories.destroy', $c->id) }}" onsubmit="return confirm('Delete category {{ $c->name }}?')">
+                  <form method="POST" action="{{ route('task-categories.destroy', $c->id) }}" data-confirm="Delete category {{ $c->name }}?">
                     @csrf @method('DELETE')
                     <button type="submit" class="tbl-action-btn delete" title="Delete"><i class="bi bi-trash"></i></button>
                   </form>

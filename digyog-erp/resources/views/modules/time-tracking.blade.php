@@ -188,7 +188,7 @@
               </td>
               <td><span class="badge-soft badge-soft-{{ $stTone }}">{{ $e->approval_status }}</span></td>
               <td class="text-end">
-                <form method="POST" action="{{ route('time-tracking.destroy', $e->id) }}" onsubmit="return confirm('Delete this time entry?')">
+                <form method="POST" action="{{ route('time-tracking.destroy', $e->id) }}" data-confirm="Delete this time entry?">
                   @csrf @method('DELETE')
                   <button type="submit" class="tbl-action-btn delete" title="Delete"><i class="bi bi-trash"></i></button>
                 </form>

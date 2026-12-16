@@ -42,7 +42,7 @@
 
       // Skip GET search/filter forms, logout, delete, and quick toggle buttons
       if (method === "GET") return;
-      if ($form.attr("onsubmit") && $form.attr("onsubmit").includes("confirm(")) return;
+      if ($form.attr("data-confirm") || ($form.attr("onsubmit") && $form.attr("onsubmit").includes("confirm("))) return;
       if ($form.find("input, select, textarea").not("[type=hidden]").length === 0) return;
 
       // Skip forms already initialized or opted out

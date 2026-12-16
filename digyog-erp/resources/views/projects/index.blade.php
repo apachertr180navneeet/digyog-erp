@@ -211,7 +211,7 @@
                   <td class="text-end">
                     <div class="d-inline-flex gap-1">
                       <a href="{{ route('projects.edit', $p->id) }}" class="tbl-action-btn edit" title="Edit Project"><i class="bi bi-pencil"></i></a>
-                      <form method="POST" action="{{ route('projects.destroy', $p->id) }}" onsubmit="return confirm('Delete project {{ $p->name }}?')">
+                      <form method="POST" action="{{ route('projects.destroy', $p->id) }}" data-confirm="Delete project {{ $p->name }}?">
                         @csrf @method('DELETE')
                         <button type="submit" class="tbl-action-btn delete" title="Delete Project"><i class="bi bi-trash"></i></button>
                       </form>

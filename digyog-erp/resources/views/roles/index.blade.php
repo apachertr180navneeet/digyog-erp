@@ -81,7 +81,7 @@
                     <i class="bi bi-pencil"></i>
                   </button>
                   @if($r->slug !== 'admin')
-                  <form method="POST" action="{{ route('roles.destroy', $r->id) }}" onsubmit="return confirm('Delete role {{ $r->name }}?')">
+                  <form method="POST" action="{{ route('roles.destroy', $r->id) }}" data-confirm="Delete role {{ $r->name }}?">
                     @csrf @method('DELETE')
                     <button type="submit" class="tbl-action-btn delete" title="Delete Role"><i class="bi bi-trash"></i></button>
                   </form>

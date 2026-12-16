@@ -99,7 +99,7 @@
                     <form method="POST" action="{{ route('daily-reports.approve', $r->id) }}">@csrf<button type="submit" class="tbl-action-btn view" title="Approve"><i class="bi bi-check-lg"></i></button></form>
                     <form method="POST" action="{{ route('daily-reports.reject', $r->id) }}">@csrf<button type="submit" class="tbl-action-btn delete" title="Reject"><i class="bi bi-x-lg"></i></button></form>
                   @endif
-                  <form method="POST" action="{{ route('daily-reports.destroy', $r->id) }}" onsubmit="return confirm('Delete this daily report?')">@csrf @method('DELETE')<button type="submit" class="tbl-action-btn delete" title="Delete"><i class="bi bi-trash"></i></button></form>
+                  <form method="POST" action="{{ route('daily-reports.destroy', $r->id) }}" data-confirm="Delete this daily report?">@csrf @method('DELETE')<button type="submit" class="tbl-action-btn delete" title="Delete"><i class="bi bi-trash"></i></button></form>
                 </div>
               </td>
             </tr>

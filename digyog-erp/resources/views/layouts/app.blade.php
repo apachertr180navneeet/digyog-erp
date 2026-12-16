@@ -158,16 +158,6 @@
       </header>
 
       <main class="erp-content">
-        @if(session('success'))
-          <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm mb-3"><i class="bi bi-check-circle-fill me-2"></i>{{ session('success') }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
-        @endif
-        @if(session('error'))
-          <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm mb-3"><i class="bi bi-exclamation-triangle-fill me-2"></i>{{ session('error') }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
-        @endif
-        @if($errors->any())
-          <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm mb-3"><ul class="mb-0">@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul><button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
-        @endif
-
         <div class="page-header">
           <div>
             <h1 class="page-title">@yield('title', 'Dashboard')</h1>
@@ -212,12 +202,35 @@
   <script src="https://cdn.jsdelivr.net/npm/jquery-validation@1.21.0/dist/jquery.validate.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/apexcharts@3.49.2/dist/apexcharts.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="{{ asset('assets/js/alerts.js') }}"></script>
   <script src="{{ asset('assets/js/navigation.js') }}"></script>
   <script src="{{ asset('assets/js/app.js') }}"></script>
   <script src="{{ asset('assets/js/jquery-validation-init.js') }}"></script>
   <script src="{{ asset('assets/js/charts.js') }}"></script>
   <script src="{{ asset('assets/js/forms.js') }}"></script>
   <script src="{{ asset('assets/js/tables.js') }}"></script>
+  @if(session('success') || session('error') || session('warning') || session('info') || $errors->any())
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      @if(session('success'))
+        window.swalToast('success', @json(session('success')));
+      @endif
+      @if(session('error'))
+        window.swalToast('error', @json(session('error')));
+      @endif
+      @if(session('warning'))
+        window.swalToast('warning', @json(session('warning')));
+      @endif
+      @if(session('info'))
+        window.swalToast('info', @json(session('info')));
+      @endif
+      @if($errors->any())
+        window.swalToast('error', @json(implode(' ', $errors->all())), 'Validation Error');
+      @endif
+    });
+  </script>
+  @endif
   @stack('scripts')
 </body>
 </html>

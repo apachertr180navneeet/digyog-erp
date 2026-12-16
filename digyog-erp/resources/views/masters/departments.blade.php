@@ -110,7 +110,7 @@
                   <button type="button" class="tbl-action-btn edit" data-bs-toggle="modal" data-bs-target="#editDeptModal{{ $d->id }}" title="Edit">
                     <i class="bi bi-pencil"></i>
                   </button>
-                  <form method="POST" action="{{ route('departments.destroy', $d->id) }}" onsubmit="return confirm('Delete department {{ $d->name }}?')">
+                  <form method="POST" action="{{ route('departments.destroy', $d->id) }}" data-confirm="Delete department {{ $d->name }}?">
                     @csrf @method('DELETE')
                     <button type="submit" class="tbl-action-btn delete" title="Delete"><i class="bi bi-trash"></i></button>
                   </form>
