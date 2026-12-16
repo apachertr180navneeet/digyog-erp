@@ -30,16 +30,17 @@
       col.className = 'col-xl-4 col-md-6';
 
       var card = document.createElement('div');
-      card.className = 'card h-100 border shadow-none';
-      if (tr.getAttribute('style')) {
-        var bgMatch = tr.style.background;
-        var shadowMatch = tr.style.boxShadow;
-        if (bgMatch) card.style.background = bgMatch;
-        if (shadowMatch) card.style.boxShadow = shadowMatch;
-      }
+      card.className = 'card h-100 tc-grid-card shadow-sm';
+      var accentColor = '#2563EB';
+      if (tr.style.boxShadow && tr.style.boxShadow.indexOf('#DC2626') !== -1) accentColor = '#DC2626';
+      else if (tr.style.boxShadow && tr.style.boxShadow.indexOf('#F87171') !== -1) accentColor = '#F87171';
+      else if (tr.querySelector('.tbl-status-btn.active')) accentColor = '#16A34A';
+      else if (tr.querySelector('.tbl-status-btn.inactive')) accentColor = '#DC2626';
+      card.style.borderTop = '3px solid ' + accentColor;
+      if (tr.style.background) card.style.background = tr.style.background;
 
       var body = document.createElement('div');
-      body.className = 'card-body d-flex flex-column justify-content-between gap-2 p-3';
+      body.className = 'card-body d-flex flex-column justify-content-between gap-3 p-3';
 
       // Identify action cell (last column if header is Action / Actions)
       var lastHeader = (headers[headers.length - 1] || '').toLowerCase();
@@ -55,17 +56,18 @@
         if (label === '#') return;
 
         var rowDiv = document.createElement('div');
-        rowDiv.className = 'd-flex justify-content-between align-items-start gap-2 fs-12';
+        rowDiv.className = 'd-flex justify-content-between align-items-center gap-2 py-1 border-bottom border-light-subtle fs-12';
 
         var lblSpan = document.createElement('span');
-        lblSpan.className = 'text-muted fw-600 text-uppercase fs-10 flex-shrink-0 pt-1';
+        lblSpan.className = 'text-muted fw-600 text-uppercase fs-10 flex-shrink-0';
+        lblSpan.style.letterSpacing = '0.04em';
         lblSpan.textContent = label;
 
         var valDiv = document.createElement('div');
         valDiv.className = 'text-end';
         valDiv.innerHTML = td.innerHTML;
 
-        // Wire cloned status toggle buttons / selects / modals to original row elements
+        // Wire cloned status toggle buttons / selects / checkboxes to original row elements
         var clonedStatusBtn = valDiv.querySelector('form[action*="toggle-status"] button');
         var origStatusBtn = td.querySelector('form[action*="toggle-status"] button');
         if (clonedStatusBtn && origStatusBtn) {
@@ -77,6 +79,16 @@
               origStatusBtn.click();
             });
           }
+        }
+
+        var clonedCb = valDiv.querySelector('input[type="checkbox"]');
+        var origCb = td.querySelector('input[type="checkbox"]');
+        if (clonedCb && origCb) {
+          clonedCb.checked = origCb.checked;
+          clonedCb.addEventListener('change', function () {
+            origCb.checked = clonedCb.checked;
+            origCb.dispatchEvent(new Event('change', { bubbles: true }));
+          });
         }
 
         var clonedSelect = valDiv.querySelector('select');
@@ -94,11 +106,15 @@
         fieldsWrap.appendChild(rowDiv);
       });
 
+      if (fieldsWrap.lastElementChild) {
+        fieldsWrap.lastElementChild.classList.remove('border-bottom', 'border-light-subtle');
+      }
+
       body.appendChild(fieldsWrap);
 
       if (actionIdx !== -1 && cells[actionIdx]) {
         var footer = document.createElement('div');
-        footer.className = 'pt-2 mt-1 border-top d-flex justify-content-end align-items-center gap-1';
+        footer.className = 'pt-2 border-top d-flex justify-content-end align-items-center gap-1';
         footer.innerHTML = cells[actionIdx].innerHTML;
 
         // Delegate delete form submit to the original row's delete button so DOM removal & AJAX stay in sync

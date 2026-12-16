@@ -266,6 +266,14 @@
       </div>
 
       <div id="projectsCardView" class="p-3 d-none">
+        <style>
+          .prj-grid-card { border-radius: 14px; overflow: hidden; border: 1px solid var(--dyg-border); transition: transform 0.18s ease, box-shadow 0.18s ease; }
+          .prj-grid-card:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08) !important; }
+          .prj-card-cover { position: relative; height: 130px; background: linear-gradient(135deg, #1E293B 0%, #1E3A8A 55%, #2563EB 100%); overflow: hidden; }
+          .prj-card-cover.no-img { height: 64px; }
+          .prj-card-cover img { width: 100%; height: 100%; object-fit: cover; }
+          .prj-card-cover-overlay { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(15,23,42,0.55) 0%, rgba(15,23,42,0.15) 100%); padding: 12px 14px; display: flex; justify-content: space-between; align-items: flex-start; }
+        </style>
         <div class="row g-3">
           @forelse($projects as $p)
             @php
@@ -282,50 +290,69 @@
                 'Medium' => 'info',
                 default => 'secondary',
               };
+              $coverGrad = match($p->status) {
+                'Completed' => 'linear-gradient(135deg, #064E3B 0%, #059669 100%)',
+                'On Hold' => 'linear-gradient(135deg, #78350F 0%, #D97706 100%)',
+                'Cancelled' => 'linear-gradient(135deg, #7F1D1D 0%, #DC2626 100%)',
+                default => 'linear-gradient(135deg, #1E293B 0%, #1E3A8A 55%, #2563EB 100%)',
+              };
             @endphp
             <div class="col-xl-4 col-md-6" data-ajax-item>
-              <div class="card h-100 border shadow-none">
-                <div class="card-body d-flex flex-column justify-content-between gap-3">
+              <div class="card h-100 prj-grid-card shadow-sm">
+                <div class="prj-card-cover {{ empty($p->image_path) ? 'no-img' : '' }}" style="background:{{ $coverGrad }};">
+                  @if(!empty($p->image_path))
+                    <img src="{{ asset($p->image_path) }}" alt="{{ $p->name }}">
+                  @endif
+                  <div class="prj-card-cover-overlay">
+                    <span class="badge rounded-pill px-2 py-1 fw-600 fs-11" style="background:rgba(255,255,255,0.92);color:#0F172A;">{{ $p->code }}</span>
+                    <div class="d-flex align-items-center gap-1">
+                      <span class="badge-soft badge-soft-{{ $prTone }}" style="background:rgba(255,255,255,0.92);">{{ $p->priority }}</span>
+                      <span class="badge-soft badge-soft-{{ $stTone }}" style="background:rgba(255,255,255,0.92);">{{ $p->status }}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="card-body d-flex flex-column justify-content-between gap-3 p-3">
                   <div>
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                      <span class="code-pill">{{ $p->code }}</span>
-                      <div class="d-flex align-items-center gap-1">
-                        <span class="badge-soft badge-soft-{{ $prTone }}">{{ $p->priority }}</span>
-                        <span class="badge-soft badge-soft-{{ $stTone }}">{{ $p->status }}</span>
-                      </div>
-                    </div>
-                    <div class="d-flex align-items-center gap-2 mb-1">
-                      @if(!empty($p->image_path))
-                        <img src="{{ asset($p->image_path) }}" alt="{{ $p->name }}" class="rounded border flex-shrink-0" style="width:40px;height:40px;object-fit:cover;">
-                      @endif
-                      <div>
-                        <h6 class="fw-bold mb-0">{{ $p->name }}</h6>
-                        <div class="fs-12 text-muted">{{ $p->client_name }} @if($p->tech_stack) • {{ \Illuminate\Support\Str::limit($p->tech_stack, 32) }} @endif</div>
-                      </div>
-                    </div>
-                    @if(!empty($p->drive_link))
-                      <div class="mb-2 mt-2">
-                        <a href="{{ $p->drive_link }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary py-0 px-2 fs-11">
-                          <i class="bi bi-folder-symlink me-1"></i>Open Drive Link
-                        </a>
+                    <h6 class="fw-bold mb-1 fs-15" style="line-height:1.3;">{{ $p->name }}</h6>
+                    @if($p->client_name || $p->tech_stack)
+                      <div class="fs-12 text-muted mb-3">
+                        @if($p->client_name && $p->client_name !== $p->name)
+                          <i class="bi bi-building me-1"></i>{{ $p->client_name }}
+                        @endif
+                        @if($p->tech_stack)
+                          <span class="ms-1 text-primary fw-500">• {{ \Illuminate\Support\Str::limit($p->tech_stack, 30) }}</span>
+                        @endif
                       </div>
                     @else
                       <div class="mb-2"></div>
                     @endif
 
                     <div class="d-flex justify-content-between align-items-center fs-12 mb-1">
-                      <span class="text-muted">Progress ({{ $p->tasks_count }} tasks)</span>
-                      <span class="fw-600 tabular-nums">{{ $p->progress_percent }}%</span>
+                      <span class="text-muted"><i class="bi bi-check2-square me-1"></i>Progress ({{ $p->tasks_count }} tasks)</span>
+                      <span class="fw-bold tabular-nums">{{ $p->progress_percent }}%</span>
                     </div>
-                    <div class="progress mb-3" style="height:6px;">
-                      <div class="progress-bar bg-{{ $p->progress_percent == 100 ? 'success' : 'primary' }}" style="width:{{ $p->progress_percent }}%"></div>
+                    <div class="progress mb-3" style="height:7px;border-radius:99px;">
+                      <div class="progress-bar bg-{{ $p->progress_percent == 100 ? 'success' : 'primary' }}" style="width:{{ $p->progress_percent }}%;border-radius:99px;"></div>
+                    </div>
+
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                      <span class="d-inline-flex align-items-center gap-2 fs-12">
+                        <span class="avatar avatar-sm" style="background:#2563EB;width:24px;height:24px;font-size:10px;">{{ $p->manager_name ? strtoupper(substr($p->manager_name, 0, 2)) : 'AD' }}</span>
+                        <span class="fw-600">{{ $p->manager_name ?? 'Admin' }}</span>
+                      </span>
+                      @if(!empty($p->drive_link))
+                        <a href="{{ $p->drive_link }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2 fs-11 fw-600">
+                          <i class="bi bi-folder-symlink me-1"></i>Open Drive
+                        </a>
+                      @endif
                     </div>
                   </div>
 
                   <div class="pt-2 border-top d-flex justify-content-between align-items-center gap-2">
                     <div class="fs-12">
-                      <div class="fw-600 tabular-nums">₹{{ number_format($p->budget) }}</div>
-                      <div class="fs-11 text-muted">{{ \Carbon\Carbon::parse($p->start_date)->format('d-m-Y') }}{{ $p->end_date ? ' → ' . \Carbon\Carbon::parse($p->end_date)->format('d-m-Y') : '' }}</div>
+                      <div class="fw-bold tabular-nums">₹{{ number_format($p->budget) }}</div>
+                      <div class="fs-11 text-muted"><i class="bi bi-calendar3 me-1"></i>{{ \Carbon\Carbon::parse($p->start_date)->format('d M Y') }}{{ $p->end_date ? ' → ' . \Carbon\Carbon::parse($p->end_date)->format('d M Y') : '' }}</div>
                     </div>
                     @if(auth()->user()->hasPermission('projects.manage'))
                       <div class="d-inline-flex gap-1">

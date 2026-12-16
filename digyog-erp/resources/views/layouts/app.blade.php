@@ -193,6 +193,8 @@
   <style>
     .tc-btn { color: var(--dyg-text-muted, #64748B); background: transparent; transition: all 0.15s ease; }
     .tc-btn.active { background: var(--dyg-surface, #FFFFFF); color: var(--dyg-text, #0F172A); box-shadow: 0 1px 3px rgba(15,23,42,0.1); }
+    .tc-grid-card { border-radius: 14px; border: 1px solid var(--dyg-border); transition: transform 0.18s ease, box-shadow 0.18s ease; }
+    .tc-grid-card:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(15,23,42,0.08) !important; }
   </style>
   @if(session('success') || session('error') || session('warning') || session('info') || $errors->any())
   <script>
