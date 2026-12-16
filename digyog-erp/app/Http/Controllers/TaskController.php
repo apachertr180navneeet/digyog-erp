@@ -142,6 +142,8 @@ class TaskController extends Controller
                 'projects.name as project_name',
                 'task_categories.name as category_name',
                 'task_categories.color as category_color',
+                'task_categories.duration_minutes as category_normal_mins',
+                'task_categories.delay_minutes as category_delay_mins',
                 'employees.avatar_color',
                 DB::raw("CONCAT(employees.first_name,' ',employees.last_name) as assignee_name")
             );

@@ -31,6 +31,7 @@ class ErpModuleController extends Controller
             ->join('employees', 'time_entries.employee_id', '=', 'employees.id')
             ->join('projects', 'time_entries.project_id', '=', 'projects.id')
             ->leftJoin('tasks', 'time_entries.task_id', '=', 'tasks.id')
+            ->leftJoin('task_categories', 'tasks.category_id', '=', 'task_categories.id')
             ->select(
                 'time_entries.*',
                 'employees.first_name',
@@ -39,7 +40,10 @@ class ErpModuleController extends Controller
                 'projects.code as project_code',
                 'projects.name as project_name',
                 'tasks.code as task_code',
-                'tasks.title as task_title'
+                'tasks.title as task_title',
+                'task_categories.name as category_name',
+                'task_categories.duration_minutes as cat_normal_mins',
+                'task_categories.delay_minutes as cat_delay_mins'
             );
 
         if ($isEmployee) {

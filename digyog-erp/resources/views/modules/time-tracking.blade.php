@@ -110,16 +110,50 @@
               </td>
               <td>
                 <div class="fw-600 fs-13">{{ $e->project_code }} — {{ $e->project_name }}</div>
-                <div class="fs-11 text-muted">{{ $e->task_code ? $e->task_code . ' • ' . $e->task_title : ($e->notes ?? 'General work') }}</div>
+                <div class="fs-11 text-muted">
+                  {{ $e->task_code ? $e->task_code . ' • ' . $e->task_title : ($e->notes ?? 'General work') }}
+                  @if(!empty($e->category_name))
+                    <span class="ms-1 badge-soft badge-soft-secondary">{{ $e->category_name }}</span>
+                  @endif
+                </div>
               </td>
               <td>
+                @php
+                  $catNormal = isset($e->cat_normal_mins) ? (int) $e->cat_normal_mins : 0;
+                  $catDelay = isset($e->cat_delay_mins) ? (int) $e->cat_delay_mins : 0;
+                  $tier = 'normal';
+                  $tierLabel = '';
+                  if (!$e->is_running && $catNormal > 0) {
+                    if ($catDelay > 0 && $e->duration_minutes > $catDelay) {
+                      $tier = 'critical';
+                      $tierLabel = 'Delay Work';
+                    } elseif ($e->duration_minutes > $catNormal) {
+                      $tier = 'delay';
+                      $tierLabel = 'Delay';
+                    }
+                  }
+                  $durText = $h . 'h ' . str_pad($m, 2, '0', STR_PAD_LEFT) . 'm';
+                @endphp
                 @if($e->is_running)
-                  <span class="badge-soft badge-soft-success d-inline-flex align-items-center gap-1 tabular-nums">
+                  <span class="tt-status-badge badge rounded-pill px-2 py-1 d-inline-flex align-items-center gap-1 tabular-nums fs-11 fw-600"
+                        data-started="{{ $e->started_at ? \Carbon\Carbon::parse($e->started_at, 'UTC')->toIso8601String() : '' }}"
+                        data-normal="{{ $catNormal }}"
+                        data-delay="{{ $catDelay }}"
+                        style="background:rgba(37,99,235,0.12);color:#2563EB;">
                     <i class="bi bi-record-fill"></i>
-                    <span class="tt-live-timer" data-started="{{ $e->started_at ? \Carbon\Carbon::parse($e->started_at, 'UTC')->toIso8601String() : '' }}">Running</span>
+                    <span class="tt-live-text">00:00:00</span>
+                    <span class="tt-live-label"></span>
                   </span>
                 @else
-                  <span class="code-pill">{{ $h }}h {{ str_pad($m, 2, '0', STR_PAD_LEFT) }}m</span>
+                  @if($tier === 'critical')
+                    <span class="badge bg-danger text-white rounded-pill px-2 py-1 tabular-nums fs-11 fw-600">{{ $durText }} • Delay Work</span>
+                  @elseif($tier === 'delay')
+                    <span class="badge rounded-pill px-2 py-1 tabular-nums fs-11 fw-600" style="background:rgba(239,68,68,0.14);color:#DC2626;">{{ $durText }} • Delay</span>
+                  @elseif($catNormal > 0)
+                    <span class="badge rounded-pill px-2 py-1 tabular-nums fs-11 fw-600" style="background:rgba(37,99,235,0.12);color:#2563EB;">{{ $durText }}</span>
+                  @else
+                    <span class="code-pill">{{ $durText }}</span>
+                  @endif
                 @endif
               </td>
               <td>
@@ -213,15 +247,38 @@
       return `${h}:${m}:${s}`;
     };
 
-    const rowTimers = document.querySelectorAll('.tt-live-timer');
-    if (!rowTimers.length) return;
+    const badges = document.querySelectorAll('.tt-status-badge');
+    if (!badges.length) return;
+
+    const applyTier = (badge, elapsedMins) => {
+      const normal = parseInt(badge.dataset.normal || '0', 10);
+      const delay = parseInt(badge.dataset.delay || '0', 10);
+      const labelEl = badge.querySelector('.tt-live-label');
+      if (normal > 0 && delay > 0 && elapsedMins > delay) {
+        badge.style.background = '#DC2626';
+        badge.style.color = '#FFFFFF';
+        if (labelEl) labelEl.textContent = '• Delay Work';
+      } else if (normal > 0 && elapsedMins > normal) {
+        badge.style.background = 'rgba(239,68,68,0.14)';
+        badge.style.color = '#DC2626';
+        if (labelEl) labelEl.textContent = '• Delay';
+      } else {
+        badge.style.background = 'rgba(37,99,235,0.12)';
+        badge.style.color = '#2563EB';
+        if (labelEl) labelEl.textContent = '';
+      }
+    };
 
     const tick = () => {
       const now = Date.now();
-      rowTimers.forEach(el => {
-        if (!el.dataset.started) return;
-        const startMs = Date.parse(el.dataset.started);
-        if (!isNaN(startMs)) el.textContent = `Running · ${formatSec((now - startMs) / 1000)}`;
+      badges.forEach(badge => {
+        if (!badge.dataset.started) return;
+        const startMs = Date.parse(badge.dataset.started);
+        if (isNaN(startMs)) return;
+        const elapsedSec = (now - startMs) / 1000;
+        const txt = badge.querySelector('.tt-live-text');
+        if (txt) txt.textContent = formatSec(elapsedSec);
+        applyTier(badge, elapsedSec / 60);
       });
     };
     tick();

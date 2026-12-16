@@ -51,15 +51,25 @@
                 </span>
               </td>
               <td>
-                @if($c->duration_minutes)
-                  @php
-                    $hrs = intdiv($c->duration_minutes, 60);
-                    $mins = $c->duration_minutes % 60;
-                    $durationLabel = $hrs > 0
-                        ? ($mins > 0 ? "{$hrs}h {$mins}m" : "{$hrs}h")
-                        : "{$mins}m";
-                  @endphp
-                  <span class="badge-soft badge-soft-info tabular-nums"><i class="bi bi-clock me-1"></i>{{ $durationLabel }}</span>
+                @php
+                  $fmtDur = function ($total) {
+                    if (!$total) return null;
+                    $h = intdiv($total, 60);
+                    $m = $total % 60;
+                    return $h > 0 ? ($m > 0 ? "{$h}h {$m}m" : "{$h}h") : "{$m}m";
+                  };
+                  $normalLbl = $fmtDur($c->duration_minutes);
+                  $delayLbl = $fmtDur($c->delay_minutes ?? null);
+                @endphp
+                @if($normalLbl || $delayLbl)
+                  <div class="d-flex flex-wrap align-items-center gap-1">
+                    @if($normalLbl)
+                      <span class="badge-soft badge-soft-primary tabular-nums" title="Normal time (Blue)"><i class="bi bi-clock me-1"></i>0–{{ $normalLbl }}</span>
+                    @endif
+                    @if($delayLbl)
+                      <span class="badge-soft badge-soft-danger tabular-nums" title="Delay Work after this time (Red)">&gt;{{ $delayLbl }}</span>
+                    @endif
+                  </div>
                 @else
                   <span class="text-muted">—</span>
                 @endif
@@ -87,7 +97,7 @@
 
             <!-- Edit Modal -->
             <div class="modal fade" id="editCatModal{{ $c->id }}" tabindex="-1" aria-hidden="true">
-              <div class="modal-dialog modal-dialog-centered">
+              <div class="modal-dialog modal-dialog-centered modal-lg">
                 <div class="modal-content">
                   <form method="POST" action="{{ route('task-categories.update', $c->id) }}">
                     @csrf @method('PUT')
@@ -98,14 +108,30 @@
                     <div class="modal-body row g-3">
                       <div class="col-md-4"><label class="form-label required">Code</label><input type="text" name="code" class="form-control" value="{{ $c->code }}" required></div>
                       <div class="col-md-8"><label class="form-label required">Category Name</label><input type="text" name="name" class="form-control" value="{{ $c->name }}" required></div>
-                      <div class="col-md-4"><label class="form-label">Badge Color</label><input type="color" name="color" class="form-control form-control-color" value="{{ $c->color }}"></div>
-                      <div class="col-md-8">
-                        <label class="form-label">Time Duration</label>
+                      <div class="col-md-2"><label class="form-label">Color</label><input type="color" name="color" class="form-control form-control-color w-100" value="{{ $c->color }}"></div>
+                      <div class="col-md-5">
+                        <label class="form-label">Normal Time <span class="text-primary fs-11">(Blue)</span></label>
                         <div class="input-group">
                           <input type="number" name="duration_hours" class="form-control" min="0" max="999" value="{{ $c->duration_minutes ? intdiv($c->duration_minutes, 60) : '' }}" placeholder="0">
                           <span class="input-group-text">hr</span>
                           <input type="number" name="duration_mins" class="form-control" min="0" max="59" value="{{ $c->duration_minutes ? ($c->duration_minutes % 60) : '' }}" placeholder="0">
                           <span class="input-group-text">min</span>
+                        </div>
+                      </div>
+                      <div class="col-md-5">
+                        <label class="form-label">Delay Work After <span class="text-danger fs-11">(Red)</span></label>
+                        <div class="input-group">
+                          <input type="number" name="delay_hours" class="form-control" min="0" max="999" value="{{ !empty($c->delay_minutes) ? intdiv($c->delay_minutes, 60) : '' }}" placeholder="0">
+                          <span class="input-group-text">hr</span>
+                          <input type="number" name="delay_mins" class="form-control" min="0" max="59" value="{{ !empty($c->delay_minutes) ? ($c->delay_minutes % 60) : '' }}" placeholder="0">
+                          <span class="input-group-text">min</span>
+                        </div>
+                      </div>
+                      <div class="col-12">
+                        <div class="fs-11 text-muted">
+                          <span class="badge-soft badge-soft-primary me-1">0 – Normal</span> Blue &nbsp;•&nbsp;
+                          <span class="badge-soft badge-soft-danger me-1" style="background:rgba(239,68,68,0.12);color:#DC2626;">Normal – Delay</span> Light Red (Delay) &nbsp;•&nbsp;
+                          <span class="badge bg-danger me-1">&gt; Delay</span> Red (Delay Work)
                         </div>
                       </div>
                     </div>
@@ -127,7 +153,7 @@
 
   <!-- Add Modal -->
   <div class="modal fade" id="addCatModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
       <div class="modal-content">
         <form method="POST" action="{{ route('task-categories.store') }}">
           @csrf
@@ -138,14 +164,30 @@
           <div class="modal-body row g-3">
             <div class="col-md-4"><label class="form-label required">Code</label><input type="text" name="code" class="form-control" value="{{ $nextCode }}" required></div>
             <div class="col-md-8"><label class="form-label required">Category Name</label><input type="text" name="name" class="form-control" placeholder="e.g. API Integration" required></div>
-            <div class="col-md-4"><label class="form-label">Badge Color</label><input type="color" name="color" class="form-control form-control-color" value="#2563EB"></div>
-            <div class="col-md-8">
-              <label class="form-label">Time Duration</label>
+            <div class="col-md-2"><label class="form-label">Color</label><input type="color" name="color" class="form-control form-control-color w-100" value="#2563EB"></div>
+            <div class="col-md-5">
+              <label class="form-label">Normal Time <span class="text-primary fs-11">(Blue)</span></label>
               <div class="input-group">
-                <input type="number" name="duration_hours" class="form-control" min="0" max="999" placeholder="0">
+                <input type="number" name="duration_hours" class="form-control" min="0" max="999" placeholder="2">
                 <span class="input-group-text">hr</span>
                 <input type="number" name="duration_mins" class="form-control" min="0" max="59" placeholder="0">
                 <span class="input-group-text">min</span>
+              </div>
+            </div>
+            <div class="col-md-5">
+              <label class="form-label">Delay Work After <span class="text-danger fs-11">(Red)</span></label>
+              <div class="input-group">
+                <input type="number" name="delay_hours" class="form-control" min="0" max="999" placeholder="3">
+                <span class="input-group-text">hr</span>
+                <input type="number" name="delay_mins" class="form-control" min="0" max="59" placeholder="30">
+                <span class="input-group-text">min</span>
+              </div>
+            </div>
+            <div class="col-12">
+              <div class="fs-11 text-muted">
+                <span class="badge-soft badge-soft-primary me-1">0 – Normal</span> Blue &nbsp;•&nbsp;
+                <span class="badge-soft badge-soft-danger me-1" style="background:rgba(239,68,68,0.12);color:#DC2626;">Normal – Delay</span> Light Red (Delay) &nbsp;•&nbsp;
+                <span class="badge bg-danger me-1">&gt; Delay</span> Red (Delay Work)
               </div>
             </div>
           </div>

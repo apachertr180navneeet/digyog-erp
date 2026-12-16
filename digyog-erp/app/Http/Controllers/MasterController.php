@@ -239,24 +239,36 @@ class MasterController extends Controller
             'color' => 'nullable|string|max:20',
             'duration_hours' => 'nullable|integer|min:0|max:999',
             'duration_mins' => 'nullable|integer|min:0|max:59',
+            'delay_hours' => 'nullable|integer|min:0|max:999',
+            'delay_mins' => 'nullable|integer|min:0|max:59',
         ]);
         $code = strtoupper(trim($data['code']));
         $name = trim($data['name']);
         $color = $data['color'] ?? '#2563EB';
-        $durationMinutes = $this->resolveDurationMinutes($data);
+        $durationMinutes = $this->resolveDurationMinutes($data, 'duration_hours', 'duration_mins');
+        $delayMinutes = $this->resolveDurationMinutes($data, 'delay_hours', 'delay_mins');
 
         $id = DB::table('task_categories')->insertGetId([
             'code' => $code,
             'name' => $name,
             'color' => $color,
             'duration_minutes' => $durationMinutes,
+            'delay_minutes' => $delayMinutes,
             'is_active' => true,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
         if ($request->expectsJson()) {
-            return response()->json(['ok' => true, 'id' => $id, 'code' => $code, 'name' => $name, 'color' => $color, 'duration_minutes' => $durationMinutes]);
+            return response()->json([
+                'ok' => true,
+                'id' => $id,
+                'code' => $code,
+                'name' => $name,
+                'color' => $color,
+                'duration_minutes' => $durationMinutes,
+                'delay_minutes' => $delayMinutes,
+            ]);
         }
         return back()->with('success', "Task category '{$name}' added!");
     }
@@ -269,12 +281,15 @@ class MasterController extends Controller
             'color' => 'nullable|string|max:20',
             'duration_hours' => 'nullable|integer|min:0|max:999',
             'duration_mins' => 'nullable|integer|min:0|max:59',
+            'delay_hours' => 'nullable|integer|min:0|max:999',
+            'delay_mins' => 'nullable|integer|min:0|max:59',
         ]);
         DB::table('task_categories')->where('id', $id)->update([
             'code' => strtoupper(trim($data['code'])),
             'name' => trim($data['name']),
             'color' => $data['color'] ?? '#2563EB',
-            'duration_minutes' => $this->resolveDurationMinutes($data),
+            'duration_minutes' => $this->resolveDurationMinutes($data, 'duration_hours', 'duration_mins'),
+            'delay_minutes' => $this->resolveDurationMinutes($data, 'delay_hours', 'delay_mins'),
             'updated_at' => now(),
         ]);
         return back()->with('success', 'Task category updated!');
@@ -301,14 +316,14 @@ class MasterController extends Controller
         return back()->with('success', 'Task category deleted.');
     }
 
-    private function resolveDurationMinutes(array $data): ?int
+    private function resolveDurationMinutes(array $data, string $hoursKey = 'duration_hours', string $minsKey = 'duration_mins'): ?int
     {
-        $hasHours = isset($data['duration_hours']) && $data['duration_hours'] !== '';
-        $hasMins = isset($data['duration_mins']) && $data['duration_mins'] !== '';
+        $hasHours = isset($data[$hoursKey]) && $data[$hoursKey] !== '';
+        $hasMins = isset($data[$minsKey]) && $data[$minsKey] !== '';
         if (!$hasHours && !$hasMins) {
             return null;
         }
-        $total = ((int) ($data['duration_hours'] ?? 0) * 60) + (int) ($data['duration_mins'] ?? 0);
+        $total = ((int) ($data[$hoursKey] ?? 0) * 60) + (int) ($data[$minsKey] ?? 0);
         return $total > 0 ? $total : null;
     }
 }
