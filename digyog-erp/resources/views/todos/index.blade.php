@@ -2,6 +2,12 @@
 @section('title', 'My To-Do List')
 @section('subtitle', 'Personal admin checklist — track daily priorities, reminders, and action items.')
 
+@section('actions')
+  <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addTodoModal">
+    <i class="bi bi-plus-lg me-1"></i>Add To-Do
+  </button>
+@endsection
+
 @section('content')
   <!-- KPI Strip -->
   <div class="row g-3 mb-4">
@@ -40,39 +46,6 @@
         </div>
         <div class="kpi-meta">Past due date</div>
       </div>
-    </div>
-  </div>
-
-  <!-- Quick Add Card -->
-  <div class="card border-0 shadow-sm mb-4">
-    <div class="card-body p-3">
-      <form method="POST" action="{{ route('todos.store') }}" class="row g-2 align-items-end">
-        @csrf
-        <div class="col-lg-5 col-md-6">
-          <label class="form-label fs-12 mb-1 required">To-Do Title</label>
-          <input type="text" name="title" class="form-control form-control-sm" placeholder="e.g. Review monthly payroll & approve pending leaves" required>
-        </div>
-        <div class="col-lg-3 col-md-6">
-          <label class="form-label fs-12 mb-1">Notes (Optional)</label>
-          <input type="text" name="notes" class="form-control form-control-sm" placeholder="Quick details...">
-        </div>
-        <div class="col-lg-2 col-sm-6">
-          <label class="form-label fs-12 mb-1">Priority</label>
-          <select name="priority" class="form-select form-select-sm" style="padding-right:2rem;">
-            <option value="Low">Low</option>
-            <option value="Medium" selected>Medium</option>
-            <option value="High">High</option>
-            <option value="Urgent">Urgent</option>
-          </select>
-        </div>
-        <div class="col-lg-2 col-sm-6 d-flex gap-2 align-items-end">
-          <div class="flex-grow-1">
-            <label class="form-label fs-12 mb-1">Due Date</label>
-            <input type="date" name="due_date" class="form-control form-control-sm">
-          </div>
-          <button type="submit" class="btn btn-sm btn-primary text-nowrap"><i class="bi bi-plus-lg me-1"></i>Add</button>
-        </div>
-      </form>
     </div>
   </div>
 
@@ -212,12 +185,57 @@
                   <i class="bi bi-check2-circle fs-3"></i>
                 </div>
                 <h6 class="fw-bold mb-1">Your to-do list is empty</h6>
-                <p class="text-muted fs-13 mb-0">Add your first task or reminder above to stay organized.</p>
+                <p class="text-muted fs-13 mb-3">Add your first task or reminder to stay organized.</p>
+                <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addTodoModal">
+                  <i class="bi bi-plus-lg me-1"></i>Add First To-Do
+                </button>
               </td>
             </tr>
           @endforelse
         </tbody>
       </table>
+    </div>
+  </div>
+
+  <!-- Add To-Do Modal -->
+  <div class="modal fade" id="addTodoModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form method="POST" action="{{ route('todos.store') }}">
+          @csrf
+          <div class="modal-header">
+            <h6 class="modal-title fw-bold"><i class="bi bi-check2-circle text-primary"></i>Add New To-Do</h6>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body row g-3">
+            <div class="col-12">
+              <label class="form-label required">Title</label>
+              <input type="text" name="title" class="form-control" placeholder="e.g. Review monthly payroll & approve pending leaves" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label required">Priority</label>
+              <select name="priority" class="form-select" required>
+                <option value="Low">Low</option>
+                <option value="Medium" selected>Medium</option>
+                <option value="High">High</option>
+                <option value="Urgent">Urgent</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Due Date</label>
+              <input type="date" name="due_date" class="form-control" value="{{ date('Y-m-d') }}">
+            </div>
+            <div class="col-12">
+              <label class="form-label">Notes (Optional)</label>
+              <textarea name="notes" class="form-control" rows="2" placeholder="Additional details or checklist notes..."></textarea>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-sm btn-primary">Save To-Do</button>
+          </div>
+        </form>
+      </div>
     </div>
   </div>
 @endsection
