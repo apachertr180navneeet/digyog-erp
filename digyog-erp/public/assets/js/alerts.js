@@ -172,8 +172,9 @@
       var btn = form.querySelector('button[type="submit"], button.tbl-status-btn');
       if (btn && btn.disabled) return;
       if (btn) {
+        btn.dataset.origHtml = btn.innerHTML;
         btn.disabled = true;
-        btn.style.opacity = '0.65';
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>';
       }
 
       ajaxSubmit(form)
@@ -193,16 +194,17 @@
             syncStatsFromTable(form.closest('table'));
             window.swalToast('success', result.data.message || 'Status updated.');
           } else {
+            if (btn && btn.dataset.origHtml) btn.innerHTML = btn.dataset.origHtml;
             window.swalToast('error', result.data.message || 'Failed to update status.');
           }
         })
         .catch(function () {
+          if (btn && btn.dataset.origHtml) btn.innerHTML = btn.dataset.origHtml;
           window.swalToast('error', 'Network error. Please try again.');
         })
         .finally(function () {
           if (btn) {
             btn.disabled = false;
-            btn.style.opacity = '';
           }
         });
       return;
@@ -226,7 +228,11 @@
         .then(function (ok) {
           if (!ok) return;
           var submitBtn = form.querySelector('button[type="submit"]');
-          if (submitBtn) submitBtn.disabled = true;
+          if (submitBtn) {
+            submitBtn.dataset.origHtml = submitBtn.innerHTML;
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>';
+          }
 
           ajaxSubmit(form)
             .then(function (result) {
@@ -258,14 +264,61 @@
                 }
               } else {
                 window.swalToast('error', result.data.message || 'Could not delete record.');
-                if (submitBtn) submitBtn.disabled = false;
+                if (submitBtn) {
+                  submitBtn.disabled = false;
+                  if (submitBtn.dataset.origHtml) submitBtn.innerHTML = submitBtn.dataset.origHtml;
+                }
               }
             })
             .catch(function () {
               window.swalToast('error', 'Network error. Please try again.');
-              if (submitBtn) submitBtn.disabled = false;
+              if (submitBtn) {
+                submitBtn.disabled = false;
+                if (submitBtn.dataset.origHtml) submitBtn.innerHTML = submitBtn.dataset.origHtml;
+              }
             });
         });
+      return;
     }
+
+    // 3. Global Submit Loader for all standard Save / Create / Update forms
+    if (e.defaultPrevented) return;
+    var method = (form.getAttribute('method') || 'GET').toUpperCase();
+    if (method === 'GET') return;
+    if (window.jQuery && jQuery(form).data('validator') && !jQuery(form).valid()) return;
+
+    var btn = e.submitter || form.querySelector('button[type="submit"]');
+    if (!btn) return;
+    if (btn.dataset.submitting === '1') {
+      e.preventDefault();
+      return;
+    }
+    btn.dataset.submitting = '1';
+    btn.dataset.origHtml = btn.innerHTML;
+    btn.disabled = true;
+
+    var label = btn.textContent.trim().toLowerCase();
+    if (btn.classList.contains('tbl-action-btn')) {
+      btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>';
+    } else {
+      var loadingText = 'Saving...';
+      if (label.indexOf('update') !== -1) loadingText = 'Updating...';
+      else if (label.indexOf('delete') !== -1) loadingText = 'Deleting...';
+      else if (label.indexOf('approve') !== -1) loadingText = 'Approving...';
+      else if (label.indexOf('reject') !== -1) loadingText = 'Rejecting...';
+      else if (label.indexOf('check in') !== -1) loadingText = 'Checking in...';
+      else if (label.indexOf('check out') !== -1) loadingText = 'Checking out...';
+      else if (label.indexOf('apply') !== -1 || label.indexOf('submit') !== -1) loadingText = 'Submitting...';
+      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>' + loadingText;
+    }
+  });
+
+  // Restore buttons if user navigates back via browser bfcache
+  window.addEventListener('pageshow', function () {
+    document.querySelectorAll('button[data-submitting="1"]').forEach(function (btn) {
+      delete btn.dataset.submitting;
+      btn.disabled = false;
+      if (btn.dataset.origHtml) btn.innerHTML = btn.dataset.origHtml;
+    });
   });
 })();

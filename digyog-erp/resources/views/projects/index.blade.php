@@ -269,10 +269,9 @@
         <style>
           .prj-grid-card { border-radius: 14px; overflow: hidden; border: 1px solid var(--dyg-border); transition: transform 0.18s ease, box-shadow 0.18s ease; }
           .prj-grid-card:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08) !important; }
-          .prj-card-cover { position: relative; height: 130px; background: linear-gradient(135deg, #1E293B 0%, #1E3A8A 55%, #2563EB 100%); overflow: hidden; }
-          .prj-card-cover.no-img { height: 64px; }
-          .prj-card-cover img { width: 100%; height: 100%; object-fit: cover; }
-          .prj-card-cover-overlay { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(15,23,42,0.55) 0%, rgba(15,23,42,0.15) 100%); padding: 12px 14px; display: flex; justify-content: space-between; align-items: flex-start; }
+          .prj-card-cover { height: 145px; background: #FFFFFF; overflow: hidden; border-bottom: 1px solid var(--dyg-border); display: flex; align-items: center; justify-content: center; padding: 8px 12px; }
+          .prj-card-cover img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+          .prj-card-top { padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--dyg-border); }
         </style>
         <div class="row g-3">
           @forelse($projects as $p)
@@ -299,18 +298,18 @@
             @endphp
             <div class="col-xl-4 col-md-6" data-ajax-item>
               <div class="card h-100 prj-grid-card shadow-sm">
-                <div class="prj-card-cover {{ empty($p->image_path) ? 'no-img' : '' }}" style="background:{{ $coverGrad }};">
-                  @if(!empty($p->image_path))
-                    <img src="{{ asset($p->image_path) }}" alt="{{ $p->name }}">
-                  @endif
-                  <div class="prj-card-cover-overlay">
-                    <span class="badge rounded-pill px-2 py-1 fw-600 fs-11" style="background:rgba(255,255,255,0.92);color:#0F172A;">{{ $p->code }}</span>
-                    <div class="d-flex align-items-center gap-1">
-                      <span class="badge-soft badge-soft-{{ $prTone }}" style="background:rgba(255,255,255,0.92);">{{ $p->priority }}</span>
-                      <span class="badge-soft badge-soft-{{ $stTone }}" style="background:rgba(255,255,255,0.92);">{{ $p->status }}</span>
-                    </div>
+                <div class="prj-card-top" style="{{ empty($p->image_path) ? 'background:' . $coverGrad . ';border-bottom:none;' : 'background:var(--dyg-surface-alt);' }}">
+                  <span class="badge rounded-pill px-2 py-1 fw-600 fs-11" style="background:rgba(255,255,255,0.94);color:#0F172A;border:1px solid var(--dyg-border);">{{ $p->code }}</span>
+                  <div class="d-flex align-items-center gap-1">
+                    <span class="badge-soft badge-soft-{{ $prTone }}" style="background:rgba(255,255,255,0.94);">{{ $p->priority }}</span>
+                    <span class="badge-soft badge-soft-{{ $stTone }}" style="background:rgba(255,255,255,0.94);">{{ $p->status }}</span>
                   </div>
                 </div>
+                @if(!empty($p->image_path))
+                  <div class="prj-card-cover">
+                    <img src="{{ asset($p->image_path) }}" alt="{{ $p->name }}">
+                  </div>
+                @endif
 
                 <div class="card-body d-flex flex-column justify-content-between gap-3 p-3">
                   <div>
