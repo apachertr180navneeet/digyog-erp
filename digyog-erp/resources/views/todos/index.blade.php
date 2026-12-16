@@ -11,7 +11,7 @@
 @section('content')
   <!-- KPI Strip -->
   <div class="row g-3 mb-4">
-    <div class="col-xl-3 col-sm-6">
+    <div class="col-md-4">
       <div class="kpi-card">
         <div class="kpi-top">
           <div><div class="kpi-label">Total To-Dos</div><div class="kpi-value tabular-nums" id="todoKpiTotal">{{ $stats['total'] }}</div></div>
@@ -20,7 +20,7 @@
         <div class="kpi-meta">All checklist items</div>
       </div>
     </div>
-    <div class="col-xl-3 col-sm-6">
+    <div class="col-md-4">
       <div class="kpi-card">
         <div class="kpi-top">
           <div><div class="kpi-label">Pending</div><div class="kpi-value tabular-nums" id="todoKpiPending">{{ $stats['pending'] }}</div></div>
@@ -29,22 +29,13 @@
         <div class="kpi-meta">Action required</div>
       </div>
     </div>
-    <div class="col-xl-3 col-sm-6">
+    <div class="col-md-4">
       <div class="kpi-card">
         <div class="kpi-top">
           <div><div class="kpi-label">Completed</div><div class="kpi-value tabular-nums text-success" id="todoKpiCompleted">{{ $stats['completed'] }}</div></div>
           <div class="kpi-icon success"><i class="bi bi-check-circle-fill"></i></div>
         </div>
         <div class="kpi-meta">Done &amp; closed</div>
-      </div>
-    </div>
-    <div class="col-xl-3 col-sm-6">
-      <div class="kpi-card">
-        <div class="kpi-top">
-          <div><div class="kpi-label">Overdue</div><div class="kpi-value tabular-nums {{ $stats['overdue'] > 0 ? 'text-danger' : '' }}" id="todoKpiOverdue">{{ $stats['overdue'] }}</div></div>
-          <div class="kpi-icon danger"><i class="bi bi-exclamation-circle-fill"></i></div>
-        </div>
-        <div class="kpi-meta">Past due date</div>
       </div>
     </div>
   </div>
@@ -79,7 +70,6 @@
             <th style="width:52px;" class="text-center">Done</th>
             <th>To-Do Item</th>
             <th style="width:120px;">Priority</th>
-            <th style="width:130px;">Due Date</th>
             <th style="width:120px;">Status</th>
             <th class="text-end" style="width:105px;">Actions</th>
           </tr>
@@ -113,18 +103,9 @@
                 @endif
               </td>
               <td><span class="badge-soft badge-soft-{{ $prTone }}">{{ $td->priority }}</span></td>
-              <td class="fs-13 tabular-nums">
-                @if($td->due_date)
-                  <span class="{{ $isOverdue ? 'text-danger fw-600' : '' }}">
-                    {{ \Carbon\Carbon::parse($td->due_date)->format('d-m-Y') }}
-                  </span>
-                @else
-                  <span class="text-muted">—</span>
-                @endif
-              </td>
               <td>
-                <span class="badge-soft todo-status-badge badge-soft-{{ $td->is_completed ? 'success' : ($isOverdue ? 'danger' : 'warning') }}">
-                  {{ $td->is_completed ? 'Completed' : ($isOverdue ? 'Overdue' : 'Pending') }}
+                <span class="badge-soft todo-status-badge badge-soft-{{ $td->is_completed ? 'success' : 'warning' }}">
+                  {{ $td->is_completed ? 'Completed' : 'Pending' }}
                 </span>
               </td>
               <td class="text-end">
@@ -153,17 +134,13 @@
                         <label class="form-label required">Title</label>
                         <input type="text" name="title" class="form-control" value="{{ $td->title }}" required>
                       </div>
-                      <div class="col-md-6">
+                      <div class="col-12">
                         <label class="form-label required">Priority</label>
                         <select name="priority" class="form-select" required>
                           @foreach(['Low', 'Medium', 'High', 'Urgent'] as $pr)
                             <option value="{{ $pr }}" @selected($td->priority === $pr)>{{ $pr }}</option>
                           @endforeach
                         </select>
-                      </div>
-                      <div class="col-md-6">
-                        <label class="form-label">Due Date</label>
-                        <input type="date" name="due_date" class="form-control" value="{{ $td->due_date }}">
                       </div>
                       <div class="col-12">
                         <label class="form-label">Notes</label>
@@ -180,7 +157,7 @@
             </div>
           @empty
             <tr>
-              <td colspan="6" class="text-center py-5">
+              <td colspan="5" class="text-center py-5">
                 <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:60px;height:60px;background:var(--dyg-primary-soft);color:var(--dyg-primary);">
                   <i class="bi bi-check2-circle fs-3"></i>
                 </div>
@@ -212,7 +189,7 @@
               <label class="form-label required">Title</label>
               <input type="text" name="title" class="form-control" placeholder="e.g. Review monthly payroll & approve pending leaves" required>
             </div>
-            <div class="col-md-6">
+            <div class="col-12">
               <label class="form-label required">Priority</label>
               <select name="priority" class="form-select" required>
                 <option value="Low">Low</option>
@@ -220,10 +197,6 @@
                 <option value="High">High</option>
                 <option value="Urgent">Urgent</option>
               </select>
-            </div>
-            <div class="col-md-6">
-              <label class="form-label">Due Date</label>
-              <input type="date" name="due_date" class="form-control" value="{{ date('Y-m-d') }}">
             </div>
             <div class="col-12">
               <label class="form-label">Notes (Optional)</label>

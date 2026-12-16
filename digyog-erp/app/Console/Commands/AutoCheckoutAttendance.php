@@ -21,7 +21,7 @@ class AutoCheckoutAttendance extends Command
         // 1. Close all open breaks
         $openBreaks = DB::table('attendance_breaks')->whereNull('ended_at')->get();
         foreach ($openBreaks as $brk) {
-            $mins = max(1, (int) Carbon::parse($brk->started_at)->diffInMinutes($nowUtc));
+            $mins = max(1, (int) Carbon::parse($brk->started_at, 'UTC')->diffInMinutes($nowUtc));
             DB::table('attendance_breaks')->where('id', $brk->id)->update([
                 'ended_at' => $nowUtc,
                 'duration_minutes' => $mins,
@@ -33,7 +33,7 @@ class AutoCheckoutAttendance extends Command
         $openSessions = DB::table('attendance_sessions')->whereNull('checked_out_at')->get();
         $count = 0;
         foreach ($openSessions as $session) {
-            $mins = max(1, (int) Carbon::parse($session->checked_in_at)->diffInMinutes($nowUtc));
+            $mins = max(1, (int) Carbon::parse($session->checked_in_at, 'UTC')->diffInMinutes($nowUtc));
             DB::table('attendance_sessions')->where('id', $session->id)->update([
                 'checked_out_at' => $nowUtc,
                 'duration_minutes' => $mins,

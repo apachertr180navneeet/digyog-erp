@@ -192,7 +192,7 @@ class AttendanceController extends Controller
         if (!$brk) return back()->with('error', 'No active break found.');
 
         $now = Carbon::now('UTC');
-        $mins = max(1, (int) Carbon::parse($brk->started_at)->diffInMinutes($now));
+        $mins = max(1, (int) Carbon::parse($brk->started_at, 'UTC')->diffInMinutes($now));
         DB::table('attendance_breaks')->where('id', $brk->id)->update(['ended_at' => $now, 'duration_minutes' => $mins, 'updated_at' => $now]);
 
         $session = DB::table('attendance_sessions')->where('id', $brk->attendance_session_id)->first();
@@ -214,8 +214,8 @@ class AttendanceController extends Controller
         $policy = self::getPolicy();
         $nowUtc = Carbon::now('UTC');
         $nowIst = $nowUtc->copy()->setTimezone('Asia/Kolkata');
-        $mins = max(1, (int) Carbon::parse($session->checked_in_at)->diffInMinutes($nowUtc));
-        $crossesMidnight = Carbon::parse($session->checked_in_at)->setTimezone('Asia/Kolkata')->toDateString() !== $nowIst->toDateString();
+        $mins = max(1, (int) Carbon::parse($session->checked_in_at, 'UTC')->diffInMinutes($nowUtc));
+        $crossesMidnight = Carbon::parse($session->checked_in_at, 'UTC')->setTimezone('Asia/Kolkata')->toDateString() !== $nowIst->toDateString();
 
         DB::table('attendance_sessions')->where('id', $session->id)->update([
             'checked_out_at' => $nowUtc,

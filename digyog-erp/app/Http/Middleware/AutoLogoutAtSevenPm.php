@@ -42,7 +42,7 @@ class AutoLogoutAtSevenPm
                             ->whereNull('ended_at')
                             ->get();
                         foreach ($openBreaks as $brk) {
-                            $bMins = max(1, (int) Carbon::parse($brk->started_at)->diffInMinutes($cutoffUtc));
+                            $bMins = max(1, (int) Carbon::parse($brk->started_at, 'UTC')->diffInMinutes($cutoffUtc));
                             DB::table('attendance_breaks')->where('id', $brk->id)->update([
                                 'ended_at' => $cutoffUtc,
                                 'duration_minutes' => $bMins,
@@ -51,7 +51,7 @@ class AutoLogoutAtSevenPm
                         }
 
                         // Close attendance session at 7:00 PM IST
-                        $sMins = max(1, (int) Carbon::parse($openSession->checked_in_at)->diffInMinutes($cutoffUtc));
+                        $sMins = max(1, (int) Carbon::parse($openSession->checked_in_at, 'UTC')->diffInMinutes($cutoffUtc));
                         DB::table('attendance_sessions')->where('id', $openSession->id)->update([
                             'checked_out_at' => $cutoffUtc,
                             'duration_minutes' => $sMins,
@@ -66,8 +66,9 @@ class AutoLogoutAtSevenPm
                         $request->session()->invalidate();
                         $request->session()->regenerateToken();
 
+                        $logoutLabel = Carbon::createFromFormat('H:i', $logoutTime)->format('h:i A');
                         return redirect()->route('login')
-                            ->withErrors(['email' => 'You were automatically checked out and logged out at 7:00 PM IST.']);
+                            ->withErrors(['email' => "You were automatically checked out and logged out at {$logoutLabel} IST."]);
                     }
                 }
             }
