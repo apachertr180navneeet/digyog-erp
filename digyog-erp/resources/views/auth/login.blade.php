@@ -384,7 +384,7 @@
     (function () {
       const clk = document.getElementById('loginIstClock');
       const tick = () => {
-        if (clk) clk.textContent = new Date().toLocaleTimeString('en-IN', { hour12: false, timeZone: 'Asia/Kolkata' });
+        if (clk) clk.textContent = new Date().toLocaleTimeString('en-IN', { hour12: true, timeZone: 'Asia/Kolkata' });
       };
       tick();
       setInterval(tick, 1000);

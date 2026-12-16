@@ -132,11 +132,25 @@
           @if(request('q') || request('status') || request('priority'))
             <a href="{{ route('projects.index') }}" class="btn btn-sm btn-outline-secondary">Reset</a>
           @endif
-          <span class="ms-lg-auto badge-soft badge-soft-primary">{{ $projects->count() }} Project(s)</span>
+          <div class="ms-lg-auto d-flex align-items-center gap-2">
+            <div class="d-inline-flex align-items-center gap-1 p-1 rounded-3 border" id="prjViewToggle" style="background:rgba(148,163,184,0.08);">
+              <button type="button" class="btn btn-sm border-0 rounded-2 px-2 py-1 fs-12 fw-600 prj-view-btn active" data-view="table" title="Table View">
+                <i class="bi bi-table me-1"></i>Table
+              </button>
+              <button type="button" class="btn btn-sm border-0 rounded-2 px-2 py-1 fs-12 fw-600 prj-view-btn" data-view="card" title="Card View">
+                <i class="bi bi-grid-3x3-gap me-1"></i>Cards
+              </button>
+            </div>
+            <span class="badge-soft badge-soft-primary">{{ $projects->count() }} Project(s)</span>
+          </div>
         </form>
       </div>
+      <style>
+        #prjViewToggle .prj-view-btn { color: var(--dyg-text-muted, #64748B); background: transparent; transition: all 0.15s ease; }
+        #prjViewToggle .prj-view-btn.active { background: var(--dyg-surface, #FFFFFF); color: var(--dyg-text, #0F172A); box-shadow: 0 1px 3px rgba(15,23,42,0.1); }
+      </style>
 
-      <div class="table-responsive">
+      <div id="projectsTableView" class="table-responsive">
         <table class="table table-erp">
           <thead>
             <tr>
@@ -236,6 +250,81 @@
           </tbody>
         </table>
       </div>
+
+      <div id="projectsCardView" class="p-3 d-none">
+        <div class="row g-3">
+          @forelse($projects as $p)
+            @php
+              $stTone = match($p->status) {
+                'Completed' => 'success',
+                'In Progress' => 'primary',
+                'On Hold' => 'warning',
+                'Cancelled' => 'danger',
+                default => 'secondary',
+              };
+              $prTone = match($p->priority) {
+                'Critical' => 'danger',
+                'High' => 'warning',
+                'Medium' => 'info',
+                default => 'secondary',
+              };
+            @endphp
+            <div class="col-xl-4 col-md-6" data-ajax-item>
+              <div class="card h-100 border shadow-none">
+                <div class="card-body d-flex flex-column justify-content-between gap-3">
+                  <div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                      <span class="code-pill">{{ $p->code }}</span>
+                      <div class="d-flex align-items-center gap-1">
+                        <span class="badge-soft badge-soft-{{ $prTone }}">{{ $p->priority }}</span>
+                        <span class="badge-soft badge-soft-{{ $stTone }}">{{ $p->status }}</span>
+                      </div>
+                    </div>
+                    <h6 class="fw-bold mb-1">{{ $p->name }}</h6>
+                    <div class="fs-12 text-muted mb-3">{{ $p->client_name }} @if($p->tech_stack) • {{ \Illuminate\Support\Str::limit($p->tech_stack, 32) }} @endif</div>
+
+                    <div class="d-flex justify-content-between align-items-center fs-12 mb-1">
+                      <span class="text-muted">Progress ({{ $p->tasks_count }} tasks)</span>
+                      <span class="fw-600 tabular-nums">{{ $p->progress_percent }}%</span>
+                    </div>
+                    <div class="progress mb-3" style="height:6px;">
+                      <div class="progress-bar bg-{{ $p->progress_percent == 100 ? 'success' : 'primary' }}" style="width:{{ $p->progress_percent }}%"></div>
+                    </div>
+                  </div>
+
+                  <div class="pt-2 border-top d-flex justify-content-between align-items-center gap-2">
+                    <div class="fs-12">
+                      <div class="fw-600 tabular-nums">₹{{ number_format($p->budget) }}</div>
+                      <div class="fs-11 text-muted">{{ \Carbon\Carbon::parse($p->start_date)->format('d-m-Y') }}{{ $p->end_date ? ' → ' . \Carbon\Carbon::parse($p->end_date)->format('d-m-Y') : '' }}</div>
+                    </div>
+                    @if(auth()->user()->hasPermission('projects.manage'))
+                      <div class="d-inline-flex gap-1">
+                        <a href="{{ route('projects.edit', $p->id) }}" class="tbl-action-btn edit" title="Edit Project"><i class="bi bi-pencil"></i></a>
+                        <form method="POST" action="{{ route('projects.destroy', $p->id) }}" data-confirm="Delete project {{ $p->name }}?">
+                          @csrf @method('DELETE')
+                          <button type="submit" class="tbl-action-btn delete" title="Delete Project"><i class="bi bi-trash"></i></button>
+                        </form>
+                      </div>
+                    @endif
+                  </div>
+                </div>
+              </div>
+            </div>
+          @empty
+            <div class="col-12 text-center py-5">
+              <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:60px;height:60px;background:var(--dyg-primary-soft);color:var(--dyg-primary);">
+                <i class="bi bi-kanban fs-3"></i>
+              </div>
+              <h6 class="fw-bold mb-1">No projects found</h6>
+              <p class="text-muted fs-13 mb-3">Create your first project to track milestones, teams, tasks, and delivery progress.</p>
+              @if(auth()->user()->hasPermission('projects.manage'))
+                <a href="{{ route('projects.create') }}" class="btn btn-sm btn-primary"><i class="bi bi-folder-plus me-1"></i>Create First Project</a>
+              @endif
+            </div>
+          @endforelse
+        </div>
+      </div>
+
       <div class="card-footer d-flex flex-wrap justify-content-between align-items-center gap-2 fs-12 text-muted">
         <span>Showing <strong class="text-body">{{ $projects->count() }}</strong> project(s)</span>
         <span>Dates in DD-MM-YYYY • Budget in INR (₹)</span>
@@ -243,3 +332,26 @@
     </div>
   @endif
 @endsection
+
+@push('scripts')
+<script>
+  (function () {
+    const STORAGE_KEY = 'digyog_projects_view';
+    const tableEl = document.getElementById('projectsTableView');
+    const cardEl = document.getElementById('projectsCardView');
+    const btns = document.querySelectorAll('#prjViewToggle .prj-view-btn');
+    if (!tableEl || !cardEl || !btns.length) return;
+
+    function setView(mode) {
+      const isCard = mode === 'card';
+      tableEl.classList.toggle('d-none', isCard);
+      cardEl.classList.toggle('d-none', !isCard);
+      btns.forEach(b => b.classList.toggle('active', b.dataset.view === mode));
+      localStorage.setItem(STORAGE_KEY, mode);
+    }
+
+    setView(localStorage.getItem(STORAGE_KEY) === 'card' ? 'card' : 'table');
+    btns.forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+  })();
+</script>
+@endpush

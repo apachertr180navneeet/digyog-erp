@@ -188,6 +188,11 @@
   <script src="{{ asset('assets/js/charts.js') }}"></script>
   <script src="{{ asset('assets/js/forms.js') }}"></script>
   <script src="{{ asset('assets/js/tables.js') }}"></script>
+  <script src="{{ asset('assets/js/table-cards.js') }}"></script>
+  <style>
+    .tc-btn { color: var(--dyg-text-muted, #64748B); background: transparent; transition: all 0.15s ease; }
+    .tc-btn.active { background: var(--dyg-surface, #FFFFFF); color: var(--dyg-text, #0F172A); box-shadow: 0 1px 3px rgba(15,23,42,0.1); }
+  </style>
   @if(session('success') || session('error') || session('warning') || session('info') || $errors->any())
   <script>
     document.addEventListener('DOMContentLoaded', function () {

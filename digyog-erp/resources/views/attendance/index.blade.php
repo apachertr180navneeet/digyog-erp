@@ -60,7 +60,7 @@
 
   <div class="card"><div class="card-header">Recent Sessions</div>
     <div class="table-responsive"><table class="table table-erp"><thead><tr><th>ID</th><th>Employee</th><th>Check In (IST)</th><th>Check Out (IST)</th><th>Duration (hrs)</th></tr></thead><tbody>
-      @forelse($sessions as $s)<tr><td>#{{ $s->id }}</td><td>{{ $s->first_name }} {{ $s->last_name }}</td><td>{{ \Carbon\Carbon::parse($s->checked_in_at)->setTimezone('Asia/Kolkata')->format('d-m-Y H:i:s') }}</td><td>{{ $s->checked_out_at ? \Carbon\Carbon::parse($s->checked_out_at)->setTimezone('Asia/Kolkata')->format('d-m-Y H:i:s') : 'Active' }}</td><td class="fw-600 tabular-nums">{{ $fmtDuration($s->duration_minutes) }}</td></tr>@empty<tr><td colspan="5" class="text-center text-muted py-3">Click Check In above to create your first live session.</td></tr>@endforelse
+      @forelse($sessions as $s)<tr><td>#{{ $s->id }}</td><td>{{ $s->first_name }} {{ $s->last_name }}</td><td>{{ \Carbon\Carbon::parse($s->checked_in_at)->setTimezone('Asia/Kolkata')->format('d-m-Y h:i:s A') }}</td><td>{{ $s->checked_out_at ? \Carbon\Carbon::parse($s->checked_out_at)->setTimezone('Asia/Kolkata')->format('d-m-Y h:i:s A') : 'Active' }}</td><td class="fw-600 tabular-nums">{{ $fmtDuration($s->duration_minutes) }}</td></tr>@empty<tr><td colspan="5" class="text-center text-muted py-3">Click Check In above to create your first live session.</td></tr>@endforelse
     </tbody></table></div>
   </div>
 @endsection

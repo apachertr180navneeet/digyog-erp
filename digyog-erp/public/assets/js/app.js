@@ -86,7 +86,7 @@
       const updateClock = () => {
         const now = new Date();
         clockEl.textContent = now.toLocaleTimeString("en-IN", {
-          hour12: false,
+          hour12: true,
           timeZone: "Asia/Kolkata"
         });
       };
