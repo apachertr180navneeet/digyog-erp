@@ -21,8 +21,9 @@ class LeaveController extends Controller
         $leaveTypes = DB::table('leave_types')->get();
         $employee = Auth::user()->employee();
         $year = Carbon::now('Asia/Kolkata')->year;
-        if ($employee) {
-            self::ensureEmployeeBalancesForYear($employee->id, $year);
+        // Automatically ensure & carry forward unused Paid Leave for the current year
+        foreach (DB::table('employees')->where('status', 'Active')->pluck('id') as $empId) {
+            self::ensureEmployeeBalancesForYear((int) $empId, $year);
         }
         $balances = $employee
             ? DB::table('leave_balances')->join('leave_types', 'leave_balances.leave_type_id', '=', 'leave_types.id')
@@ -70,6 +71,11 @@ class LeaveController extends Controller
 
     public function managerApprove(int $id)
     {
+        if (Auth::user()?->hasRole('admin')) {
+            $this->finalizeLeaveApproval($id);
+            return back()->with('success', 'Leave Final Approved by Admin! Leave balance updated.');
+        }
+
         DB::table('leave_requests')->where('id', $id)->where('stage', 'Manager Pending')->update([
             'stage' => 'HR Pending',
             'manager_reviewed_by' => Auth::id(),
@@ -81,34 +87,46 @@ class LeaveController extends Controller
 
     public function hrFinalApprove(int $id)
     {
+        $this->finalizeLeaveApproval($id);
+        return back()->with('success', 'HR Final Approval complete! Leave balance updated.');
+    }
+
+    private function finalizeLeaveApproval(int $id): void
+    {
         DB::transaction(function () use ($id) {
-            $req = DB::table('leave_requests')->where('id', $id)->where('stage', 'HR Pending')->lockForUpdate()->first();
+            $req = DB::table('leave_requests')
+                ->where('id', $id)
+                ->whereIn('stage', ['Manager Pending', 'HR Pending'])
+                ->lockForUpdate()
+                ->first();
             if (!$req) return;
 
+            $now = now();
             DB::table('leave_requests')->where('id', $id)->update([
                 'stage' => 'Final Approved',
+                'manager_reviewed_by' => $req->manager_reviewed_by ?? Auth::id(),
+                'manager_reviewed_at' => $req->manager_reviewed_at ?? $now,
                 'hr_reviewed_by' => Auth::id(),
-                'hr_reviewed_at' => now(),
+                'hr_reviewed_at' => $now,
                 'balance_deducted' => true,
-                'updated_at' => now(),
+                'updated_at' => $now,
             ]);
 
-            // Deduct balance ONLY here (after final HR approval)
-            $bal = DB::table('leave_balances')
-                ->where('employee_id', $req->employee_id)
-                ->where('leave_type_id', $req->leave_type_id)
-                ->where('year', Carbon::parse($req->from_date)->year)
-                ->first();
-            if ($bal) {
-                DB::table('leave_balances')->where('id', $bal->id)->update([
-                    'used' => $bal->used + $req->total_days,
-                    'available' => max(0, $bal->available - $req->total_days),
-                    'updated_at' => now(),
-                ]);
+            if (!$req->balance_deducted) {
+                $bal = DB::table('leave_balances')
+                    ->where('employee_id', $req->employee_id)
+                    ->where('leave_type_id', $req->leave_type_id)
+                    ->where('year', Carbon::parse($req->from_date)->year)
+                    ->first();
+                if ($bal) {
+                    DB::table('leave_balances')->where('id', $bal->id)->update([
+                        'used' => $bal->used + $req->total_days,
+                        'available' => max(0, $bal->available - $req->total_days),
+                        'updated_at' => $now,
+                    ]);
+                }
             }
         });
-
-        return back()->with('success', 'HR Final Approval complete! Leave balance updated.');
     }
 
     public function reject(int $id)

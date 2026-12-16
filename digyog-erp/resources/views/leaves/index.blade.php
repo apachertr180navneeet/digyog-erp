@@ -3,15 +3,6 @@
 @section('subtitle', 'Track leave balances and multi-stage approvals (Employee → Manager → HR Final).')
 
 @section('actions')
-  @if(auth()->user()->hasPermission('leaves.approve_hr'))
-    <form method="POST" action="{{ route('leaves.carry-forward') }}" class="d-inline" data-confirm="Carry forward unused Paid Leave balances from {{ $year ?? now()->year }} to {{ ($year ?? now()->year) + 1 }}?" data-confirm-title="Carry Forward Paid Leave?" data-confirm-btn="Yes, Carry Forward" data-confirm-icon="question">
-      @csrf
-      <input type="hidden" name="from_year" value="{{ $year ?? now()->year }}">
-      <button type="submit" class="btn btn-sm btn-outline-primary">
-        <i class="bi bi-arrow-right-circle me-1"></i>Carry Forward Paid Leave
-      </button>
-    </form>
-  @endif
   @if(auth()->user()->hasPermission('leaves.apply') || auth()->user()->employee())
     <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#applyLeaveModal">
       <i class="bi bi-plus-lg me-1"></i>Apply Leave
@@ -176,7 +167,11 @@
               </td>
               <td class="text-end">
                 <div class="d-inline-flex gap-1">
-                  @if($r->stage === 'Manager Pending' && auth()->user()->hasPermission('leaves.approve_manager'))
+                  @if($r->stage === 'Manager Pending' && auth()->user()->hasRole('admin'))
+                    <form method="POST" action="{{ route('leaves.manager-approve', $r->id) }}" class="mb-0">@csrf
+                      <button type="submit" class="btn btn-sm btn-success py-1 px-2 fs-11 fw-600">Final Approve</button>
+                    </form>
+                  @elseif($r->stage === 'Manager Pending' && auth()->user()->hasPermission('leaves.approve_manager'))
                     <form method="POST" action="{{ route('leaves.manager-approve', $r->id) }}" class="mb-0">@csrf
                       <button type="submit" class="btn btn-sm btn-outline-primary py-1 px-2 fs-11 fw-600">Mgr Approve</button>
                     </form>
