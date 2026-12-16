@@ -54,6 +54,12 @@ class DashboardController extends Controller
             ? DB::table('attendance_breaks')->where('attendance_session_id', $activeSession->id)->whereNull('ended_at')->latest()->first()
             : null;
 
-        return view('dashboard.index', compact('stats', 'teams', 'projects', 'pendingLeaves', 'myTasks', 'employee', 'activeSession', 'activeBreak'));
+        $runningTimers = DB::table('time_entries')
+            ->where('is_running', true)
+            ->whereNotNull('task_id')
+            ->pluck('started_at', 'task_id')
+            ->map(fn ($dt) => Carbon::parse($dt, 'UTC')->toIso8601String());
+
+        return view('dashboard.index', compact('stats', 'teams', 'projects', 'pendingLeaves', 'myTasks', 'runningTimers', 'employee', 'activeSession', 'activeBreak'));
     }
 }

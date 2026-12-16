@@ -54,20 +54,14 @@
           @if(auth()->user()->hasPermission('projects.view'))
           <li class="sidebar-item"><a href="{{ route('projects.index') }}" class="sidebar-link {{ request()->routeIs('projects.*') ? 'active' : '' }}"><i class="bi bi-kanban-fill nav-icon"></i><span>Projects</span></a></li>
           @endif
-          @if(auth()->user()->hasPermission('tasks.view'))
-          <li class="sidebar-item"><a href="{{ route('tasks.index') }}" class="sidebar-link {{ request()->routeIs('tasks.index') ? 'active' : '' }}"><i class="bi bi-check2-square nav-icon"></i><span>Tasks</span></a></li>
-          @endif
           @if(auth()->user()->hasPermission('tasks.manage'))
           <li class="sidebar-item"><a href="{{ route('task-categories.index') }}" class="sidebar-link {{ request()->routeIs('task-categories.*') ? 'active' : '' }}"><i class="bi bi-tags-fill nav-icon"></i><span>Task Categories</span></a></li>
           @endif
-          @if(auth()->user()->hasPermission('tasks.kanban'))
-          <li class="sidebar-item"><a href="{{ route('tasks.kanban') }}" class="sidebar-link {{ request()->routeIs('tasks.kanban') ? 'active' : '' }}"><i class="bi bi-columns-gap nav-icon"></i><span>Kanban Board</span></a></li>
+          @if(auth()->user()->hasPermission('tasks.view'))
+          <li class="sidebar-item"><a href="{{ route('tasks.index') }}" class="sidebar-link {{ request()->routeIs('tasks.index') ? 'active' : '' }}"><i class="bi bi-check2-square nav-icon"></i><span>Tasks</span></a></li>
           @endif
           @if(auth()->user()->hasPermission('time_tracking.view'))
           <li class="sidebar-item"><a href="{{ route('time-tracking.index') }}" class="sidebar-link {{ request()->routeIs('time-tracking.*') ? 'active' : '' }}"><i class="bi bi-stopwatch-fill nav-icon"></i><span>Time Tracking</span></a></li>
-          @endif
-          @if(auth()->user()->hasPermission('daily_reports.view'))
-          <li class="sidebar-item"><a href="{{ route('daily-reports.index') }}" class="sidebar-link {{ request()->routeIs('daily-reports.*') ? 'active' : '' }}"><i class="bi bi-journal-text nav-icon"></i><span>Daily Reports</span></a></li>
           @endif
 
           <div class="sidebar-section-label">HR &amp; Finance</div>
@@ -192,7 +186,7 @@
   <!-- Mobile Bottom App Bar -->
   <nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
     <a href="{{ route('dashboard') }}" class="{{ request()->routeIs('dashboard') ? 'active' : '' }}"><i class="bi bi-grid-1x2-fill"></i><span>Home</span></a>
-    <a href="{{ route('tasks.kanban') }}" class="{{ request()->routeIs('tasks.*') ? 'active' : '' }}"><i class="bi bi-kanban-fill"></i><span>Tasks</span></a>
+    <a href="{{ route('tasks.index') }}" class="{{ request()->routeIs('tasks.*') ? 'active' : '' }}"><i class="bi bi-check2-square"></i><span>Tasks</span></a>
     <a href="{{ route('attendance.index') }}" class="{{ request()->routeIs('attendance.*') ? 'active' : '' }}"><i class="bi bi-clock-fill"></i><span>Attend</span></a>
     <a href="{{ route('leaves.index') }}" class="{{ request()->routeIs('leaves.*') ? 'active' : '' }}"><i class="bi bi-calendar2-check-fill"></i><span>Leaves</span></a>
     <button type="button" id="mobileBottomMenuBtn"><i class="bi bi-list"></i><span>Menu</span></button>

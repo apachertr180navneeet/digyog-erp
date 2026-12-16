@@ -3,11 +3,6 @@
 @section('subtitle', 'Track tasks, automatic deadline status, and carry-forward (original Task ID never duplicated).')
 
 @section('actions')
-  @if(auth()->user()->hasPermission('tasks.kanban'))
-    <a href="{{ route('tasks.kanban') }}" class="btn btn-sm btn-outline-secondary">
-      <i class="bi bi-columns-gap me-1"></i>Kanban Board
-    </a>
-  @endif
   @if(auth()->user()->hasPermission('tasks.manage'))
     <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addTaskModal">
       <i class="bi bi-plus-lg me-1"></i>Create Task
@@ -235,12 +230,26 @@
                       <div class="col-md-4"><label class="form-label required">Task Code</label><input type="text" name="code" class="form-control" value="{{ $t->code }}" required></div>
                       <div class="col-md-8"><label class="form-label required">Task Title</label><input type="text" name="title" class="form-control" value="{{ $t->title }}" required></div>
                       <div class="col-md-6"><label class="form-label required">Project</label><select name="project_id" class="form-select" required>@foreach($projects as $p)<option value="{{ $p->id }}" @selected($t->project_id == $p->id)>{{ $p->code }} — {{ $p->name }}</option>@endforeach</select></div>
-                      <div class="col-md-6"><label class="form-label">Category</label><select name="category_id" class="form-select"><option value="">No category</option>@foreach($categories as $cat)<option value="{{ $cat->id }}" @selected($t->category_id == $cat->id)>{{ $cat->name }}</option>@endforeach</select></div>
+                      <div class="col-md-6"><label class="form-label">Category</label><select name="category_id" class="form-select task-category-select"><option value="" data-duration="">No category</option>@foreach($categories as $cat)<option value="{{ $cat->id }}" data-duration="{{ $cat->duration_minutes ?? '' }}" @selected($t->category_id == $cat->id)>{{ $cat->name }}</option>@endforeach</select></div>
                       <div class="col-md-4"><label class="form-label">Assignee</label><select name="assignee_id" class="form-select"><option value="">Unassigned</option>@foreach($employees as $e)<option value="{{ $e->id }}" @selected($t->assignee_id == $e->id)>{{ $e->first_name }} {{ $e->last_name }}</option>@endforeach</select></div>
                       <div class="col-md-4"><label class="form-label">Assign Date</label><input type="date" name="start_date" class="form-control" value="{{ $t->start_date }}"></div>
                       <div class="col-md-4"><label class="form-label">Due Date</label><input type="date" name="due_date" class="form-control" value="{{ $t->due_date }}"></div>
-                      <div class="col-md-6"><label class="form-label required">Priority</label><select name="priority" class="form-select" required>@foreach(['Low','Medium','High','Critical'] as $pr)<option @selected($t->priority===$pr)>{{ $pr }}</option>@endforeach</select></div>
-                      <div class="col-md-6"><label class="form-label required">Status</label><select name="status" class="form-select" required>@foreach(['Backlog','To Do','In Progress','In Review','Testing','Completed','Overdue','On Hold'] as $st)<option @selected($t->status===$st)>{{ $st }}</option>@endforeach</select></div>
+                      @php
+                        $estTotalMins = (int) round(((float) ($t->estimated_hours ?? 0)) * 60);
+                        $estH = $estTotalMins > 0 ? intdiv($estTotalMins, 60) : '';
+                        $estM = $estTotalMins > 0 ? ($estTotalMins % 60) : '';
+                      @endphp
+                      <div class="col-md-4"><label class="form-label required">Priority</label><select name="priority" class="form-select" required>@foreach(['Low','Medium','High','Critical'] as $pr)<option @selected($t->priority===$pr)>{{ $pr }}</option>@endforeach</select></div>
+                      <div class="col-md-4"><label class="form-label required">Status</label><select name="status" class="form-select" required>@foreach(['Backlog','To Do','In Progress','In Review','Testing','Completed','Overdue','On Hold'] as $st)<option @selected($t->status===$st)>{{ $st }}</option>@endforeach</select></div>
+                      <div class="col-md-4">
+                        <label class="form-label">Estimated Time</label>
+                        <div class="input-group">
+                          <input type="number" name="est_hours" class="form-control est-hours-input" min="0" max="999" value="{{ $estH }}" placeholder="0">
+                          <span class="input-group-text">hr</span>
+                          <input type="number" name="est_mins" class="form-control est-mins-input" min="0" max="59" value="{{ $estM }}" placeholder="0">
+                          <span class="input-group-text">min</span>
+                        </div>
+                      </div>
                       <div class="col-12"><label class="form-label">Description</label><textarea name="description" class="form-control" rows="2">{{ $t->description }}</textarea></div>
                     </div>
                     <div class="modal-footer">
@@ -295,13 +304,22 @@
                 <label class="form-label mb-0">Category</label>
                 <a href="{{ route('task-categories.index') }}" class="fs-11 fw-600">+ Manage</a>
               </div>
-              <select name="category_id" class="form-select"><option value="">Select category</option>@foreach($categories as $cat)<option value="{{ $cat->id }}">{{ $cat->name }}</option>@endforeach</select>
+              <select name="category_id" class="form-select task-category-select"><option value="" data-duration="">Select category</option>@foreach($categories as $cat)<option value="{{ $cat->id }}" data-duration="{{ $cat->duration_minutes ?? '' }}">{{ $cat->name }}</option>@endforeach</select>
             </div>
             <div class="col-md-4"><label class="form-label">Assignee</label><select name="assignee_id" class="form-select"><option value="">Unassigned</option>@foreach($employees as $e)<option value="{{ $e->id }}">{{ $e->first_name }} {{ $e->last_name }} ({{ $e->employee_code }})</option>@endforeach</select></div>
             <div class="col-md-4"><label class="form-label">Assign Date</label><input type="date" name="start_date" class="form-control" value="{{ date('Y-m-d') }}"></div>
             <div class="col-md-4"><label class="form-label">Due Date</label><input type="date" name="due_date" class="form-control"></div>
-            <div class="col-md-6"><label class="form-label required">Priority</label><select name="priority" class="form-select" required><option>Low</option><option selected>Medium</option><option>High</option><option>Critical</option></select></div>
-            <div class="col-md-6"><label class="form-label required">Status</label><select name="status" class="form-select" required><option>Backlog</option><option selected>To Do</option><option>In Progress</option><option>In Review</option><option>Testing</option><option>Completed</option><option>On Hold</option></select></div>
+            <div class="col-md-4"><label class="form-label required">Priority</label><select name="priority" class="form-select" required><option>Low</option><option selected>Medium</option><option>High</option><option>Critical</option></select></div>
+            <div class="col-md-4"><label class="form-label required">Status</label><select name="status" class="form-select" required><option>Backlog</option><option selected>To Do</option><option>In Progress</option><option>In Review</option><option>Testing</option><option>Completed</option><option>On Hold</option></select></div>
+            <div class="col-md-4">
+              <label class="form-label">Estimated Time</label>
+              <div class="input-group">
+                <input type="number" name="est_hours" class="form-control est-hours-input" min="0" max="999" placeholder="0">
+                <span class="input-group-text">hr</span>
+                <input type="number" name="est_mins" class="form-control est-mins-input" min="0" max="59" placeholder="0">
+                <span class="input-group-text">min</span>
+              </div>
+            </div>
             <div class="col-12"><label class="form-label">Description</label><textarea name="description" class="form-control" rows="2" placeholder="Task scope and acceptance criteria..."></textarea></div>
           </div>
           <div class="modal-footer">
@@ -314,3 +332,20 @@
   </div>
   @endif
 @endsection
+
+@push('scripts')
+<script>
+  document.addEventListener('change', function (e) {
+    if (!e.target.matches('.task-category-select')) return;
+    const opt = e.target.options[e.target.selectedIndex];
+    const mins = parseInt(opt?.dataset.duration || '', 10);
+    if (isNaN(mins) || mins <= 0) return;
+    const form = e.target.closest('form');
+    if (!form) return;
+    const hInput = form.querySelector('.est-hours-input');
+    const mInput = form.querySelector('.est-mins-input');
+    if (hInput) hInput.value = Math.floor(mins / 60);
+    if (mInput) mInput.value = mins % 60;
+  });
+</script>
+@endpush

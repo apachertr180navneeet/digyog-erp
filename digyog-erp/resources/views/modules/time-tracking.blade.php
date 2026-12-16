@@ -63,66 +63,6 @@
     </div>
   </div>
 
-  <!-- Live Dark Navy Timer Console -->
-  @if($emp)
-  <div class="card border-0 text-white mb-4" style="background:linear-gradient(135deg, #1E293B 0%, #0F172A 60%, #172554 100%);border-radius:16px;">
-    <div class="card-body p-4">
-      @if($runningEntry)
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
-          <div>
-            <div class="d-flex align-items-center gap-2 mb-1">
-              <span class="badge rounded-pill px-3 py-1" style="background:rgba(22,163,74,0.28);color:#86EFAC;font-weight:600;font-size:11.5px;">
-                <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#4ADE80;margin-right:6px;"></span>Timer Running
-              </span>
-              <span class="fs-12 opacity-75">{{ $runningEntry->project_code }} {{ $runningEntry->task_code ? '• ' . $runningEntry->task_code : '' }}</span>
-            </div>
-            <div class="fw-bold" id="liveDbTimer" data-started="{{ \Carbon\Carbon::parse($runningEntry->started_at)->toIso8601String() }}" style="font-size:44px;font-variant-numeric:tabular-nums;letter-spacing:1px;line-height:1.1;">00:00:00</div>
-            <div class="fs-12 opacity-75 mt-1">{{ $runningEntry->project_name }} • Started {{ \Carbon\Carbon::parse($runningEntry->started_at)->setTimezone('Asia/Kolkata')->format('h:i A') }} IST</div>
-          </div>
-          <form method="POST" action="{{ route('time-tracking.stop', $runningEntry->id) }}">
-            @csrf
-            <button type="submit" class="btn btn-danger px-4 py-2 fw-semibold">
-              <i class="bi bi-stop-circle-fill me-2"></i>Stop &amp; Log Time
-            </button>
-          </form>
-        </div>
-      @else
-        <form method="POST" action="{{ route('time-tracking.start') }}" class="row g-3 align-items-end">
-          @csrf
-          <div class="col-lg-3">
-            <div class="fs-11 text-uppercase fw-600 opacity-75 mb-1">Live Work Timer</div>
-            <div class="fw-bold tabular-nums" style="font-size:34px;line-height:1;">00:00:00</div>
-            <div class="fs-11 opacity-75 mt-1">Single active timer rule</div>
-          </div>
-          <div class="col-lg-4 col-md-6">
-            <label class="form-label text-white opacity-75 fs-12 mb-1">Project</label>
-            <select name="project_id" class="form-select" required>
-              <option value="">Select project...</option>
-              @foreach($projects as $p)
-                <option value="{{ $p->id }}">{{ $p->code }} — {{ $p->name }}</option>
-              @endforeach
-            </select>
-          </div>
-          <div class="col-lg-3 col-md-6">
-            <label class="form-label text-white opacity-75 fs-12 mb-1">Task (Optional)</label>
-            <select name="task_id" class="form-select">
-              <option value="">No specific task</option>
-              @foreach($tasks as $t)
-                <option value="{{ $t->id }}">{{ $t->code }} — {{ \Illuminate\Support\Str::limit($t->title, 26) }}</option>
-              @endforeach
-            </select>
-          </div>
-          <div class="col-lg-2">
-            <button type="submit" class="btn btn-success w-100 py-2 fw-semibold">
-              <i class="bi bi-play-fill me-1"></i>Start Timer
-            </button>
-          </div>
-        </form>
-      @endif
-    </div>
-  </div>
-  @endif
-
   <!-- Time Entries DataGrid -->
   <div class="card">
     <div class="table-toolbar">
@@ -176,7 +116,10 @@
               </td>
               <td>
                 @if($e->is_running)
-                  <span class="badge-soft badge-soft-success"><i class="bi bi-record-fill"></i>Running</span>
+                  <span class="badge-soft badge-soft-success d-inline-flex align-items-center gap-1 tabular-nums">
+                    <i class="bi bi-record-fill"></i>
+                    <span class="tt-live-timer" data-started="{{ $e->started_at ? \Carbon\Carbon::parse($e->started_at, 'UTC')->toIso8601String() : '' }}">Running</span>
+                  </span>
                 @else
                   <span class="code-pill">{{ $h }}h {{ str_pad($m, 2, '0', STR_PAD_LEFT) }}m</span>
                 @endif
@@ -265,15 +208,24 @@
 @push('scripts')
 <script>
   (function () {
-    const el = document.getElementById('liveDbTimer');
-    if (!el || !el.dataset.started) return;
-    const startMs = new Date(el.dataset.started).getTime();
+    const formatSec = (sec) => {
+      sec = Math.max(0, Math.floor(sec));
+      const h = String(Math.floor(sec / 3600)).padStart(2, '0');
+      const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${h}:${m}:${s}`;
+    };
+
+    const rowTimers = document.querySelectorAll('.tt-live-timer');
+    if (!rowTimers.length) return;
+
     const tick = () => {
-      const diff = Math.max(0, Math.floor((Date.now() - startMs) / 1000));
-      const h = String(Math.floor(diff / 3600)).padStart(2, '0');
-      const m = String(Math.floor((diff % 3600) / 60)).padStart(2, '0');
-      const s = String(diff % 60).padStart(2, '0');
-      el.textContent = `${h}:${m}:${s}`;
+      const now = Date.now();
+      rowTimers.forEach(el => {
+        if (!el.dataset.started) return;
+        const startMs = Date.parse(el.dataset.started);
+        if (!isNaN(startMs)) el.textContent = `Running · ${formatSec((now - startMs) / 1000)}`;
+      });
     };
     tick();
     setInterval(tick, 1000);

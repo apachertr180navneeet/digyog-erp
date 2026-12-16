@@ -179,31 +179,6 @@ class TaskController extends Controller
         return view('tasks.index', compact('tasks', 'stats', 'projects', 'employees', 'categories', 'nextCode'));
     }
 
-    public function kanban()
-    {
-        $user = Auth::user();
-        $employee = $user->employee();
-        $columns = ['Backlog', 'To Do', 'In Progress', 'In Review', 'Testing', 'Completed'];
-        $q = DB::table('tasks')
-            ->join('projects', 'tasks.project_id', '=', 'projects.id')
-            ->leftJoin('employees', 'tasks.assignee_id', '=', 'employees.id')
-            ->select('tasks.*', 'projects.code as project_code', DB::raw("CONCAT(employees.first_name,' ',employees.last_name) as assignee_name"));
-
-        if ($user->roleSlug() === 'employee' && $employee) {
-            $q->where('tasks.assignee_id', $employee->id);
-        }
-
-        $tasks = $q->get()->groupBy('status');
-
-        $runningTimers = DB::table('time_entries')
-            ->where('is_running', true)
-            ->whereNotNull('task_id')
-            ->pluck('started_at', 'task_id')
-            ->map(fn ($dt) => Carbon::parse($dt, 'UTC')->toIso8601String());
-
-        return view('tasks.kanban', compact('columns', 'tasks', 'runningTimers'));
-    }
-
     public function store(Request $request)
     {
         $data = $request->validate([
@@ -219,7 +194,11 @@ class TaskController extends Controller
             'start_date' => 'nullable|date',
             'due_date' => 'nullable|date',
             'estimated_hours' => 'nullable|numeric|min:0',
+            'est_hours' => 'nullable|integer|min:0|max:999',
+            'est_mins' => 'nullable|integer|min:0|max:59',
         ]);
+        $data['estimated_hours'] = $this->resolveEstimatedHours($data);
+        unset($data['est_hours'], $data['est_mins']);
         $data['start_date'] = $data['start_date'] ?? now()->toDateString();
         $data['task_type'] = $data['task_type'] ?? 'Feature';
         $data['estimated_hours'] = $data['estimated_hours'] ?? 0;
@@ -253,8 +232,11 @@ class TaskController extends Controller
             'start_date' => 'nullable|date',
             'due_date' => 'nullable|date',
             'estimated_hours' => 'nullable|numeric|min:0',
+            'est_hours' => 'nullable|integer|min:0|max:999',
+            'est_mins' => 'nullable|integer|min:0|max:59',
         ]);
-        $data['estimated_hours'] = $data['estimated_hours'] ?? 0;
+        $data['estimated_hours'] = $this->resolveEstimatedHours($data);
+        unset($data['est_hours'], $data['est_mins']);
         $data['updated_at'] = now();
 
         DB::table('tasks')->where('id', $id)->update($data);
@@ -348,5 +330,15 @@ class TaskController extends Controller
 
         self::syncProjectProgress((int) $task->project_id);
         return back()->with('success', "Task {$task->code} carried forward (ID preserved, count incremented).");
+    }
+
+    private function resolveEstimatedHours(array $data): float
+    {
+        $hasH = isset($data['est_hours']) && $data['est_hours'] !== '';
+        $hasM = isset($data['est_mins']) && $data['est_mins'] !== '';
+        if ($hasH || $hasM) {
+            return round((int) ($data['est_hours'] ?? 0) + ((int) ($data['est_mins'] ?? 0) / 60), 2);
+        }
+        return (float) ($data['estimated_hours'] ?? 0);
     }
 }
