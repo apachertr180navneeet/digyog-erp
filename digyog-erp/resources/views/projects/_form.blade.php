@@ -53,10 +53,10 @@
             <input type="text" id="name" name="name" class="form-control" value="{{ old('name', $prj->name ?? '') }}" placeholder="e.g. Digyog Internal ERP Portal" required>
           </div>
           <div class="col-md-6">
-            <label class="form-label required" for="client_name">Client Name</label>
+            <label class="form-label" for="client_name">Client Name</label>
             <div class="input-group">
               <span class="input-group-text"><i class="bi bi-building text-muted"></i></span>
-              <input type="text" id="client_name" name="client_name" class="form-control" value="{{ old('client_name', $prj->client_name ?? 'Internal (Digyog)') }}" placeholder="Internal or Client Name" required>
+              <input type="text" id="client_name" name="client_name" class="form-control" value="{{ old('client_name', $prj->client_name ?? '') }}" placeholder="e.g. Client / Company Name">
             </div>
           </div>
           <div class="col-md-6">
@@ -64,7 +64,7 @@
             <select id="manager_id" name="manager_id" class="form-select">
               <option value="">Unassigned</option>
               @foreach($managers as $m)
-                <option value="{{ $m->id }}" @selected(old('manager_id', $prj->manager_id ?? '') == $m->id)>
+                <option value="{{ $m->id }}" @selected(old('manager_id', $prj->manager_id ?? ($defaultManagerId ?? '')) == $m->id)>
                   {{ $m->first_name }} {{ $m->last_name }} ({{ $m->employee_code }})
                 </option>
               @endforeach
@@ -106,24 +106,24 @@
       <div class="card-body p-4">
         <div class="row g-3">
           <div class="col-md-4">
-            <label class="form-label required" for="start_date">Start Date</label>
-            <input type="date" id="start_date" name="start_date" class="form-control" value="{{ old('start_date', $prj->start_date ?? now()->toDateString()) }}" required>
+            <label class="form-label" for="start_date">Start Date</label>
+            <input type="date" id="start_date" name="start_date" class="form-control" value="{{ old('start_date', $prj->start_date ?? now()->toDateString()) }}">
           </div>
           <div class="col-md-4">
             <label class="form-label" for="end_date">End Date / Deadline</label>
             <input type="date" id="end_date" name="end_date" class="form-control" value="{{ old('end_date', $prj->end_date ?? '') }}">
           </div>
           <div class="col-md-4">
-            <label class="form-label required" for="priority">Priority</label>
-            <select id="priority" name="priority" class="form-select" required>
+            <label class="form-label" for="priority">Priority</label>
+            <select id="priority" name="priority" class="form-select">
               @foreach(['Low', 'Medium', 'High', 'Critical'] as $pr)
                 <option value="{{ $pr }}" @selected(old('priority', $prj->priority ?? 'Medium') === $pr)>{{ $pr }}</option>
               @endforeach
             </select>
           </div>
           <div class="col-md-4">
-            <label class="form-label required" for="status">Status</label>
-            <select id="status" name="status" class="form-select" required>
+            <label class="form-label" for="status">Status</label>
+            <select id="status" name="status" class="form-select">
               @foreach(['Planning', 'Not Started', 'In Progress', 'On Hold', 'Completed', 'Cancelled'] as $st)
                 <option value="{{ $st }}" @selected(old('status', $prj->status ?? 'Planning') === $st)>{{ $st }}</option>
               @endforeach
@@ -171,7 +171,7 @@
           <span class="badge rounded-pill mb-2 px-3 py-1" id="prevStatus" style="background:rgba(255,255,255,0.18);font-weight:600;">{{ $prj->status ?? 'Planning' }}</span>
           <div class="fs-12 opacity-75" id="prevCode">{{ $prj->code ?? ($nextCode ?? 'PRJ-101') }}</div>
           <h5 class="fw-bold mb-1" id="prevName">{{ $prj->name ?? 'New Project' }}</h5>
-          <div class="fs-12 opacity-75" id="prevClient">{{ $prj->client_name ?? 'Internal (Digyog)' }}</div>
+          <div class="fs-12 opacity-75" id="prevClient">{{ $prj->client_name ?? '—' }}</div>
         </div>
         <div class="card-body d-flex flex-column gap-3">
           <div>

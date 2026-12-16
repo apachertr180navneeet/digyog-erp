@@ -67,9 +67,10 @@ class ProjectController extends Controller
 
     public function create()
     {
-        $managers = DB::table('employees')->orderBy('first_name')->get();
+        $managers = DB::table('employees')->where('status', 'Active')->orderBy('first_name')->get();
         $nextCode = CodeGenerator::next('projects', 'code', 'PRJ-', 3, 101);
-        return view('projects.create', compact('managers', 'nextCode'));
+        $defaultManagerId = auth()->user()?->employee()?->id ?? $managers->first()?->id;
+        return view('projects.create', compact('managers', 'nextCode', 'defaultManagerId'));
     }
 
     public function store(Request $request)
@@ -77,13 +78,13 @@ class ProjectController extends Controller
         $data = $request->validate([
             'code' => 'required|string|max:20|unique:projects,code',
             'name' => 'required|string|max:180',
-            'client_name' => 'required|string|max:180',
+            'client_name' => 'nullable|string|max:180',
             'description' => 'nullable|string',
             'manager_id' => 'nullable|exists:employees,id',
-            'start_date' => 'required|date',
+            'start_date' => 'nullable|date',
             'end_date' => 'nullable|date|after_or_equal:start_date',
-            'priority' => 'required|string|max:20',
-            'status' => 'required|string|max:30',
+            'priority' => 'nullable|string|max:20',
+            'status' => 'nullable|string|max:30',
             'progress_percent' => 'nullable|integer|min:0|max:100',
             'estimated_hours' => 'nullable|numeric|min:0',
             'actual_hours' => 'nullable|numeric|min:0',
@@ -94,6 +95,10 @@ class ProjectController extends Controller
         ]);
 
         unset($data['image']);
+        $data['client_name'] = trim((string) ($data['client_name'] ?? ''));
+        $data['start_date'] = $data['start_date'] ?? now()->toDateString();
+        $data['priority'] = $data['priority'] ?? 'Medium';
+        $data['status'] = $data['status'] ?? 'Planning';
         $data['image_path'] = $this->uploadImage($request, 'projects');
         $data['progress_percent'] = $data['progress_percent'] ?? 0;
         $data['estimated_hours'] = $data['estimated_hours'] ?? 0;
@@ -120,13 +125,13 @@ class ProjectController extends Controller
         $data = $request->validate([
             'code' => 'required|string|max:20|unique:projects,code,' . $id,
             'name' => 'required|string|max:180',
-            'client_name' => 'required|string|max:180',
+            'client_name' => 'nullable|string|max:180',
             'description' => 'nullable|string',
             'manager_id' => 'nullable|exists:employees,id',
-            'start_date' => 'required|date',
+            'start_date' => 'nullable|date',
             'end_date' => 'nullable|date|after_or_equal:start_date',
-            'priority' => 'required|string|max:20',
-            'status' => 'required|string|max:30',
+            'priority' => 'nullable|string|max:20',
+            'status' => 'nullable|string|max:30',
             'progress_percent' => 'nullable|integer|min:0|max:100',
             'estimated_hours' => 'nullable|numeric|min:0',
             'actual_hours' => 'nullable|numeric|min:0',
@@ -137,6 +142,10 @@ class ProjectController extends Controller
         ]);
 
         unset($data['image']);
+        $data['client_name'] = trim((string) ($data['client_name'] ?? ''));
+        $data['start_date'] = $data['start_date'] ?? ($project->start_date ?? now()->toDateString());
+        $data['priority'] = $data['priority'] ?? 'Medium';
+        $data['status'] = $data['status'] ?? 'Planning';
         $data['image_path'] = $this->uploadImage($request, 'projects', $project->image_path ?? null);
         $data['progress_percent'] = $data['progress_percent'] ?? 0;
         $data['estimated_hours'] = $data['estimated_hours'] ?? 0;
