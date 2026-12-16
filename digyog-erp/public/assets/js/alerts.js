@@ -41,15 +41,18 @@
     });
   }
 
-  function updateTableAfterRemove(row) {
-    var table = row.closest('table');
+  function syncStatsFromTable(table) {
     if (!table) return;
     var tableId = table.getAttribute('id');
     var tbody = table.querySelector('tbody');
     var rows = tbody ? Array.prototype.slice.call(tbody.querySelectorAll('tr')) : [];
 
-    // Re-number "#" column if first cell is strictly numeric
+    // Re-number "#" column and count data rows
     var count = 0;
+    var activeCount = 0;
+    var inactiveCount = 0;
+    var linkedSum = 0;
+
     rows.forEach(function (tr) {
       if (tr.querySelector('td[colspan]')) return;
       count += 1;
@@ -57,12 +60,57 @@
       if (firstTd && /^\d+$/.test(firstTd.textContent.trim())) {
         firstTd.textContent = count;
       }
+      var statusBtn = tr.querySelector('.tbl-status-btn');
+      if (statusBtn) {
+        if (statusBtn.classList.contains('active')) activeCount += 1;
+        else if (statusBtn.classList.contains('inactive')) inactiveCount += 1;
+      }
+      var chip = tr.querySelector('.tbl-count-chip');
+      if (chip) {
+        var numMatch = chip.textContent.match(/\d+/);
+        if (numMatch) linkedSum += parseInt(numMatch[0], 10);
+      }
     });
 
+    // Show empty state row when last item is deleted
+    if (count === 0 && tbody && !tbody.querySelector('td[colspan]')) {
+      var colCount = table.querySelectorAll('thead th').length || 6;
+      var emptyTr = document.createElement('tr');
+      emptyTr.innerHTML = '<td colspan="' + colCount + '" class="text-center py-5 text-muted">No records found.</td>';
+      tbody.appendChild(emptyTr);
+    }
+
+    // Update table header count badge
     if (tableId) {
       var counterEl = document.querySelector('[data-table-count="' + tableId + '"]');
       if (counterEl) counterEl.textContent = count;
     }
+
+    // Update card footer "Showing X ... record(s)"
+    var card = table.closest('.card');
+    if (card) {
+      var footerStrong = card.querySelector('.card-footer strong');
+      if (footerStrong && /^\d+$/.test(footerStrong.textContent.trim())) {
+        footerStrong.textContent = count;
+      }
+    }
+
+    // Update matching KPI cards (Total ..., Active, Inactive, Linked ...)
+    document.querySelectorAll('.kpi-card').forEach(function (kpi) {
+      var lblEl = kpi.querySelector('.kpi-label');
+      var valEl = kpi.querySelector('.kpi-value');
+      if (!lblEl || !valEl) return;
+      var lbl = lblEl.textContent.trim().toLowerCase();
+      if (lbl.indexOf('total') === 0) {
+        valEl.textContent = count;
+      } else if (lbl === 'active' || lbl === 'active staff' || lbl === 'active categories') {
+        valEl.textContent = activeCount;
+      } else if (lbl === 'inactive') {
+        valEl.textContent = inactiveCount;
+      } else if (lbl.indexOf('linked') === 0) {
+        valEl.textContent = linkedSum;
+      }
+    });
   }
 
   window.swalToast = function (icon, message, title) {
@@ -142,6 +190,7 @@
               var iconClass = isActive ? 'bi-check-circle-fill' : 'bi-x-circle-fill';
               btn.innerHTML = '<i class="bi ' + iconClass + '"></i> ' + label;
             }
+            syncStatsFromTable(form.closest('table'));
             window.swalToast('success', result.data.message || 'Status updated.');
           } else {
             window.swalToast('error', result.data.message || 'Failed to update status.');
@@ -192,8 +241,7 @@
                     var parentTable = row.closest('table');
                     row.remove();
                     if (parentTable) {
-                      var fakeRow = parentTable.querySelector('tbody tr') || document.createElement('tr');
-                      updateTableAfterRemove(parentTable.contains(fakeRow) ? fakeRow : parentTable);
+                      syncStatsFromTable(parentTable);
                     }
                   }, 260);
                 } else {
