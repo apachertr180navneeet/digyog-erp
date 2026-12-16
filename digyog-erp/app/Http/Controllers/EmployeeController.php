@@ -145,7 +145,7 @@ class EmployeeController extends Controller
         return redirect()->route('employees.index')->with('success', $loginMsg);
     }
 
-    public function show(int $id)
+    public function show(Request $request, int $id)
     {
         $employee = DB::table('employees')
             ->leftJoin('users', 'employees.user_id', '=', 'users.id')
@@ -156,8 +156,13 @@ class EmployeeController extends Controller
             ->firstOrFail();
         $attendance = DB::table('attendance_days')->where('employee_id', $id)->orderByDesc('attendance_date')->limit(10)->get();
         $tasks = DB::table('tasks')->join('projects', 'tasks.project_id', '=', 'projects.id')->where('tasks.assignee_id', $id)->select('tasks.*', 'projects.code as project_code')->get();
-        $balances = DB::table('leave_balances')->join('leave_types', 'leave_balances.leave_type_id', '=', 'leave_types.id')->where('employee_id', $id)->select('leave_balances.*', 'leave_types.name as type_name', 'leave_types.code')->get();
-        return view('employees.show', compact('employee', 'attendance', 'tasks', 'balances'));
+        $balances = DB::table('leave_balances')->join('leave_types', 'leave_balances.leave_type_id', '=', 'leave_types.id')->where('employee_id', $id)->where('year', now('Asia/Kolkata')->year)->select('leave_balances.*', 'leave_types.name as type_name', 'leave_types.code')->get();
+
+        $calMonth = (int) $request->query('month', now('Asia/Kolkata')->month);
+        $calYear = (int) $request->query('year', now('Asia/Kolkata')->year);
+        $calRecords = app(\App\Services\AttendanceService::class)->getCalendarDataForEmployee($id, $calYear, $calMonth);
+
+        return view('employees.show', compact('employee', 'attendance', 'tasks', 'balances', 'calMonth', 'calYear', 'calRecords'));
     }
 
     public function edit(int $id)

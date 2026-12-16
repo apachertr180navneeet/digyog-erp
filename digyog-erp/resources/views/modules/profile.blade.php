@@ -178,4 +178,16 @@
       </div>
     </div>
   </div>
+
+  @if($employee)
+    <div class="mt-4">
+      @include('attendance._calendar_widget', [
+        'calMonth' => $calMonth,
+        'calYear' => $calYear,
+        'calRecords' => $calRecords,
+        'calEmployeeId' => $employee->id,
+        'calRoute' => route('profile.index'),
+      ])
+    </div>
+  @endif
 @endsection

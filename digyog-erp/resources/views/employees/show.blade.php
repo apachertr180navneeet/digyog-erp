@@ -22,4 +22,14 @@
     <div class="col-lg-4"><div class="card h-100"><div class="card-header">Assigned Tasks</div><div class="table-responsive"><table class="table table-erp"><thead><tr><th>Code</th><th>Task</th><th>Status</th></tr></thead><tbody>@forelse($tasks as $t)<tr><td>{{ $t->code }}</td><td>{{ $t->title }}</td><td><span class="badge-soft badge-soft-primary">{{ $t->status }}</span></td></tr>@empty<tr><td colspan="3" class="text-muted text-center">No tasks assigned.</td></tr>@endforelse</tbody></table></div></div></div>
     <div class="col-lg-4"><div class="card h-100"><div class="card-header">Recent Attendance</div><div class="table-responsive"><table class="table table-erp"><thead><tr><th>Date</th><th>Net Mins</th><th>Status</th></tr></thead><tbody>@forelse($attendance as $a)<tr><td>{{ \Carbon\Carbon::parse($a->attendance_date)->format('d-m-Y') }}</td><td>{{ $a->net_minutes }}m</td><td><span class="badge-soft badge-soft-success">{{ $a->status }}</span></td></tr>@empty<tr><td colspan="3" class="text-muted text-center">No logs yet.</td></tr>@endforelse</tbody></table></div></div></div>
   </div>
+
+  <div class="mt-4">
+    @include('attendance._calendar_widget', [
+      'calMonth' => $calMonth,
+      'calYear' => $calYear,
+      'calRecords' => $calRecords,
+      'calEmployeeId' => $employee->id,
+      'calRoute' => route('employees.show', $employee->id),
+    ])
+  </div>
 @endsection

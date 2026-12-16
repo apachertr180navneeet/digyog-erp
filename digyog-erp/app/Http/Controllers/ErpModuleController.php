@@ -216,11 +216,17 @@ class ErpModuleController extends Controller
         return view('modules.settings', compact('settings', 'departments', 'holidays', 'auditLogs'));
     }
 
-    public function profile()
+    public function profile(Request $request)
     {
         $user = Auth::user();
         $employee = $user->employee();
-        return view('modules.profile', compact('user', 'employee'));
+        $calMonth = (int) $request->query('month', Carbon::now('Asia/Kolkata')->month);
+        $calYear = (int) $request->query('year', Carbon::now('Asia/Kolkata')->year);
+        $calRecords = $employee
+            ? app(\App\Services\AttendanceService::class)->getCalendarDataForEmployee($employee->id, $calYear, $calMonth)
+            : collect();
+
+        return view('modules.profile', compact('user', 'employee', 'calMonth', 'calYear', 'calRecords'));
     }
 
     public function updateProfile(Request $request)

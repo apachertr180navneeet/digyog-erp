@@ -439,6 +439,52 @@ class AttendanceService
     }
 
     /**
+     * Build monthly calendar map keyed by Y-m-d, merging attendance_days with Final Approved leave_requests.
+     */
+    public function getCalendarDataForEmployee(int $employeeId, int $year, int $month)
+    {
+        $records = AttendanceDay::with('sessions')
+            ->where('employee_id', $employeeId)
+            ->whereYear('attendance_date', $year)
+            ->whereMonth('attendance_date', $month)
+            ->get()
+            ->keyBy('attendance_date');
+
+        $monthStart = Carbon::create($year, $month, 1)->toDateString();
+        $monthEnd = Carbon::create($year, $month, 1)->endOfMonth()->toDateString();
+
+        $approvedLeaves = DB::table('leave_requests')
+            ->join('leave_types', 'leave_requests.leave_type_id', '=', 'leave_types.id')
+            ->where('leave_requests.employee_id', $employeeId)
+            ->where('leave_requests.stage', 'Final Approved')
+            ->where('leave_requests.from_date', '<=', $monthEnd)
+            ->where('leave_requests.to_date', '>=', $monthStart)
+            ->select('leave_requests.*', 'leave_types.name as leave_type_name', 'leave_types.code as leave_code')
+            ->get();
+
+        foreach ($approvedLeaves as $lv) {
+            $cursor = Carbon::parse($lv->from_date)->max(Carbon::parse($monthStart));
+            $end = Carbon::parse($lv->to_date)->min(Carbon::parse($monthEnd));
+            while ($cursor->lte($end)) {
+                $dStr = $cursor->toDateString();
+                if (!$records->has($dStr)) {
+                    $records->put($dStr, (object) [
+                        'id' => null,
+                        'attendance_date' => $dStr,
+                        'status' => $lv->day_part === 'Full Day' ? 'Leave' : 'Half Day',
+                        'net_minutes' => 0,
+                        'entry_type' => 'Auto',
+                        'leave_label' => $lv->leave_type_name . ' (' . $lv->leave_code . ')',
+                    ]);
+                }
+                $cursor->addDay();
+            }
+        }
+
+        return $records;
+    }
+
+    /**
      * Recalculate payable days & salary in any UNLOCKED payroll run for that employee's month.
      */
     public function syncUnlockedPayrollForMonth(int $employeeId, string $date): void

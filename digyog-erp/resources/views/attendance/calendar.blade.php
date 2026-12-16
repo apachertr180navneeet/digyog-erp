@@ -47,12 +47,12 @@
     <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
       <span class="fw-bold">{{ $startOfMonth->format('F Y') }}</span>
       <div class="d-flex flex-wrap gap-2 fs-11">
-        <span class="badge-soft badge-soft-success">Present</span>
-        <span class="badge-soft badge-soft-warning">Late / Half Day</span>
-        <span class="badge-soft badge-soft-danger">Absent</span>
-        <span class="badge-soft badge-soft-info">Leave</span>
+        <span class="d-inline-flex align-items-center gap-1"><span style="width:10px;height:10px;border-radius:3px;background:#16A34A;display:inline-block;"></span>Present</span>
+        <span class="d-inline-flex align-items-center gap-1"><span style="width:10px;height:10px;border-radius:3px;background:#DC2626;display:inline-block;"></span>Absent</span>
+        <span class="d-inline-flex align-items-center gap-1"><span style="width:10px;height:10px;border-radius:3px;background:#EAB308;display:inline-block;"></span>Leave</span>
+        <span class="d-inline-flex align-items-center gap-1"><span style="width:10px;height:10px;border-radius:3px;background:#EA580C;display:inline-block;"></span>Half Day</span>
         <span class="badge bg-primary text-white">MANUAL ENTRY</span>
-        <span class="badge bg-warning text-dark">CORRECTED</span>
+        <span class="badge bg-dark text-white">CORRECTED</span>
       </div>
     </div>
     <div class="card-body p-3">
@@ -77,25 +77,41 @@
                 @php
                   $dateStr = sprintf('%04d-%02d-%02d', $year, $month, $d);
                   $rec = $records->get($dateStr);
-                  $tone = $rec ? match($rec->status) {
-                    'Present' => 'success',
-                    'Late', 'Half Day' => 'warning',
-                    'Absent' => 'danger',
-                    'Leave', 'On Leave' => 'info',
-                    default => 'secondary',
-                  } : null;
+                  $cellBg = '';
+                  $pillStyle = '';
+                  if ($rec) {
+                    if (in_array($rec->status, ['Present', 'Late'], true)) {
+                      $cellBg = 'background:rgba(22,163,74,0.14);box-shadow:inset 3px 0 0 #16A34A;';
+                      $pillStyle = 'background:#16A34A;color:#FFFFFF;';
+                    } elseif ($rec->status === 'Absent') {
+                      $cellBg = 'background:rgba(220,38,38,0.14);box-shadow:inset 3px 0 0 #DC2626;';
+                      $pillStyle = 'background:#DC2626;color:#FFFFFF;';
+                    } elseif (in_array($rec->status, ['Leave', 'On Leave'], true)) {
+                      $cellBg = 'background:rgba(234,179,8,0.20);box-shadow:inset 3px 0 0 #EAB308;';
+                      $pillStyle = 'background:#EAB308;color:#1E293B;';
+                    } elseif ($rec->status === 'Half Day') {
+                      $cellBg = 'background:rgba(234,88,12,0.16);box-shadow:inset 3px 0 0 #EA580C;';
+                      $pillStyle = 'background:#EA580C;color:#FFFFFF;';
+                    } else {
+                      $cellBg = 'background:rgba(100,116,139,0.10);box-shadow:inset 3px 0 0 #64748B;';
+                      $pillStyle = 'background:#64748B;color:#FFFFFF;';
+                    }
+                  }
                 @endphp
-                <td class="align-top p-2" style="height:104px;">
+                <td class="align-top p-2" style="height:104px;{{ $cellBg }}">
                   <div class="d-flex justify-content-between align-items-center mb-1">
                     <span class="fw-bold fs-12">{{ $d }}</span>
-                    @if($rec && auth()->user()->hasPermission('attendance.manage'))
-                      <a href="{{ route('attendance.edit', $rec->id) }}" class="fs-11 text-muted" title="Edit"><i class="bi bi-pencil"></i></a>
-                    @elseif(!$rec && $selectedEmployeeId && auth()->user()->hasPermission('attendance.manage'))
+                    @if(!empty($rec->id) && auth()->user()->hasPermission('attendance.manage'))
+                      <a href="{{ route('attendance.edit', $rec->id) }}" class="fs-11 text-body opacity-75" title="Edit"><i class="bi bi-pencil"></i></a>
+                    @elseif(empty($rec->id) && $selectedEmployeeId && auth()->user()->hasPermission('attendance.manage'))
                       <a href="{{ route('attendance.manual.create', ['employee_id' => $selectedEmployeeId, 'date' => $dateStr]) }}" class="fs-11 text-primary" title="Add Manual"><i class="bi bi-plus-circle"></i></a>
                     @endif
                   </div>
                   @if($rec)
-                    <span class="badge-soft badge-soft-{{ $tone }} d-inline-block mb-1 fs-10">{{ $rec->status }}</span>
+                    <span class="badge rounded-pill d-inline-block mb-1 fs-10 fw-600" style="{{ $pillStyle }}padding:2px 7px;">{{ $rec->status }}</span>
+                    @if(!empty($rec->leave_label))
+                      <div class="fs-10 text-muted text-truncate" title="{{ $rec->leave_label }}">{{ $rec->leave_label }}</div>
+                    @endif
                     @if($rec->net_minutes > 0)
                       <div class="fs-11 text-muted tabular-nums">{{ intdiv($rec->net_minutes, 60) }}h {{ $rec->net_minutes % 60 }}m</div>
                     @endif

@@ -101,12 +101,7 @@ class AttendanceManagementController extends Controller
         $startWeekday = $startOfMonth->dayOfWeek; // 0 = Sun
 
         $records = $selectedEmployeeId
-            ? AttendanceDay::with('sessions')
-                ->where('employee_id', $selectedEmployeeId)
-                ->whereYear('attendance_date', $year)
-                ->whereMonth('attendance_date', $month)
-                ->get()
-                ->keyBy('attendance_date')
+            ? $this->service->getCalendarDataForEmployee($selectedEmployeeId, $year, $month)
             : collect();
 
         return view('attendance.calendar', compact(
