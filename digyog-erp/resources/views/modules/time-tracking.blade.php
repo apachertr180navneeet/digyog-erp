@@ -90,7 +90,6 @@
             <th>Project &amp; Task</th>
             <th>Duration</th>
             <th>Source</th>
-            <th>Status</th>
             <th class="text-end" style="width:80px;">Action</th>
           </tr>
         </thead>
@@ -99,7 +98,6 @@
             @php
               $h = intdiv($e->duration_minutes, 60);
               $m = $e->duration_minutes % 60;
-              $stTone = $e->approval_status === 'Approved' ? 'success' : ($e->approval_status === 'Rejected' ? 'danger' : 'warning');
             @endphp
             <tr>
               <td class="text-center text-muted fw-600 tabular-nums">{{ $idx + 1 }}</td>
@@ -129,7 +127,6 @@
                   <i class="bi bi-{{ $e->source === 'Timer' ? 'stopwatch' : 'pencil' }}"></i>{{ $e->source }}
                 </span>
               </td>
-              <td><span class="badge-soft badge-soft-{{ $stTone }}">{{ $e->approval_status }}</span></td>
               <td class="text-end">
                 <form method="POST" action="{{ route('time-tracking.destroy', $e->id) }}" data-confirm="Delete this time entry?">
                   @csrf @method('DELETE')
@@ -139,7 +136,7 @@
             </tr>
           @empty
             <tr>
-              <td colspan="8" class="text-center py-5">
+              <td colspan="7" class="text-center py-5">
                 <i class="bi bi-stopwatch fs-2 text-muted d-block mb-2"></i>
                 <div class="fw-600 mb-1">No time entries yet</div>
                 <div class="fs-12 text-muted">Start the live timer above or log a manual entry.</div>
