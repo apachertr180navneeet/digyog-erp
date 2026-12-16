@@ -86,6 +86,9 @@
           @if(auth()->user()->hasPermission('roles.manage'))
           <li class="sidebar-item"><a href="{{ route('roles.index') }}" class="sidebar-link {{ request()->routeIs('roles.*') ? 'active' : '' }}"><i class="bi bi-shield-lock-fill nav-icon"></i><span>Roles &amp; Permissions</span></a></li>
           @endif
+          @if(auth()->user()->hasRole('admin'))
+          <li class="sidebar-item"><a href="{{ route('todos.index') }}" class="sidebar-link {{ request()->routeIs('todos.*') ? 'active' : '' }}"><i class="bi bi-check2-circle nav-icon"></i><span>My To-Do List</span></a></li>
+          @endif
           @if(auth()->user()->hasPermission('settings.manage'))
           <li class="sidebar-item"><a href="{{ route('settings.index') }}" class="sidebar-link {{ request()->routeIs('settings.*') ? 'active' : '' }}"><i class="bi bi-gear-fill nav-icon"></i><span>Settings</span></a></li>
           @endif

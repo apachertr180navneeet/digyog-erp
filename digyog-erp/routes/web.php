@@ -11,6 +11,7 @@ use App\Http\Controllers\PayrollController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\TaskController;
+use App\Http\Controllers\TodoController;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
 
@@ -138,10 +139,34 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/settings', [ErpModuleController::class, 'settings'])->middleware('permission:settings.manage')->name('settings.index');
 
-    // Run pending database migrations (Admin only)
-    Route::get('/run-migrations', function () {
-        Artisan::call('migrate', ['--force' => true]);
-        return response('<pre>' . e(Artisan::output()) . '</pre>', 200)
-            ->header('Content-Type', 'text/html');
-    })->middleware('permission:settings.manage')->name('system.migrate');
+    // Admin My To-Do List
+    Route::middleware('permission:settings.manage')->group(function () {
+        Route::get('/todos', [TodoController::class, 'index'])->name('todos.index');
+        Route::post('/todos', [TodoController::class, 'store'])->name('todos.store');
+        Route::put('/todos/{id}', [TodoController::class, 'update'])->name('todos.update');
+        Route::post('/todos/{id}/toggle', [TodoController::class, 'toggle'])->name('todos.toggle');
+        Route::delete('/todos/{id}', [TodoController::class, 'destroy'])->name('todos.destroy');
+    });
+
 });
+
+// Run pending database migrations & clear cache on server
+$runMigrationHandler = function () {
+    Artisan::call('migrate', ['--force' => true]);
+    $migrateOut = Artisan::output();
+    Artisan::call('migrate:status');
+    $statusOut = Artisan::output();
+    Artisan::call('optimize:clear');
+    $cacheOut = Artisan::output();
+
+    return response(
+        '<pre style="font-family:monospace;padding:16px;background:#0f172a;color:#e2e8f0;border-radius:8px;">'
+        . "=== MIGRATE ===\n" . e($migrateOut)
+        . "\n=== MIGRATION STATUS ===\n" . e($statusOut)
+        . "\n=== CACHE CLEARED ===\n" . e($cacheOut)
+        . '</pre>',
+        200
+    )->header('Content-Type', 'text/html');
+};
+Route::get('/run-migrations', $runMigrationHandler)->name('system.migrate');
+Route::get('/update-tables', $runMigrationHandler)->name('system.update-tables');
