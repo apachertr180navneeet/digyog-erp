@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\CodeGenerator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -67,7 +68,7 @@ class ProjectController extends Controller
     public function create()
     {
         $managers = DB::table('employees')->orderBy('first_name')->get();
-        $nextCode = 'PRJ-' . (100 + DB::table('projects')->count() + 1);
+        $nextCode = CodeGenerator::next('projects', 'code', 'PRJ-', 3, 101);
         return view('projects.create', compact('managers', 'nextCode'));
     }
 

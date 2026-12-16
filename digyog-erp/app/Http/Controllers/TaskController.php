@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\CodeGenerator;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -176,7 +177,7 @@ class TaskController extends Controller
         $projects = DB::table('projects')->orderBy('name')->get();
         $employees = DB::table('employees')->where('status', 'Active')->orderBy('first_name')->get();
         $categories = DB::table('task_categories')->where('is_active', true)->orderBy('name')->get();
-        $nextCode = 'TSK-' . (200 + DB::table('tasks')->count() + 1);
+        $nextCode = CodeGenerator::next('tasks', 'code', 'TSK-', 3, 201);
         $runningTimers = DB::table('time_entries')
             ->where('is_running', true)
             ->whereNotNull('task_id')

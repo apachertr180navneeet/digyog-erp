@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\CodeGenerator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -22,7 +23,7 @@ class MasterController extends Controller
             ->get();
 
         $users = DB::table('users')->where('is_active', true)->orderBy('name')->get();
-        $nextCode = 'DEP-' . str_pad(DB::table('departments')->count() + 1, 2, '0', STR_PAD_LEFT);
+        $nextCode = CodeGenerator::next('departments', 'code', 'DEP-', 2, 1);
 
         return view('masters.departments', compact('departments', 'users', 'nextCode'));
     }
@@ -114,7 +115,7 @@ class MasterController extends Controller
             ->get();
 
         $departments = DB::table('departments')->where('is_active', true)->orderBy('name')->get();
-        $nextCode = 'DSG-' . str_pad(DB::table('designations')->count() + 1, 2, '0', STR_PAD_LEFT);
+        $nextCode = CodeGenerator::next('designations', 'code', 'DSG-', 2, 1);
 
         return view('masters.designations', compact('designations', 'departments', 'nextCode'));
     }
@@ -227,7 +228,7 @@ class MasterController extends Controller
             ->orderBy('task_categories.name')
             ->get();
 
-        $nextCode = 'CAT-' . str_pad(DB::table('task_categories')->count() + 1, 2, '0', STR_PAD_LEFT);
+        $nextCode = CodeGenerator::next('task_categories', 'code', 'CAT-', 2, 1);
         return view('masters.task-categories', compact('categories', 'nextCode'));
     }
 

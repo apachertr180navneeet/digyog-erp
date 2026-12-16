@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\CodeGenerator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -66,7 +67,7 @@ class EmployeeController extends Controller
             ->orderBy('roles.id')
             ->orderBy('users.name')
             ->get();
-        $nextCode = 'DYG-' . str_pad(DB::table('employees')->count() + 1, 3, '0', STR_PAD_LEFT);
+        $nextCode = CodeGenerator::next('employees', 'employee_code', 'DYG-', 3, 1);
         return view('employees.create', compact('departments', 'designations', 'employmentTypes', 'roles', 'managers', 'nextCode'));
     }
 
