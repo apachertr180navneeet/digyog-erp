@@ -20,13 +20,17 @@ class LeaveController extends Controller
             ->orderByDesc('leave_requests.id')->get();
         $leaveTypes = DB::table('leave_types')->get();
         $employee = Auth::user()->employee();
+        $year = Carbon::now('Asia/Kolkata')->year;
+        if ($employee) {
+            self::ensureEmployeeBalancesForYear($employee->id, $year);
+        }
         $balances = $employee
             ? DB::table('leave_balances')->join('leave_types', 'leave_balances.leave_type_id', '=', 'leave_types.id')
-                ->where('employee_id', $employee->id)->where('year', 2026)
-                ->select('leave_balances.*', 'leave_types.name as type_name', 'leave_types.code')->get()
+                ->where('employee_id', $employee->id)->where('year', $year)
+                ->select('leave_balances.*', 'leave_types.name as type_name', 'leave_types.code', 'leave_types.carry_forward')->get()
             : collect();
 
-        return view('leaves.index', compact('requests', 'leaveTypes', 'balances'));
+        return view('leaves.index', compact('requests', 'leaveTypes', 'balances', 'year'));
     }
 
     public function store(Request $request)
@@ -114,5 +118,89 @@ class LeaveController extends Controller
             'updated_at' => now(),
         ]);
         return back()->with('success', 'Leave request rejected.');
+    }
+
+    /**
+     * Carry forward unused Paid Leave (carry_forward = true) from current year to next year.
+     */
+    public function carryForwardNextYear(Request $request)
+    {
+        $fromYear = (int) $request->input('from_year', Carbon::now('Asia/Kolkata')->year);
+        $toYear = $fromYear + 1;
+
+        $employees = DB::table('employees')->where('status', 'Active')->pluck('id');
+        $processed = 0;
+
+        foreach ($employees as $empId) {
+            $processed += self::ensureEmployeeBalancesForYear((int) $empId, $toYear);
+        }
+
+        $msg = "Paid Leave carry forward completed from {$fromYear} to {$toYear} ({$processed} balance record(s) updated).";
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'message' => $msg]);
+        }
+        return back()->with('success', $msg);
+    }
+
+    /**
+     * Ensure an employee has leave_balances for $year, carrying forward unused balance from $year - 1 where carry_forward is enabled.
+     */
+    public static function ensureEmployeeBalancesForYear(int $employeeId, int $year): int
+    {
+        $leaveTypes = DB::table('leave_types')->get();
+        $now = now();
+        $updated = 0;
+
+        foreach ($leaveTypes as $lt) {
+            if ((float) $lt->annual_quota <= 0 && !$lt->carry_forward) {
+                continue;
+            }
+
+            $existing = DB::table('leave_balances')
+                ->where('employee_id', $employeeId)
+                ->where('leave_type_id', $lt->id)
+                ->where('year', $year)
+                ->first();
+
+            $carry = 0.0;
+            if ($lt->carry_forward) {
+                $prev = DB::table('leave_balances')
+                    ->where('employee_id', $employeeId)
+                    ->where('leave_type_id', $lt->id)
+                    ->where('year', $year - 1)
+                    ->first();
+                if ($prev && (float) $prev->available > 0) {
+                    $carry = (float) $prev->available;
+                }
+            }
+
+            if (!$existing) {
+                $totalAllocated = (float) $lt->annual_quota + $carry;
+                DB::table('leave_balances')->insert([
+                    'employee_id' => $employeeId,
+                    'leave_type_id' => $lt->id,
+                    'year' => $year,
+                    'allocated' => $totalAllocated,
+                    'carried_forward' => $carry,
+                    'used' => 0,
+                    'available' => $totalAllocated,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+                $updated++;
+            } elseif ($lt->carry_forward && $carry > 0 && (float) $existing->carried_forward == 0.0) {
+                $newAllocated = (float) $existing->allocated + $carry;
+                $newAvailable = (float) $existing->available + $carry;
+                DB::table('leave_balances')->where('id', $existing->id)->update([
+                    'allocated' => $newAllocated,
+                    'carried_forward' => $carry,
+                    'available' => $newAvailable,
+                    'updated_at' => $now,
+                ]);
+                $updated++;
+            }
+        }
+
+        return $updated;
     }
 }

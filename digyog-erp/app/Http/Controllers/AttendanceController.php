@@ -44,10 +44,12 @@ class AttendanceController extends Controller
         ];
     }
 
-    public function index()
+    public function index(Request $request)
     {
-        $today = Carbon::today('Asia/Kolkata')->toDateString();
-        $employee = Auth::user()->employee();
+        $today = $request->query('date', Carbon::today('Asia/Kolkata')->toDateString());
+        $user = Auth::user();
+        $employee = $user->employee();
+        $isEmployee = $user->roleSlug() === 'employee';
         $policy = self::getPolicy();
 
         $activeSession = $employee
@@ -57,24 +59,42 @@ class AttendanceController extends Controller
             ? DB::table('attendance_breaks')->where('attendance_session_id', $activeSession->id)->whereNull('ended_at')->latest()->first()
             : null;
 
-        $daily = DB::table('attendance_days')
+        $dailyQ = DB::table('attendance_days')
             ->join('employees', 'attendance_days.employee_id', '=', 'employees.id')
             ->leftJoin('departments', 'employees.department_id', '=', 'departments.id')
             ->where('attendance_days.attendance_date', $today)
-            ->select('attendance_days.*', 'employees.employee_code', 'employees.first_name', 'employees.last_name', 'departments.name as dept_name')
-            ->get();
+            ->select(
+                'attendance_days.*',
+                'employees.employee_code',
+                'employees.first_name',
+                'employees.last_name',
+                'departments.name as dept_name',
+                DB::raw('(SELECT MIN(checked_in_at) FROM attendance_sessions WHERE attendance_sessions.attendance_day_id = attendance_days.id) as first_check_in'),
+                DB::raw('(SELECT MAX(checked_out_at) FROM attendance_sessions WHERE attendance_sessions.attendance_day_id = attendance_days.id) as last_check_out')
+            );
 
-        $sessions = DB::table('attendance_sessions')
+        if ($isEmployee) {
+            $employee ? $dailyQ->where('attendance_days.employee_id', $employee->id) : $dailyQ->whereRaw('1 = 0');
+        } elseif ($empId = $request->query('employee_id')) {
+            $dailyQ->where('attendance_days.employee_id', $empId);
+        }
+        $daily = $dailyQ->orderBy('employees.first_name')->get();
+
+        $sessionsQ = DB::table('attendance_sessions')
             ->join('employees', 'attendance_sessions.employee_id', '=', 'employees.id')
             ->select('attendance_sessions.*', 'employees.first_name', 'employees.last_name', 'employees.employee_code')
-            ->orderByDesc('attendance_sessions.id')->limit(15)->get();
+            ->orderByDesc('attendance_sessions.id')->limit(15);
+        if ($isEmployee && $employee) {
+            $sessionsQ->where('attendance_sessions.employee_id', $employee->id);
+        }
+        $sessions = $sessionsQ->get();
 
-        $corrections = DB::table('attendance_corrections')
-            ->join('employees', 'attendance_corrections.employee_id', '=', 'employees.id')
-            ->select('attendance_corrections.*', 'employees.first_name', 'employees.last_name', 'employees.employee_code')
-            ->orderByDesc('attendance_corrections.id')->get();
+        $pendingRequestsCount = DB::table('attendance_corrections')->where('status', 'Pending')->count();
+        $employeesList = $isEmployee ? collect() : DB::table('employees')->where('status', 'Active')->orderBy('first_name')->get();
 
-        return view('attendance.index', compact('today', 'employee', 'policy', 'activeSession', 'activeBreak', 'daily', 'sessions', 'corrections'));
+        return view('attendance.index', compact(
+            'today', 'employee', 'policy', 'activeSession', 'activeBreak', 'daily', 'sessions', 'pendingRequestsCount', 'employeesList'
+        ));
     }
 
     public function settings()

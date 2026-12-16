@@ -1,0 +1,522 @@
+<?php
+
+namespace App\Services;
+
+use App\Http\Controllers\AttendanceController;
+use App\Models\AttendanceAuditLog;
+use App\Models\AttendanceBreak;
+use App\Models\AttendanceCorrection;
+use App\Models\AttendanceDay;
+use App\Models\AttendanceSession;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+class AttendanceService
+{
+    public const STATUSES = ['Present', 'Half Day', 'Absent', 'Leave', 'Holiday'];
+
+    public const SCENARIOS = [
+        'Forgot Check-In' => 'Employee forgot to check in on arrival',
+        'Forgot Check-Out' => 'Employee forgot to check out at end of shift',
+        'Forgot Both Check-In & Check-Out' => 'Employee forgot both check-in and check-out',
+        'App / Internet Issue' => 'Reached office but mobile app/internet was not working',
+        'Remote / Official Visit' => 'Working remotely or on an approved official visit',
+        'Time Correction' => 'Incorrect attendance time needs correction',
+    ];
+
+    public function isPayrollLockedForDate(string $date): bool
+    {
+        $dt = Carbon::parse($date);
+        return DB::table('payroll_runs')
+            ->where('month', $dt->month)
+            ->where('year', $dt->year)
+            ->where('status', 'Locked')
+            ->exists();
+    }
+
+    /**
+     * Parse IST H:i times into UTC Carbon instances and validate Check-Out > Check-In.
+     *
+     * @return array{check_in_utc: ?Carbon, check_out_utc: ?Carbon, crosses_midnight: bool, gross_minutes: int}
+     */
+    public function parseAndValidateTimes(
+        string $date,
+        ?string $checkInHm,
+        ?string $checkOutHm,
+        bool $allowOvernight = false
+    ): array {
+        $checkInIst = $checkInHm ? Carbon::createFromFormat('Y-m-d H:i', "{$date} {$checkInHm}", 'Asia/Kolkata') : null;
+        $checkOutIst = $checkOutHm ? Carbon::createFromFormat('Y-m-d H:i', "{$date} {$checkOutHm}", 'Asia/Kolkata') : null;
+        $crossesMidnight = false;
+
+        if ($checkInIst && $checkOutIst) {
+            if ($checkOutIst->lessThanOrEqualTo($checkInIst)) {
+                if ($allowOvernight) {
+                    $checkOutIst->addDay();
+                    $crossesMidnight = true;
+                } else {
+                    throw ValidationException::withMessages([
+                        'check_out_time' => 'Check-Out time must be later than Check-In time (enable Overnight Shift if crossing midnight).',
+                    ]);
+                }
+            }
+        }
+
+        $grossMinutes = ($checkInIst && $checkOutIst)
+            ? max(1, (int) $checkInIst->diffInMinutes($checkOutIst))
+            : 0;
+
+        return [
+            'check_in_utc' => $checkInIst?->copy()->setTimezone('UTC'),
+            'check_out_utc' => $checkOutIst?->copy()->setTimezone('UTC'),
+            'crosses_midnight' => $crossesMidnight,
+            'gross_minutes' => $grossMinutes,
+        ];
+    }
+
+    public function createManualAttendance(array $data, int $actorUserId, string $source = 'Manual'): AttendanceDay
+    {
+        $employeeId = (int) $data['employee_id'];
+        $date = $data['attendance_date'];
+
+        if ($this->isPayrollLockedForDate($date)) {
+            throw ValidationException::withMessages([
+                'attendance_date' => 'Payroll for this month is finalized and locked. Unauthorized changes are blocked.',
+            ]);
+        }
+
+        if (AttendanceDay::where('employee_id', $employeeId)->where('attendance_date', $date)->exists()) {
+            throw ValidationException::withMessages([
+                'attendance_date' => 'Attendance record already exists for this employee on ' . Carbon::parse($date)->format('d-m-Y') . '. Edit the existing record instead.',
+            ]);
+        }
+
+        $times = $this->parseAndValidateTimes(
+            $date,
+            $data['check_in_time'] ?? null,
+            $data['check_out_time'] ?? null,
+            (bool) ($data['allow_overnight'] ?? false)
+        );
+
+        $breakMinutes = (int) ($data['break_minutes'] ?? 0);
+        if ($times['gross_minutes'] > 0 && $breakMinutes > $times['gross_minutes']) {
+            throw ValidationException::withMessages([
+                'break_minutes' => 'Break duration cannot exceed total worked duration.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($data, $employeeId, $date, $times, $breakMinutes, $actorUserId, $source) {
+            $nowUtc = Carbon::now('UTC');
+            $policy = AttendanceController::getPolicy();
+            $checkInIst = $times['check_in_utc']?->copy()->setTimezone('Asia/Kolkata');
+            $isLate = $checkInIst ? ($checkInIst->format('H:i') > $policy['late_after']) : false;
+            $checkOutIst = $times['check_out_utc']?->copy()->setTimezone('Asia/Kolkata');
+            $isEarly = $checkOutIst ? ($checkOutIst->format('H:i') < $policy['shift_end']) : false;
+            $netMinutes = max(0, $times['gross_minutes'] - $breakMinutes);
+
+            $day = AttendanceDay::create([
+                'employee_id' => $employeeId,
+                'attendance_date' => $date,
+                'status' => $data['status'],
+                'gross_minutes' => $times['gross_minutes'],
+                'break_minutes' => $breakMinutes,
+                'net_minutes' => $netMinutes,
+                'is_late' => $isLate && in_array($data['status'], ['Present', 'Half Day'], true),
+                'is_early_departure' => $isEarly && in_array($data['status'], ['Present', 'Half Day'], true),
+                'missing_checkout' => $times['check_in_utc'] !== null && $times['check_out_utc'] === null,
+                'crosses_midnight' => $times['crosses_midnight'],
+                'entry_type' => 'MANUAL ENTRY',
+                'source' => $source,
+                'remarks' => trim($data['reason']),
+                'updated_by' => $actorUserId,
+            ]);
+
+            if ($times['check_in_utc']) {
+                $session = AttendanceSession::create([
+                    'attendance_day_id' => $day->id,
+                    'employee_id' => $employeeId,
+                    'checked_in_at' => $times['check_in_utc'],
+                    'checked_out_at' => $times['check_out_utc'],
+                    'duration_minutes' => $times['gross_minutes'],
+                    'source' => $source,
+                ]);
+
+                if ($breakMinutes > 0) {
+                    AttendanceBreak::create([
+                        'attendance_session_id' => $session->id,
+                        'employee_id' => $employeeId,
+                        'break_type' => 'Manual',
+                        'started_at' => $times['check_in_utc'],
+                        'ended_at' => $times['check_in_utc']->copy()->addMinutes($breakMinutes),
+                        'duration_minutes' => $breakMinutes,
+                    ]);
+                }
+
+                // Recalculate totals using shared AttendanceController engine, then preserve explicit status
+                AttendanceController::recalculateDay($day->id, $nowUtc, false);
+                $day->refresh();
+                if ($day->status !== $data['status']) {
+                    $day->update(['status' => $data['status']]);
+                }
+            }
+
+            AttendanceAuditLog::create([
+                'attendance_day_id' => $day->id,
+                'employee_id' => $employeeId,
+                'attendance_date' => $date,
+                'previous_check_in' => null,
+                'previous_check_out' => null,
+                'previous_status' => null,
+                'previous_break_minutes' => 0,
+                'updated_check_in' => $times['check_in_utc'],
+                'updated_check_out' => $times['check_out_utc'],
+                'updated_status' => $data['status'],
+                'updated_break_minutes' => $breakMinutes,
+                'updated_by' => $actorUserId,
+                'reason' => trim($data['reason']),
+                'source' => $source,
+                'action_type' => 'Manual Entry',
+            ]);
+
+            $this->syncUnlockedPayrollForMonth($employeeId, $date);
+
+            return $day->fresh();
+        });
+    }
+
+    public function updateAttendance(
+        int $dayId,
+        array $data,
+        int $actorUserId,
+        string $source = 'Manual',
+        string $actionType = 'Correction'
+    ): AttendanceDay {
+        $day = AttendanceDay::with(['sessions.breaks'])->findOrFail($dayId);
+
+        if ($this->isPayrollLockedForDate($day->attendance_date)) {
+            throw ValidationException::withMessages([
+                'attendance_date' => 'Payroll for this month is finalized and locked. Modifications are not allowed.',
+            ]);
+        }
+
+        $times = $this->parseAndValidateTimes(
+            $day->attendance_date,
+            $data['check_in_time'] ?? null,
+            $data['check_out_time'] ?? null,
+            (bool) ($data['allow_overnight'] ?? false)
+        );
+
+        $breakMinutes = (int) ($data['break_minutes'] ?? 0);
+        if ($times['gross_minutes'] > 0 && $breakMinutes > $times['gross_minutes']) {
+            throw ValidationException::withMessages([
+                'break_minutes' => 'Break duration cannot exceed total worked duration.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($day, $data, $times, $breakMinutes, $actorUserId, $source, $actionType) {
+            $nowUtc = Carbon::now('UTC');
+            $firstSession = $day->sessions->sortBy('id')->first();
+            $lastSession = $day->sessions->sortByDesc('id')->first();
+            $prevCheckIn = $firstSession?->checked_in_at;
+            $prevCheckOut = $lastSession?->checked_out_at;
+            $prevStatus = $day->status;
+            $prevBreak = (int) $day->break_minutes;
+
+            // Replace existing sessions/breaks with the corrected consolidated record
+            foreach ($day->sessions as $s) {
+                AttendanceBreak::where('attendance_session_id', $s->id)->delete();
+            }
+            AttendanceSession::where('attendance_day_id', $day->id)->delete();
+
+            if ($times['check_in_utc']) {
+                $session = AttendanceSession::create([
+                    'attendance_day_id' => $day->id,
+                    'employee_id' => $day->employee_id,
+                    'checked_in_at' => $times['check_in_utc'],
+                    'checked_out_at' => $times['check_out_utc'],
+                    'duration_minutes' => $times['gross_minutes'],
+                    'source' => $source,
+                ]);
+
+                if ($breakMinutes > 0) {
+                    AttendanceBreak::create([
+                        'attendance_session_id' => $session->id,
+                        'employee_id' => $day->employee_id,
+                        'break_type' => 'Manual',
+                        'started_at' => $times['check_in_utc'],
+                        'ended_at' => $times['check_in_utc']->copy()->addMinutes($breakMinutes),
+                        'duration_minutes' => $breakMinutes,
+                    ]);
+                }
+
+                AttendanceController::recalculateDay($day->id, $nowUtc, false);
+            } else {
+                $day->update([
+                    'gross_minutes' => 0,
+                    'break_minutes' => $breakMinutes,
+                    'net_minutes' => 0,
+                ]);
+            }
+
+            $policy = AttendanceController::getPolicy();
+            $checkInIst = $times['check_in_utc']?->copy()->setTimezone('Asia/Kolkata');
+            $checkOutIst = $times['check_out_utc']?->copy()->setTimezone('Asia/Kolkata');
+
+            $day->update([
+                'status' => $data['status'],
+                'is_late' => $checkInIst ? ($checkInIst->format('H:i') > $policy['late_after']) : false,
+                'is_early_departure' => $checkOutIst ? ($checkOutIst->format('H:i') < $policy['shift_end']) : false,
+                'missing_checkout' => $times['check_in_utc'] !== null && $times['check_out_utc'] === null,
+                'crosses_midnight' => $times['crosses_midnight'],
+                'entry_type' => 'CORRECTED',
+                'source' => $source,
+                'remarks' => trim($data['reason']),
+                'updated_by' => $actorUserId,
+            ]);
+
+            AttendanceAuditLog::create([
+                'attendance_day_id' => $day->id,
+                'employee_id' => $day->employee_id,
+                'attendance_date' => $day->attendance_date,
+                'previous_check_in' => $prevCheckIn,
+                'previous_check_out' => $prevCheckOut,
+                'previous_status' => $prevStatus,
+                'previous_break_minutes' => $prevBreak,
+                'updated_check_in' => $times['check_in_utc'],
+                'updated_check_out' => $times['check_out_utc'],
+                'updated_status' => $data['status'],
+                'updated_break_minutes' => $breakMinutes,
+                'updated_by' => $actorUserId,
+                'reason' => trim($data['reason']),
+                'source' => $source,
+                'action_type' => $actionType,
+            ]);
+
+            $this->syncUnlockedPayrollForMonth($day->employee_id, $day->attendance_date);
+
+            return $day->fresh();
+        });
+    }
+
+    public function submitCorrectionRequest(int $employeeId, array $data): AttendanceCorrection
+    {
+        $date = $data['attendance_date'];
+        if ($this->isPayrollLockedForDate($date)) {
+            throw ValidationException::withMessages([
+                'attendance_date' => 'Payroll for this month is finalized and locked. Requests cannot be submitted.',
+            ]);
+        }
+
+        $times = $this->parseAndValidateTimes(
+            $date,
+            $data['requested_check_in_time'] ?? null,
+            $data['requested_check_out_time'] ?? null,
+            (bool) ($data['allow_overnight'] ?? false)
+        );
+
+        $correction = AttendanceCorrection::create([
+            'employee_id' => $employeeId,
+            'attendance_date' => $date,
+            'issue_type' => $data['issue_type'],
+            'requested_status' => $data['requested_status'] ?? 'Present',
+            'requested_check_in' => $times['check_in_utc'],
+            'requested_check_out' => $times['check_out_utc'],
+            'requested_break_minutes' => (int) ($data['requested_break_minutes'] ?? 0),
+            'reason' => trim($data['reason']),
+            'status' => 'Pending',
+        ]);
+
+        // Notify Admin & HR users
+        $emp = DB::table('employees')->where('id', $employeeId)->first();
+        $empName = $emp ? "{$emp->first_name} {$emp->last_name} ({$emp->employee_code})" : "Employee #{$employeeId}";
+        $approvers = DB::table('users')
+            ->join('roles', 'users.role_id', '=', 'roles.id')
+            ->whereIn('roles.slug', ['admin', 'hr'])
+            ->where('users.is_active', true)
+            ->pluck('users.id');
+
+        $now = now();
+        foreach ($approvers as $uid) {
+            DB::table('app_notifications')->insert([
+                'user_id' => $uid,
+                'category' => 'Attendance',
+                'title' => 'New Attendance Request',
+                'message' => "{$empName} submitted a {$data['issue_type']} request for " . Carbon::parse($date)->format('d-m-Y') . '.',
+                'link_url' => route('attendance.requests.show', $correction->id),
+                'is_read' => false,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
+
+        return $correction;
+    }
+
+    public function approveCorrectionRequest(int $requestId, int $reviewerId, ?string $comment = null): AttendanceCorrection
+    {
+        $req = AttendanceCorrection::findOrFail($requestId);
+        if ($req->status !== 'Pending') {
+            throw ValidationException::withMessages([
+                'status' => 'This attendance request has already been processed.',
+            ]);
+        }
+
+        if ($this->isPayrollLockedForDate($req->attendance_date)) {
+            throw ValidationException::withMessages([
+                'attendance_date' => 'Payroll for this month is finalized and locked. Cannot approve request.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($req, $reviewerId, $comment) {
+            $checkInHm = $req->requested_check_in
+                ? Carbon::parse($req->requested_check_in, 'UTC')->setTimezone('Asia/Kolkata')->format('H:i')
+                : null;
+            $checkOutHm = $req->requested_check_out
+                ? Carbon::parse($req->requested_check_out, 'UTC')->setTimezone('Asia/Kolkata')->format('H:i')
+                : null;
+            $allowOvernight = $req->requested_check_in && $req->requested_check_out
+                && Carbon::parse($req->requested_check_out, 'UTC')->setTimezone('Asia/Kolkata')->toDateString()
+                !== Carbon::parse($req->requested_check_in, 'UTC')->setTimezone('Asia/Kolkata')->toDateString();
+
+            $payload = [
+                'employee_id' => $req->employee_id,
+                'attendance_date' => $req->attendance_date,
+                'check_in_time' => $checkInHm,
+                'check_out_time' => $checkOutHm,
+                'break_minutes' => (int) ($req->requested_break_minutes ?? 0),
+                'status' => $req->requested_status ?: 'Present',
+                'reason' => $comment ? "{$req->reason} (Approved: {$comment})" : $req->reason,
+                'allow_overnight' => $allowOvernight,
+            ];
+
+            $existing = AttendanceDay::where('employee_id', $req->employee_id)
+                ->where('attendance_date', $req->attendance_date)
+                ->first();
+
+            if ($existing) {
+                $this->updateAttendance($existing->id, $payload, $reviewerId, 'Approved Request', 'Approved Request');
+            } else {
+                $this->createManualAttendance($payload, $reviewerId, 'Approved Request');
+            }
+
+            $req->update([
+                'status' => 'Approved',
+                'reviewed_by' => $reviewerId,
+                'review_comment' => $comment,
+                'reviewed_at' => Carbon::now('UTC'),
+            ]);
+
+            $this->notifyEmployee($req->employee_id, 'Attendance Request Approved',
+                'Your attendance request for ' . Carbon::parse($req->attendance_date)->format('d-m-Y') . ' has been approved.',
+                route('attendance.requests.show', $req->id));
+
+            return $req->fresh();
+        });
+    }
+
+    public function rejectCorrectionRequest(int $requestId, int $reviewerId, string $comment): AttendanceCorrection
+    {
+        $req = AttendanceCorrection::findOrFail($requestId);
+        if ($req->status !== 'Pending') {
+            throw ValidationException::withMessages([
+                'status' => 'This attendance request has already been processed.',
+            ]);
+        }
+
+        $req->update([
+            'status' => 'Rejected',
+            'reviewed_by' => $reviewerId,
+            'review_comment' => trim($comment),
+            'reviewed_at' => Carbon::now('UTC'),
+        ]);
+
+        $this->notifyEmployee($req->employee_id, 'Attendance Request Rejected',
+            'Your attendance request for ' . Carbon::parse($req->attendance_date)->format('d-m-Y') . " was rejected: {$comment}",
+            route('attendance.requests.show', $req->id));
+
+        return $req->fresh();
+    }
+
+    /**
+     * Recalculate payable days & salary in any UNLOCKED payroll run for that employee's month.
+     */
+    public function syncUnlockedPayrollForMonth(int $employeeId, string $date): void
+    {
+        $dt = Carbon::parse($date);
+        $runs = DB::table('payroll_runs')
+            ->where('month', $dt->month)
+            ->where('year', $dt->year)
+            ->where('status', '!=', 'Locked')
+            ->get();
+
+        if ($runs->isEmpty()) return;
+
+        $days = DB::table('attendance_days')
+            ->where('employee_id', $employeeId)
+            ->whereYear('attendance_date', $dt->year)
+            ->whereMonth('attendance_date', $dt->month)
+            ->get();
+
+        $payableDays = 0.0;
+        foreach ($days as $d) {
+            if (in_array($d->status, ['Present', 'Late', 'Holiday', 'Weekly Off', 'Leave', 'On Leave'], true)) {
+                $payableDays += 1.0;
+            } elseif ($d->status === 'Half Day') {
+                $payableDays += 0.5;
+            }
+        }
+
+        foreach ($runs as $run) {
+            $item = DB::table('payroll_items')
+                ->where('payroll_run_id', $run->id)
+                ->where('employee_id', $employeeId)
+                ->where('is_locked', false)
+                ->first();
+
+            if (!$item) continue;
+
+            $divisor = max(1, (int) $run->divisor_days);
+            $clampedPayable = min($divisor, $payableDays);
+            $perDay = round((float) $item->monthly_salary / $divisor, 2);
+            $grossPayable = round($perDay * $clampedPayable, 2);
+            $netSalary = max(0, round($grossPayable + (float) $item->additional_earnings - (float) $item->total_deductions, 2));
+
+            DB::table('payroll_items')->where('id', $item->id)->update([
+                'per_day_salary' => $perDay,
+                'payable_days' => $clampedPayable,
+                'gross_payable' => $grossPayable,
+                'net_salary' => $netSalary,
+                'updated_at' => now(),
+            ]);
+
+            $totals = DB::table('payroll_items')->where('payroll_run_id', $run->id)
+                ->selectRaw('COALESCE(SUM(gross_payable),0) as g, COALESCE(SUM(total_deductions),0) as d, COALESCE(SUM(net_salary),0) as n')
+                ->first();
+
+            DB::table('payroll_runs')->where('id', $run->id)->update([
+                'total_gross' => $totals->g,
+                'total_deductions' => $totals->d,
+                'total_net' => $totals->n,
+                'updated_at' => now(),
+            ]);
+        }
+    }
+
+    private function notifyEmployee(int $employeeId, string $title, string $message, string $linkUrl): void
+    {
+        $userId = DB::table('employees')->where('id', $employeeId)->value('user_id');
+        if (!$userId) return;
+
+        DB::table('app_notifications')->insert([
+            'user_id' => $userId,
+            'category' => 'Attendance',
+            'title' => $title,
+            'message' => $message,
+            'link_url' => $linkUrl,
+            'is_read' => false,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+}

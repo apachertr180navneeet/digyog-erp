@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\AttendanceManagementController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EmployeeController;
@@ -68,14 +69,35 @@ Route::middleware('auth')->group(function () {
         Route::delete('/task-categories/{id}', [MasterController::class, 'destroyTaskCategory'])->name('task-categories.destroy');
     });
 
-    // Attendance (Enforced Server Rules)
+    // Attendance (Enforced Server Rules + Manual Management)
     Route::middleware('permission:attendance.view|attendance.mark')->group(function () {
         Route::get('/attendance', [AttendanceController::class, 'index'])->name('attendance.index');
         Route::post('/attendance/check-in', [AttendanceController::class, 'checkIn'])->name('attendance.checkin');
         Route::post('/attendance/check-out', [AttendanceController::class, 'checkOut'])->name('attendance.checkout');
         Route::post('/attendance/break-start', [AttendanceController::class, 'startBreak'])->name('attendance.break.start');
         Route::post('/attendance/break-end', [AttendanceController::class, 'endBreak'])->name('attendance.break.end');
+        Route::get('/attendance/calendar', [AttendanceManagementController::class, 'calendar'])->name('attendance.calendar');
+        Route::get('/attendance/monthly-report', [AttendanceManagementController::class, 'monthlyReport'])->name('attendance.monthly-report');
+        Route::get('/attendance/requests', [AttendanceManagementController::class, 'requestsIndex'])->name('attendance.requests.index');
+        Route::post('/attendance/requests', [AttendanceManagementController::class, 'storeRequest'])->name('attendance.requests.store');
+        Route::get('/attendance/requests/{id}', [AttendanceManagementController::class, 'showRequest'])->name('attendance.requests.show');
     });
+
+    Route::middleware('permission:attendance.manage')->group(function () {
+        Route::get('/attendance/manual/create', [AttendanceManagementController::class, 'createManual'])->name('attendance.manual.create');
+        Route::post('/attendance/manual', [AttendanceManagementController::class, 'storeManual'])->name('attendance.manual.store');
+        Route::get('/attendance/{id}/edit', [AttendanceManagementController::class, 'edit'])->name('attendance.edit');
+        Route::put('/attendance/{id}', [AttendanceManagementController::class, 'update'])->name('attendance.update');
+    });
+
+    Route::middleware('permission:attendance.approve')->group(function () {
+        Route::post('/attendance/requests/{id}/approve', [AttendanceManagementController::class, 'approveRequest'])->name('attendance.requests.approve');
+        Route::post('/attendance/requests/{id}/reject', [AttendanceManagementController::class, 'rejectRequest'])->name('attendance.requests.reject');
+    });
+
+    Route::get('/attendance/history', [AttendanceManagementController::class, 'history'])
+        ->middleware('permission:attendance.audit|attendance.manage')
+        ->name('attendance.history');
 
     // Attendance Settings (Admin Only)
     Route::get('/attendance/settings', [AttendanceController::class, 'settings'])->middleware('permission:settings.manage')->name('attendance.settings');
@@ -112,6 +134,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/leaves/{id}/manager-approve', [LeaveController::class, 'managerApprove'])->middleware('permission:leaves.approve_manager')->name('leaves.manager-approve');
     Route::post('/leaves/{id}/hr-approve', [LeaveController::class, 'hrFinalApprove'])->middleware('permission:leaves.approve_hr')->name('leaves.hr-approve');
     Route::post('/leaves/{id}/reject', [LeaveController::class, 'reject'])->middleware('permission:leaves.approve_manager|leaves.approve_hr')->name('leaves.reject');
+    Route::post('/leaves/carry-forward', [LeaveController::class, 'carryForwardNextYear'])->middleware('permission:leaves.approve_hr')->name('leaves.carry-forward');
 
     // Payroll (FINAL: Attendance-Based Salary | HR Draft -> Manager -> HR Final -> Locked)
     Route::get('/payroll', [PayrollController::class, 'index'])->middleware('permission:payroll.view')->name('payroll.index');

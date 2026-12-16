@@ -65,7 +65,7 @@
           <li class="sidebar-item"><a href="{{ route('employees.index') }}" class="sidebar-link {{ request()->routeIs('employees.*') ? 'active' : '' }}"><i class="bi bi-people-fill nav-icon"></i><span>Employees</span></a></li>
           @endif
           @if(auth()->user()->hasPermission('attendance.view') || auth()->user()->hasPermission('attendance.mark'))
-          <li class="sidebar-item"><a href="{{ route('attendance.index') }}" class="sidebar-link {{ request()->routeIs('attendance.index') ? 'active' : '' }}"><i class="bi bi-clock-history nav-icon"></i><span>Attendance</span></a></li>
+          <li class="sidebar-item"><a href="{{ route('attendance.index') }}" class="sidebar-link {{ request()->routeIs('attendance.*') && !request()->routeIs('attendance.settings') ? 'active' : '' }}"><i class="bi bi-clock-history nav-icon"></i><span>Attendance</span></a></li>
           @endif
           @if(auth()->user()->hasPermission('leaves.view') || auth()->user()->hasPermission('leaves.apply'))
           <li class="sidebar-item"><a href="{{ route('leaves.index') }}" class="sidebar-link {{ request()->routeIs('leaves.*') ? 'active' : '' }}"><i class="bi bi-calendar2-minus-fill nav-icon"></i><span>Leaves</span></a></li>
