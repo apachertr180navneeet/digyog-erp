@@ -11,6 +11,7 @@ use App\Http\Controllers\PayrollController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\TaskController;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
 
 // Public / Auth
@@ -145,4 +146,11 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::get('/settings', [ErpModuleController::class, 'settings'])->middleware('permission:settings.manage')->name('settings.index');
+
+    // Run pending database migrations (Admin only)
+    Route::get('/run-migrations', function () {
+        Artisan::call('migrate', ['--force' => true]);
+        return response('<pre>' . e(Artisan::output()) . '</pre>', 200)
+            ->header('Content-Type', 'text/html');
+    })->middleware('permission:settings.manage')->name('system.migrate');
 });

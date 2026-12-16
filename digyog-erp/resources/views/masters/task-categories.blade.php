@@ -33,6 +33,7 @@
             <th style="width:52px;" class="text-center">#</th>
             <th>Code</th>
             <th>Category</th>
+            <th>Time Duration</th>
             <th>Tasks</th>
             <th>Status</th>
             <th class="text-end" style="width:110px;">Actions</th>
@@ -48,6 +49,20 @@
                   <span style="width:12px;height:12px;border-radius:50%;background:{{ $c->color }};display:inline-block;"></span>
                   <strong class="fs-13">{{ $c->name }}</strong>
                 </span>
+              </td>
+              <td>
+                @if($c->duration_minutes)
+                  @php
+                    $hrs = intdiv($c->duration_minutes, 60);
+                    $mins = $c->duration_minutes % 60;
+                    $durationLabel = $hrs > 0
+                        ? ($mins > 0 ? "{$hrs}h {$mins}m" : "{$hrs}h")
+                        : "{$mins}m";
+                  @endphp
+                  <span class="badge-soft badge-soft-info tabular-nums"><i class="bi bi-clock me-1"></i>{{ $durationLabel }}</span>
+                @else
+                  <span class="text-muted">—</span>
+                @endif
               </td>
               <td><span class="tbl-count-chip"><i class="bi bi-check2-square text-primary"></i>{{ $c->tasks_count }} Tasks</span></td>
               <td>
@@ -83,7 +98,16 @@
                     <div class="modal-body row g-3">
                       <div class="col-md-4"><label class="form-label required">Code</label><input type="text" name="code" class="form-control" value="{{ $c->code }}" required></div>
                       <div class="col-md-8"><label class="form-label required">Category Name</label><input type="text" name="name" class="form-control" value="{{ $c->name }}" required></div>
-                      <div class="col-12"><label class="form-label">Badge Color</label><input type="color" name="color" class="form-control form-control-color" value="{{ $c->color }}"></div>
+                      <div class="col-md-4"><label class="form-label">Badge Color</label><input type="color" name="color" class="form-control form-control-color" value="{{ $c->color }}"></div>
+                      <div class="col-md-8">
+                        <label class="form-label">Time Duration</label>
+                        <div class="input-group">
+                          <input type="number" name="duration_hours" class="form-control" min="0" max="999" value="{{ $c->duration_minutes ? intdiv($c->duration_minutes, 60) : '' }}" placeholder="0">
+                          <span class="input-group-text">hr</span>
+                          <input type="number" name="duration_mins" class="form-control" min="0" max="59" value="{{ $c->duration_minutes ? ($c->duration_minutes % 60) : '' }}" placeholder="0">
+                          <span class="input-group-text">min</span>
+                        </div>
+                      </div>
                     </div>
                     <div class="modal-footer">
                       <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -94,7 +118,7 @@
               </div>
             </div>
           @empty
-            <tr><td colspan="6" class="text-center py-5 text-muted">No categories yet.</td></tr>
+            <tr><td colspan="7" class="text-center py-5 text-muted">No categories yet.</td></tr>
           @endforelse
         </tbody>
       </table>
@@ -114,7 +138,16 @@
           <div class="modal-body row g-3">
             <div class="col-md-4"><label class="form-label required">Code</label><input type="text" name="code" class="form-control" value="{{ $nextCode }}" required></div>
             <div class="col-md-8"><label class="form-label required">Category Name</label><input type="text" name="name" class="form-control" placeholder="e.g. API Integration" required></div>
-            <div class="col-12"><label class="form-label">Badge Color</label><input type="color" name="color" class="form-control form-control-color" value="#2563EB"></div>
+            <div class="col-md-4"><label class="form-label">Badge Color</label><input type="color" name="color" class="form-control form-control-color" value="#2563EB"></div>
+            <div class="col-md-8">
+              <label class="form-label">Time Duration</label>
+              <div class="input-group">
+                <input type="number" name="duration_hours" class="form-control" min="0" max="999" placeholder="0">
+                <span class="input-group-text">hr</span>
+                <input type="number" name="duration_mins" class="form-control" min="0" max="59" placeholder="0">
+                <span class="input-group-text">min</span>
+              </div>
+            </div>
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>

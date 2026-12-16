@@ -223,22 +223,26 @@ class MasterController extends Controller
             'code' => 'required|string|max:20|unique:task_categories,code',
             'name' => 'required|string|max:80|unique:task_categories,name',
             'color' => 'nullable|string|max:20',
+            'duration_hours' => 'nullable|integer|min:0|max:999',
+            'duration_mins' => 'nullable|integer|min:0|max:59',
         ]);
         $code = strtoupper(trim($data['code']));
         $name = trim($data['name']);
         $color = $data['color'] ?? '#2563EB';
+        $durationMinutes = $this->resolveDurationMinutes($data);
 
         $id = DB::table('task_categories')->insertGetId([
             'code' => $code,
             'name' => $name,
             'color' => $color,
+            'duration_minutes' => $durationMinutes,
             'is_active' => true,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
         if ($request->expectsJson()) {
-            return response()->json(['ok' => true, 'id' => $id, 'code' => $code, 'name' => $name, 'color' => $color]);
+            return response()->json(['ok' => true, 'id' => $id, 'code' => $code, 'name' => $name, 'color' => $color, 'duration_minutes' => $durationMinutes]);
         }
         return back()->with('success', "Task category '{$name}' added!");
     }
@@ -249,11 +253,14 @@ class MasterController extends Controller
             'code' => 'required|string|max:20|unique:task_categories,code,' . $id,
             'name' => 'required|string|max:80|unique:task_categories,name,' . $id,
             'color' => 'nullable|string|max:20',
+            'duration_hours' => 'nullable|integer|min:0|max:999',
+            'duration_mins' => 'nullable|integer|min:0|max:59',
         ]);
         DB::table('task_categories')->where('id', $id)->update([
             'code' => strtoupper(trim($data['code'])),
             'name' => trim($data['name']),
             'color' => $data['color'] ?? '#2563EB',
+            'duration_minutes' => $this->resolveDurationMinutes($data),
             'updated_at' => now(),
         ]);
         return back()->with('success', 'Task category updated!');
@@ -271,5 +278,16 @@ class MasterController extends Controller
     {
         DB::table('task_categories')->where('id', $id)->delete();
         return back()->with('success', 'Task category deleted.');
+    }
+
+    private function resolveDurationMinutes(array $data): ?int
+    {
+        $hasHours = isset($data['duration_hours']) && $data['duration_hours'] !== '';
+        $hasMins = isset($data['duration_mins']) && $data['duration_mins'] !== '';
+        if (!$hasHours && !$hasMins) {
+            return null;
+        }
+        $total = ((int) ($data['duration_hours'] ?? 0) * 60) + (int) ($data['duration_mins'] ?? 0);
+        return $total > 0 ? $total : null;
     }
 }
