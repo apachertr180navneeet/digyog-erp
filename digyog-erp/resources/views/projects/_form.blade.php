@@ -87,6 +87,33 @@
               <input type="file" id="image" name="image" class="form-control" accept="image/jpeg,image/png,image/webp">
             </div>
           </div>
+          @php
+            $selectedTeam = collect(old('team_members', $assignedMemberIds ?? []))->map(fn ($id) => (int) $id)->toArray();
+          @endphp
+          <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <label class="form-label mb-0">Assign Team Members <span class="text-muted fs-11">(Multiple Allowed)</span></label>
+              <span class="fs-11 text-primary fw-600" id="teamSelectedCount">{{ count($selectedTeam) }} selected</span>
+            </div>
+            <div class="border rounded-3 p-2" style="max-height:190px;overflow-y:auto;background:var(--dyg-surface-alt);">
+              <div class="row g-2">
+                @forelse(($employees ?? collect()) as $emp)
+                  @php $checked = in_array((int) $emp->id, $selectedTeam, true); @endphp
+                  <div class="col-md-4 col-sm-6">
+                    <label class="d-flex align-items-center gap-2 p-2 rounded-2 border bg-body cursor-pointer mb-0 h-100" style="cursor:pointer;">
+                      <input type="checkbox" name="team_members[]" value="{{ $emp->id }}" class="form-check-input mt-0 team-member-cb" @checked($checked)>
+                      <span class="avatar avatar-sm flex-shrink-0" style="background:{{ $emp->avatar_color ?? '#2563EB' }};width:26px;height:26px;font-size:10px;">
+                        {{ strtoupper(substr($emp->first_name,0,1).substr($emp->last_name,0,1)) }}
+                      </span>
+                      <span class="text-truncate fs-12 fw-600">{{ $emp->first_name }} {{ $emp->last_name }}</span>
+                    </label>
+                  </div>
+                @empty
+                  <div class="col-12 text-muted fs-12 p-2">No active employees found.</div>
+                @endforelse
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -221,6 +248,13 @@
     ['code','name','client_name','status','priority','progress_percent','budget'].forEach(id => {
       const el = document.getElementById(id);
       if (el) { el.addEventListener('input', sync); el.addEventListener('change', sync); }
+    });
+    document.querySelectorAll('.team-member-cb').forEach(cb => {
+      cb.addEventListener('change', () => {
+        const cnt = document.querySelectorAll('.team-member-cb:checked').length;
+        const lbl = document.getElementById('teamSelectedCount');
+        if (lbl) lbl.textContent = cnt + ' selected';
+      });
     });
   })();
 </script>

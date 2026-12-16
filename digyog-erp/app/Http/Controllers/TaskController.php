@@ -174,7 +174,16 @@ class TaskController extends Controller
         }
 
         $tasks = $q->orderByDesc('tasks.id')->get();
-        $projects = DB::table('projects')->orderBy('name')->get();
+        if ($isEmployee && $employee) {
+            $assignedProjIds = DB::table('project_members')->where('employee_id', $employee->id)->pluck('project_id')
+                ->merge(DB::table('projects')->where('manager_id', $employee->id)->pluck('id'))
+                ->unique()->toArray();
+            $projects = !empty($assignedProjIds)
+                ? DB::table('projects')->whereIn('id', $assignedProjIds)->orderBy('name')->get()
+                : collect();
+        } else {
+            $projects = DB::table('projects')->orderBy('name')->get();
+        }
         $employees = DB::table('employees')->where('status', 'Active')->orderBy('first_name')->get();
         $categories = DB::table('task_categories')->where('is_active', true)->orderBy('name')->get();
         $nextCode = CodeGenerator::next('tasks', 'code', 'TSK-', 3, 201);
@@ -207,6 +216,9 @@ class TaskController extends Controller
         ]);
         $data['estimated_hours'] = $this->resolveEstimatedHours($data);
         unset($data['est_hours'], $data['est_mins']);
+        if (!Auth::user()->hasPermission('tasks.manage')) {
+            $data['assignee_id'] = Auth::user()->employee()?->id ?? ($data['assignee_id'] ?? null);
+        }
         $data['start_date'] = $data['start_date'] ?? now()->toDateString();
         $data['task_type'] = $data['task_type'] ?? 'Feature';
         $data['estimated_hours'] = $data['estimated_hours'] ?? 0;

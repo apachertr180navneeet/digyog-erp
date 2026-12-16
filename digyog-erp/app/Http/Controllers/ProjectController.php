@@ -55,6 +55,11 @@ class ProjectController extends Controller
         }
 
         $projects = $q->orderByDesc('projects.id')->get();
+        $projectMembers = DB::table('project_members')
+            ->join('employees', 'project_members.employee_id', '=', 'employees.id')
+            ->select('project_members.project_id', 'employees.id as employee_id', 'employees.first_name', 'employees.last_name', 'employees.avatar_color')
+            ->get()
+            ->groupBy('project_id');
         $stats = [
             'total' => $isAdmin ? DB::table('projects')->count() : $projects->count(),
             'in_progress' => $isAdmin ? DB::table('projects')->where('status', 'In Progress')->count() : $projects->where('status', 'In Progress')->count(),
@@ -62,7 +67,7 @@ class ProjectController extends Controller
             'budget' => $isAdmin ? DB::table('projects')->sum('budget') : $projects->sum('budget'),
         ];
 
-        return view('projects.index', compact('projects', 'stats'));
+        return view('projects.index', compact('projects', 'projectMembers', 'stats'));
     }
 
     public function create()
@@ -77,7 +82,9 @@ class ProjectController extends Controller
             : null;
         $adminLabel = ($adminUser->name ?? 'Admin') . ' (Admin)';
         $nextCode = CodeGenerator::next('projects', 'code', 'PRJ-', 3, 101);
-        return view('projects.create', compact('nextCode', 'adminEmployeeId', 'adminLabel'));
+        $employees = DB::table('employees')->where('status', 'Active')->orderBy('first_name')->get();
+        $assignedMemberIds = [];
+        return view('projects.create', compact('nextCode', 'adminEmployeeId', 'adminLabel', 'employees', 'assignedMemberIds'));
     }
 
     public function store(Request $request)
@@ -99,9 +106,12 @@ class ProjectController extends Controller
             'tech_stack' => 'nullable|string|max:255',
             'drive_link' => 'nullable|url|max:500',
             'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+            'team_members' => 'nullable|array',
+            'team_members.*' => 'integer|exists:employees,id',
         ]);
 
-        unset($data['image']);
+        $teamMembers = $data['team_members'] ?? [];
+        unset($data['image'], $data['team_members']);
         $data['client_name'] = trim((string) ($data['client_name'] ?? ''));
         $data['start_date'] = $data['start_date'] ?? now()->toDateString();
         $data['priority'] = $data['priority'] ?? 'Medium';
@@ -114,7 +124,10 @@ class ProjectController extends Controller
         $data['created_at'] = now();
         $data['updated_at'] = now();
 
-        DB::table('projects')->insert($data);
+        DB::transaction(function () use ($data, $teamMembers) {
+            $projectId = DB::table('projects')->insertGetId($data);
+            $this->syncProjectMembers($projectId, $teamMembers);
+        });
         return redirect()->route('projects.index')->with('success', 'Project created successfully!');
     }
 
@@ -130,7 +143,9 @@ class ProjectController extends Controller
             ? DB::table('employees')->where('user_id', $adminUser->id)->value('id')
             : null;
         $adminLabel = ($adminUser->name ?? 'Admin') . ' (Admin)';
-        return view('projects.edit', compact('project', 'adminEmployeeId', 'adminLabel'));
+        $employees = DB::table('employees')->where('status', 'Active')->orderBy('first_name')->get();
+        $assignedMemberIds = DB::table('project_members')->where('project_id', $id)->pluck('employee_id')->toArray();
+        return view('projects.edit', compact('project', 'adminEmployeeId', 'adminLabel', 'employees', 'assignedMemberIds'));
     }
 
     public function update(Request $request, int $id)
@@ -154,9 +169,12 @@ class ProjectController extends Controller
             'tech_stack' => 'nullable|string|max:255',
             'drive_link' => 'nullable|url|max:500',
             'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+            'team_members' => 'nullable|array',
+            'team_members.*' => 'integer|exists:employees,id',
         ]);
 
-        unset($data['image']);
+        $teamMembers = $data['team_members'] ?? [];
+        unset($data['image'], $data['team_members']);
         $data['client_name'] = trim((string) ($data['client_name'] ?? ''));
         $data['start_date'] = $data['start_date'] ?? ($project->start_date ?? now()->toDateString());
         $data['priority'] = $data['priority'] ?? 'Medium';
@@ -168,7 +186,10 @@ class ProjectController extends Controller
         $data['budget'] = $data['budget'] ?? 0;
         $data['updated_at'] = now();
 
-        DB::table('projects')->where('id', $id)->update($data);
+        DB::transaction(function () use ($id, $data, $teamMembers) {
+            DB::table('projects')->where('id', $id)->update($data);
+            $this->syncProjectMembers($id, $teamMembers);
+        });
         return redirect()->route('projects.index')->with('success', 'Project updated successfully!');
     }
 
@@ -201,5 +222,22 @@ class ProjectController extends Controller
         $filename = uniqid($folder . '_', true) . '.' . $file->getClientOriginalExtension();
         $file->move($dir, $filename);
         return "uploads/{$folder}/{$filename}";
+    }
+
+    private function syncProjectMembers(int $projectId, array $employeeIds): void
+    {
+        $uniqueIds = array_values(array_unique(array_map('intval', $employeeIds)));
+        DB::table('project_members')->where('project_id', $projectId)->delete();
+        $now = now();
+        foreach ($uniqueIds as $eid) {
+            DB::table('project_members')->insert([
+                'project_id' => $projectId,
+                'employee_id' => $eid,
+                'role_on_project' => 'Contributor',
+                'allocation_percent' => 100,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
     }
 }

@@ -113,7 +113,7 @@ Route::middleware('auth')->group(function () {
 
     // Tasks
     Route::get('/tasks', [TaskController::class, 'index'])->middleware('permission:tasks.view')->name('tasks.index');
-    Route::post('/tasks', [TaskController::class, 'store'])->middleware('permission:tasks.manage')->name('tasks.store');
+    Route::post('/tasks', [TaskController::class, 'store'])->middleware('permission:tasks.manage|tasks.view')->name('tasks.store');
     Route::put('/tasks/{id}', [TaskController::class, 'update'])->middleware('permission:tasks.manage')->name('tasks.update');
     Route::delete('/tasks/{id}', [TaskController::class, 'destroy'])->middleware('permission:tasks.manage')->name('tasks.destroy');
     Route::post('/tasks/{id}/status', [TaskController::class, 'updateStatus'])->middleware('permission:tasks.manage|tasks.view')->name('tasks.status');

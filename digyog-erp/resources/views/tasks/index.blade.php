@@ -3,7 +3,7 @@
 @section('subtitle', 'Track tasks, automatic deadline status, and carry-forward (original Task ID never duplicated).')
 
 @section('actions')
-  @if(auth()->user()->hasPermission('tasks.manage'))
+  @if(auth()->user()->hasPermission('tasks.manage') || auth()->user()->hasPermission('tasks.view'))
     <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addTaskModal">
       <i class="bi bi-plus-lg me-1"></i>Create Task
     </button>
@@ -316,7 +316,7 @@
     </div>
   </div>
 
-  @if(auth()->user()->hasPermission('tasks.manage'))
+  @if(auth()->user()->hasPermission('tasks.manage') || auth()->user()->hasPermission('tasks.view'))
   <!-- Add Task Modal -->
   <div class="modal fade" id="addTaskModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
@@ -333,12 +333,23 @@
             <div class="col-md-6"><label class="form-label required">Project</label><select name="project_id" class="form-select" required><option value="">Select project</option>@foreach($projects as $p)<option value="{{ $p->id }}">{{ $p->code }} — {{ $p->name }}</option>@endforeach</select></div>
             <div class="col-md-6">
               <div class="d-flex justify-content-between align-items-center mb-1">
-                <label class="form-label mb-0">Category</label>
-                <a href="{{ route('task-categories.index') }}" class="fs-11 fw-600">+ Manage</a>
+                <label class="form-label mb-0">Category <span class="text-muted fs-11">(Optional)</span></label>
+                @if(auth()->user()->hasPermission('tasks.manage'))
+                  <a href="{{ route('task-categories.index') }}" class="fs-11 fw-600">+ Manage</a>
+                @endif
               </div>
-              <select name="category_id" class="form-select task-category-select"><option value="" data-duration="">Select category</option>@foreach($categories as $cat)<option value="{{ $cat->id }}" data-duration="{{ $cat->duration_minutes ?? '' }}">{{ $cat->name }}</option>@endforeach</select>
+              <select name="category_id" class="form-select task-category-select"><option value="" data-duration="">No category (Optional)</option>@foreach($categories as $cat)<option value="{{ $cat->id }}" data-duration="{{ $cat->duration_minutes ?? '' }}">{{ $cat->name }}</option>@endforeach</select>
             </div>
-            <div class="col-md-4"><label class="form-label">Assignee</label><select name="assignee_id" class="form-select"><option value="">Unassigned</option>@foreach($employees as $e)<option value="{{ $e->id }}">{{ $e->first_name }} {{ $e->last_name }} ({{ $e->employee_code }})</option>@endforeach</select></div>
+            @php $myEmp = auth()->user()->employee(); @endphp
+            @if(auth()->user()->hasPermission('tasks.manage'))
+              <div class="col-md-4"><label class="form-label">Assignee</label><select name="assignee_id" class="form-select"><option value="">Unassigned</option>@foreach($employees as $e)<option value="{{ $e->id }}">{{ $e->first_name }} {{ $e->last_name }} ({{ $e->employee_code }})</option>@endforeach</select></div>
+            @else
+              <div class="col-md-4">
+                <label class="form-label">Assignee</label>
+                <input type="hidden" name="assignee_id" value="{{ $myEmp?->id }}">
+                <input type="text" class="form-control bg-light" value="{{ $myEmp ? ($myEmp->first_name . ' ' . $myEmp->last_name) : auth()->user()->name }}" readonly>
+              </div>
+            @endif
             <div class="col-md-4"><label class="form-label">Assign Date</label><input type="date" name="start_date" class="form-control" value="{{ date('Y-m-d') }}"></div>
             <div class="col-md-4"><label class="form-label">Due Date</label><input type="date" name="due_date" class="form-control"></div>
             <div class="col-md-4"><label class="form-label required">Priority</label><select name="priority" class="form-select" required><option>Low</option><option selected>Medium</option><option>High</option><option>Critical</option></select></div>

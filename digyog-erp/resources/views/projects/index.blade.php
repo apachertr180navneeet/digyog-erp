@@ -23,33 +23,63 @@
             'Cancelled' => 'danger',
             default => 'secondary',
           };
+          $empProjMembers = ($projectMembers ?? collect())->get($p->id, collect());
         @endphp
         <div class="col-xl-4 col-md-6">
-          <div class="card h-100">
-            <div class="card-body d-flex flex-column gap-3">
-              <div class="d-flex justify-content-between align-items-start gap-2">
-                <div>
-                  <span class="code-pill mb-2">{{ $p->code }}</span>
-                  <h5 class="fw-bold mb-0">{{ $p->name }}</h5>
-                </div>
-                <span class="badge-soft badge-soft-{{ $stTone }}">{{ $p->status }}</span>
+          <div class="card h-100 overflow-hidden">
+            @if(!empty($p->image_path))
+              <div style="height:130px;background:#FFFFFF;border-bottom:1px solid var(--dyg-border);display:flex;align-items:center;justify-content:center;padding:8px 12px;">
+                <img src="{{ asset($p->image_path) }}" alt="{{ $p->name }}" style="max-width:100%;max-height:100%;object-fit:contain;">
               </div>
-
+            @endif
+            <div class="card-body d-flex flex-column justify-content-between gap-3">
               <div>
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                  <span class="fs-12 fw-600 text-muted">Project Progress</span>
-                  <strong class="fs-5 text-primary tabular-nums">{{ $p->progress_percent }}%</strong>
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                  <div>
+                    <span class="code-pill mb-2">{{ $p->code }}</span>
+                    <h5 class="fw-bold mb-0">
+                      <a href="{{ route('tasks.index', ['project_id' => $p->id]) }}" class="text-body text-decoration-none">{{ $p->name }}</a>
+                    </h5>
+                  </div>
+                  <span class="badge-soft badge-soft-{{ $stTone }}">{{ $p->status }}</span>
                 </div>
-                <div class="progress" style="height:10px;">
-                  <div class="progress-bar bg-{{ $p->progress_percent == 100 ? 'success' : 'primary' }}" style="width:{{ $p->progress_percent }}%"></div>
+
+                <div class="mb-3">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="fs-12 fw-600 text-muted">Project Progress</span>
+                    <strong class="fs-5 text-primary tabular-nums">{{ $p->progress_percent }}%</strong>
+                  </div>
+                  <div class="progress" style="height:10px;">
+                    <div class="progress-bar bg-{{ $p->progress_percent == 100 ? 'success' : 'primary' }}" style="width:{{ $p->progress_percent }}%"></div>
+                  </div>
                 </div>
+
+                @if($empProjMembers->isNotEmpty())
+                  <div>
+                    <div class="fs-11 text-muted fw-600 mb-1"><i class="bi bi-people me-1"></i>Team Members</div>
+                    <div class="d-flex flex-wrap gap-1">
+                      @foreach($empProjMembers as $mem)
+                        <span class="badge-soft badge-soft-secondary fs-11">{{ $mem->first_name }} {{ $mem->last_name }}</span>
+                      @endforeach
+                    </div>
+                  </div>
+                @endif
               </div>
 
               <div class="d-flex justify-content-between align-items-center pt-2 border-top fs-12 text-muted">
-                <span><i class="bi bi-check2-square text-primary me-1"></i>{{ $p->tasks_count }} task(s)</span>
-                @if($p->end_date)
-                  <span><i class="bi bi-calendar-event me-1"></i>Due {{ \Carbon\Carbon::parse($p->end_date)->format('d-m-Y') }}</span>
-                @endif
+                <a href="{{ route('tasks.index', ['project_id' => $p->id]) }}" class="text-primary fw-600 text-decoration-none">
+                  <i class="bi bi-check2-square me-1"></i>{{ $p->tasks_count }} task(s) <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+                <div class="d-flex align-items-center gap-2">
+                  @if(!empty($p->drive_link))
+                    <a href="{{ $p->drive_link }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2 fs-11 fw-600">
+                      <i class="bi bi-folder-symlink me-1"></i>Open Drive
+                    </a>
+                  @endif
+                  @if($p->end_date)
+                    <span><i class="bi bi-calendar-event me-1"></i>Due {{ \Carbon\Carbon::parse($p->end_date)->format('d-m-Y') }}</span>
+                  @endif
+                </div>
               </div>
             </div>
           </div>
@@ -205,6 +235,17 @@
                         @endif
                       </div>
                       <div class="fs-11 text-muted">{{ $p->client_name }} @if($p->tech_stack) • {{ \Illuminate\Support\Str::limit($p->tech_stack, 28) }} @endif</div>
+                      @php $members = ($projectMembers ?? collect())->get($p->id, collect()); @endphp
+                      @if($members->isNotEmpty())
+                        <div class="d-flex flex-wrap align-items-center gap-1 mt-1">
+                          @foreach($members->take(3) as $mem)
+                            <span class="badge-soft badge-soft-secondary fs-10">{{ $mem->first_name }} {{ $mem->last_name }}</span>
+                          @endforeach
+                          @if($members->count() > 3)
+                            <span class="badge-soft badge-soft-primary fs-10">+{{ $members->count() - 3 }}</span>
+                          @endif
+                        </div>
+                      @endif
                     </div>
                   </div>
                 </td>
@@ -346,6 +387,17 @@
                         </a>
                       @endif
                     </div>
+                    @php $cardMembers = ($projectMembers ?? collect())->get($p->id, collect()); @endphp
+                    @if($cardMembers->isNotEmpty())
+                      <div class="d-flex flex-wrap align-items-center gap-1 mt-2">
+                        @foreach($cardMembers->take(4) as $mem)
+                          <span class="badge-soft badge-soft-secondary fs-10">{{ $mem->first_name }} {{ $mem->last_name }}</span>
+                        @endforeach
+                        @if($cardMembers->count() > 4)
+                          <span class="badge-soft badge-soft-primary fs-10">+{{ $cardMembers->count() - 4 }} more</span>
+                        @endif
+                      </div>
+                    @endif
                   </div>
 
                   <div class="pt-2 border-top d-flex justify-content-between align-items-center gap-2">
