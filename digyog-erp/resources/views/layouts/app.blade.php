@@ -46,6 +46,16 @@
           @if(auth()->user()->hasPermission('notifications.view'))
           <li class="sidebar-item"><a href="{{ route('notifications.index') }}" class="sidebar-link {{ request()->routeIs('notifications.*') ? 'active' : '' }}"><i class="bi bi-bell-fill nav-icon"></i><span>Notifications</span></a></li>
           @endif
+          <li class="sidebar-item">
+            <a href="{{ route('chat.index') }}" class="sidebar-link {{ request()->routeIs('chat.*') ? 'active' : '' }}">
+              <i class="bi bi-chat-dots-fill nav-icon"></i>
+              <span class="d-flex align-items-center justify-content-between w-100">
+                <span>Messages / Chat</span>
+                @php $sidebarChatUnread = \Illuminate\Support\Facades\DB::table('chat_messages')->where('receiver_id', auth()->id())->where('is_read', false)->count(); @endphp
+                <span class="badge rounded-pill bg-danger ms-2 {{ $sidebarChatUnread > 0 ? '' : 'd-none' }}" id="sidebarChatBadge" style="font-size:10px;">{{ $sidebarChatUnread }}</span>
+              </span>
+            </a>
+          </li>
 
           @if(auth()->user()->hasRole('admin'))
           <div class="sidebar-section-label">Freelance</div>
@@ -142,6 +152,10 @@
             <i class="bi bi-bell-fill me-1"></i>Enable System Alerts
           </button>
           <button class="topbar-icon-btn" id="themeToggleBtn" type="button" title="Toggle Light/Dark Mode"><i class="bi bi-moon-stars"></i></button>
+          <a href="{{ route('chat.index') }}" class="topbar-icon-btn" title="Messages / Chat">
+            <i class="bi bi-chat-dots"></i>
+            <span class="topbar-badge {{ ($sidebarChatUnread ?? 0) > 0 ? '' : 'd-none' }}" id="topbarChatBadge">{{ $sidebarChatUnread ?? 0 }}</span>
+          </a>
           <a href="{{ route('notifications.index') }}" class="topbar-icon-btn" id="topbarNotifBell" title="Notifications">
             <i class="bi bi-bell"></i>
             <span class="topbar-badge {{ $unreadCount > 0 ? '' : 'd-none' }}" id="topbarNotifBadge">{{ $unreadCount }}</span>
@@ -366,8 +380,11 @@
         }
       }
 
-      // Live notification polling every 10 seconds with sound + toast + system popup
+      // Live notification polling every 4 seconds with sound + toast + system popup
       const storageKey = 'dyg_last_notif_id_{{ auth()->id() }}';
+      if (localStorage.getItem(storageKey) === null) {
+        localStorage.setItem(storageKey, '{{ (int) (\Illuminate\Support\Facades\DB::table("app_notifications")->where("user_id", auth()->id())->max("id") ?? 0) }}');
+      }
       const badge = document.getElementById('topbarNotifBadge');
       const pollUrl = @json(route('notifications.poll'));
 
@@ -383,9 +400,7 @@
           if (Array.isArray(data.latest) && data.latest.length > 0) {
             const newest = data.latest[0];
             const lastSeen = parseInt(localStorage.getItem(storageKey) || '0', 10);
-            if (!lastSeen) {
-              localStorage.setItem(storageKey, String(newest.id));
-            } else if (newest.id > lastSeen) {
+            if (newest.id > lastSeen) {
               localStorage.setItem(storageKey, String(newest.id));
               window.playNotifChime('notify');
               showSystemPopup(newest);
@@ -397,8 +412,27 @@
         } catch (e) {}
       }
 
-      setTimeout(checkNotifications, 2000);
-      setInterval(checkNotifications, 10000);
+      setTimeout(checkNotifications, 1500);
+      setInterval(checkNotifications, 4000);
+
+      // Update live Chat unread badges
+      const chatUnreadUrl = @json(route('chat.unread'));
+      const sbChatBadge = document.getElementById('sidebarChatBadge');
+      const tbChatBadge = document.getElementById('topbarChatBadge');
+      async function refreshChatBadges() {
+        try {
+          const r = await fetch(chatUnreadUrl, { headers: { 'Accept': 'application/json' } });
+          if (!r.ok) return;
+          const d = await r.json();
+          const cnt = d.total_unread || 0;
+          [sbChatBadge, tbChatBadge].forEach(el => {
+            if (!el) return;
+            el.textContent = cnt;
+            el.classList.toggle('d-none', cnt <= 0);
+          });
+        } catch (e) {}
+      }
+      setInterval(refreshChatBadges, 8000);
     })();
   </script>
 </body>

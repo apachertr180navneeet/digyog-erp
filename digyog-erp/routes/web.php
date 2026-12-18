@@ -3,6 +3,7 @@
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AttendanceManagementController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ChatController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\ErpModuleController;
@@ -156,6 +157,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/notifications/poll', [ErpModuleController::class, 'pollNotifications'])->name('notifications.poll');
     Route::post('/notifications/mark-read', [ErpModuleController::class, 'markNotificationsRead'])->name('notifications.mark-read');
     Route::post('/push/subscribe', [ErpModuleController::class, 'savePushSubscription'])->name('push.subscribe');
+
+    // Internal Chat (Admin, Employees & Freelancers)
+    Route::get('/chat', [ChatController::class, 'index'])->name('chat.index');
+    Route::get('/chat/unread-summary', [ChatController::class, 'unreadSummary'])->name('chat.unread');
+    Route::get('/chat/{peerId}/messages', [ChatController::class, 'messages'])->name('chat.messages');
+    Route::post('/chat/{peerId}/send', [ChatController::class, 'send'])->name('chat.send');
 
     // Roles & Permissions (RBAC)
     Route::middleware('permission:roles.manage')->group(function () {
