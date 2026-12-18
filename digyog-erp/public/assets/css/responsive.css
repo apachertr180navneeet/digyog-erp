@@ -184,4 +184,86 @@
 
   .avatar-xl { width: 58px; height: 58px; font-size: 20px; }
   .pagination { flex-wrap: wrap; justify-content: center; }
+
+  /* 2x2 KPI Grid for col-xl-3 col-sm-6 cards too */
+  .row.g-3 > .col-xl-3.col-sm-6 {
+    width: 50%;
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+}
+
+/* Global Mobile & Tablet Polish (All ERP & Freelancer Modules) */
+@media (max-width: 991.98px) {
+  .erp-wrapper,
+  .erp-main {
+    max-width: 100vw;
+    overflow-x: hidden;
+  }
+
+  .table-responsive {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .page-header {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .frl-profile-banner .p-4,
+  .frl-portal-banner .p-4 {
+    padding: 18px !important;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .erp-topbar .topbar-right {
+    gap: 6px;
+  }
+
+  #enableDesktopNotifBtn {
+    font-size: 10.5px !important;
+    padding: 4px 8px !important;
+    white-space: nowrap;
+  }
+
+  .card-body form.d-flex .input-group,
+  .card-body form.d-flex .form-select {
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+
+  .modal-dialog {
+    margin: 10px auto;
+    max-width: calc(100vw - 20px);
+  }
+
+  .modal-body {
+    max-height: 74vh;
+    overflow-y: auto;
+  }
+
+  .modal-footer {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .modal-footer .btn {
+    flex: 1 1 auto;
+  }
+
+  .tc-switcher-bar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .frl-seg-pills {
+    width: 100%;
+  }
+  .frl-seg-pills .nav-link {
+    flex: 1 1 auto;
+    text-align: center;
+    padding: 7px 10px;
+    font-size: 12px;
+  }
 }
