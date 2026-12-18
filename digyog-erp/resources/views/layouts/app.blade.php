@@ -47,11 +47,20 @@
           <li class="sidebar-item"><a href="{{ route('notifications.index') }}" class="sidebar-link {{ request()->routeIs('notifications.*') ? 'active' : '' }}"><i class="bi bi-bell-fill nav-icon"></i><span>Notifications</span></a></li>
           @endif
           <li class="sidebar-item">
-            <a href="{{ route('chat.index') }}" class="sidebar-link {{ request()->routeIs('chat.*') ? 'active' : '' }}">
+            <a href="{{ route('chat.index') }}" class="sidebar-link open-right-chat-trigger {{ request()->routeIs('chat.*') ? 'active' : '' }}">
               <i class="bi bi-chat-dots-fill nav-icon"></i>
               <span class="d-flex align-items-center justify-content-between w-100">
                 <span>Messages / Chat</span>
-                @php $sidebarChatUnread = \Illuminate\Support\Facades\DB::table('chat_messages')->where('receiver_id', auth()->id())->where('is_read', false)->count(); @endphp
+                @php
+                  $directChatUnread = \Illuminate\Support\Facades\DB::table('chat_messages')->where('receiver_id', auth()->id())->where('is_read', false)->count();
+                  $groupChatUnread = \Illuminate\Support\Facades\DB::table('chat_group_messages')
+                    ->join('chat_group_members', 'chat_group_messages.group_id', '=', 'chat_group_members.group_id')
+                    ->where('chat_group_members.user_id', auth()->id())
+                    ->where('chat_group_messages.sender_id', '!=', auth()->id())
+                    ->whereColumn('chat_group_messages.id', '>', 'chat_group_members.last_read_message_id')
+                    ->count();
+                  $sidebarChatUnread = $directChatUnread + $groupChatUnread;
+                @endphp
                 <span class="badge rounded-pill bg-danger ms-2 {{ $sidebarChatUnread > 0 ? '' : 'd-none' }}" id="sidebarChatBadge" style="font-size:10px;">{{ $sidebarChatUnread }}</span>
               </span>
             </a>
@@ -115,6 +124,7 @@
           @if(auth()->user()->hasRole('admin'))
           <li class="sidebar-item"><a href="{{ route('attendance.settings') }}" class="sidebar-link {{ request()->routeIs('attendance.settings') ? 'active' : '' }}"><i class="bi bi-sliders nav-icon"></i><span>Attendance Settings</span></a></li>
           <li class="sidebar-item"><a href="{{ route('geo-locations.index') }}" class="sidebar-link {{ request()->routeIs('geo-locations.*') ? 'active' : '' }}"><i class="bi bi-geo-alt-fill nav-icon"></i><span>Geo-Location Login</span></a></li>
+          <li class="sidebar-item"><a href="{{ route('chat.monitor') }}" class="sidebar-link {{ request()->routeIs('chat.monitor') ? 'active' : '' }}"><i class="bi bi-eye-fill nav-icon"></i><span>Chat Monitor</span></a></li>
           @endif
           @if(auth()->user()->hasPermission('settings.manage'))
           <li class="sidebar-item"><a href="{{ route('settings.index') }}" class="sidebar-link {{ request()->routeIs('settings.*') ? 'active' : '' }}"><i class="bi bi-gear-fill nav-icon"></i><span>Settings</span></a></li>
@@ -152,7 +162,7 @@
             <i class="bi bi-bell-fill me-1"></i>Enable System Alerts
           </button>
           <button class="topbar-icon-btn" id="themeToggleBtn" type="button" title="Toggle Light/Dark Mode"><i class="bi bi-moon-stars"></i></button>
-          <a href="{{ route('chat.index') }}" class="topbar-icon-btn" title="Messages / Chat">
+          <a href="{{ route('chat.index') }}" class="topbar-icon-btn open-right-chat-trigger" title="Messages / Chat">
             <i class="bi bi-chat-dots"></i>
             <span class="topbar-badge {{ ($sidebarChatUnread ?? 0) > 0 ? '' : 'd-none' }}" id="topbarChatBadge">{{ $sidebarChatUnread ?? 0 }}</span>
           </a>
@@ -415,25 +425,414 @@
       setTimeout(checkNotifications, 1500);
       setInterval(checkNotifications, 4000);
 
-      // Update live Chat unread badges
+      // Update live Chat unread badges (sidebar, topbar & floating widget)
       const chatUnreadUrl = @json(route('chat.unread'));
       const sbChatBadge = document.getElementById('sidebarChatBadge');
       const tbChatBadge = document.getElementById('topbarChatBadge');
+      const flChatBadge = document.getElementById('floatingChatBadge');
       async function refreshChatBadges() {
         try {
           const r = await fetch(chatUnreadUrl, { headers: { 'Accept': 'application/json' } });
           if (!r.ok) return;
           const d = await r.json();
           const cnt = d.total_unread || 0;
-          [sbChatBadge, tbChatBadge].forEach(el => {
+          [sbChatBadge, tbChatBadge, flChatBadge].forEach(el => {
             if (!el) return;
             el.textContent = cnt;
             el.classList.toggle('d-none', cnt <= 0);
           });
         } catch (e) {}
       }
-      setInterval(refreshChatBadges, 8000);
+      setInterval(refreshChatBadges, 6000);
     })();
   </script>
+
+  @if(!request()->routeIs('chat.*'))
+    <style>
+      .dyg-float-chat-btn {
+        position: fixed;
+        bottom: 22px;
+        right: 22px;
+        width: 54px;
+        height: 54px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #2563EB, #4F46E5);
+        color: #fff;
+        border: none;
+        box-shadow: 0 10px 26px rgba(37, 99, 235, 0.38);
+        z-index: 1055;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: transform 0.16s ease;
+      }
+      .dyg-float-chat-btn:hover { transform: scale(1.06); }
+      .dyg-float-chat-badge {
+        position: absolute;
+        top: -4px;
+        right: -4px;
+        min-width: 20px;
+        height: 20px;
+        padding: 0 5px;
+        border-radius: 999px;
+        background: #DC2626;
+        color: #fff;
+        font-size: 11px;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 2px solid #fff;
+      }
+      .dyg-chat-drawer-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.35);
+        z-index: 1059;
+      }
+      .dyg-float-chat-box {
+        position: fixed;
+        top: 0;
+        right: 0;
+        width: 410px;
+        max-width: 100vw;
+        height: 100vh;
+        background: var(--dyg-surface, #fff);
+        border-left: 1px solid var(--dyg-border, #E2E8F0);
+        box-shadow: -12px 0 40px rgba(15, 23, 42, 0.18);
+        z-index: 1060;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      @media (max-width: 991.98px) {
+        .dyg-float-chat-btn { bottom: 76px; right: 16px; width: 50px; height: 50px; }
+        .dyg-float-chat-box { width: 100vw; }
+      }
+    </style>
+
+    <div class="dyg-chat-drawer-backdrop d-none" id="floatingChatBackdrop"></div>
+
+    <button type="button" class="dyg-float-chat-btn" id="floatingChatToggle" title="Quick Chat">
+      <i class="bi bi-chat-dots-fill fs-4"></i>
+      <span class="dyg-float-chat-badge {{ ($sidebarChatUnread ?? 0) > 0 ? '' : 'd-none' }}" id="floatingChatBadge">{{ $sidebarChatUnread ?? 0 }}</span>
+    </button>
+
+    <div class="dyg-float-chat-box d-none" id="floatingChatBox">
+      <div class="px-3 py-3 bg-primary text-white d-flex align-items-center justify-content-between">
+        <div class="d-flex align-items-center gap-2 overflow-hidden">
+          <button type="button" class="btn btn-sm text-white p-0 d-none" id="fcBackBtn" title="Back"><i class="bi bi-arrow-left fs-5"></i></button>
+          <span class="fw-bold fs-14 text-truncate" id="fcHeaderTitle"><i class="bi bi-chat-dots me-1"></i>Messages / Chat</span>
+        </div>
+        <div class="d-flex align-items-center gap-1 flex-shrink-0">
+          @if(auth()->user()->hasRole('admin'))
+            <a href="{{ route('chat.monitor') }}" class="btn btn-sm btn-outline-light py-0 px-2 fs-11 fw-600" title="View All Users & Groups Chats">
+              <i class="bi bi-eye"></i>
+            </a>
+          @endif
+          <button type="button" class="btn btn-sm btn-light py-0 px-2 fs-11 fw-600" id="fcNewChatBtn" title="Start New Chat">
+            <i class="bi bi-plus-lg me-1"></i>New Chat
+          </button>
+          <button type="button" class="btn btn-sm btn-light py-0 px-2 fs-11 fw-600" id="fcNewGroupBtn" title="Create Chat Group">
+            <i class="bi bi-people-fill me-1"></i>+ Group
+          </button>
+          <button type="button" class="btn-close btn-close-white btn-sm ms-1" id="fcCloseBtn" style="font-size:11px;"></button>
+        </div>
+      </div>
+
+      <!-- Contacts / Groups List -->
+      <div id="fcListView" class="d-flex flex-column flex-grow-1 overflow-hidden">
+        <div class="p-2 border-bottom">
+          <input type="search" id="fcSearch" class="form-control form-control-sm" placeholder="Search employee, freelancer, group...">
+        </div>
+        <div id="fcListBody" class="flex-grow-1 overflow-y-auto">
+          <div class="text-center text-muted py-4 fs-12">Loading contacts...</div>
+        </div>
+      </div>
+
+      <!-- Create Group View (Right-Side Drawer) -->
+      <div id="fcGroupCreateView" class="d-none flex-column flex-grow-1 overflow-hidden p-3">
+        <form id="fcGroupCreateForm" class="d-flex flex-column gap-3 h-100">
+          <div>
+            <label class="form-label required fs-12">Group Name</label>
+            <input type="text" id="fcGroupNameInput" class="form-control form-control-sm" placeholder="e.g. Reel Team, Project Alpha" required>
+          </div>
+          <div class="d-flex flex-column flex-grow-1 overflow-hidden">
+            <label class="form-label required fs-12">Select Members</label>
+            <div id="fcGroupMembersList" class="border rounded p-2 flex-grow-1 overflow-y-auto"></div>
+          </div>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary flex-grow-1" id="fcCancelGroupBtn">Cancel</button>
+            <button type="submit" class="btn btn-sm btn-primary flex-grow-1">Create Group</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Active Conversation -->
+      <div id="fcThreadView" class="d-none flex-column flex-grow-1 overflow-hidden">
+        <div id="fcMessagesBody" class="flex-grow-1 overflow-y-auto p-3 d-flex flex-column gap-2" style="background:rgba(241,245,249,0.5);"></div>
+        <form id="fcSendForm" class="p-2 border-top d-flex gap-2 bg-body">
+          <input type="text" id="fcMsgInput" class="form-control form-control-sm" placeholder="Type a message..." required>
+          <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-send-fill"></i></button>
+        </form>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        const toggleBtn = document.getElementById('floatingChatToggle');
+        const box = document.getElementById('floatingChatBox');
+        const backdrop = document.getElementById('floatingChatBackdrop');
+        const closeBtn = document.getElementById('fcCloseBtn');
+        const backBtn = document.getElementById('fcBackBtn');
+        const newChatBtn = document.getElementById('fcNewChatBtn');
+        const newGroupBtn = document.getElementById('fcNewGroupBtn');
+        const cancelGroupBtn = document.getElementById('fcCancelGroupBtn');
+        const titleEl = document.getElementById('fcHeaderTitle');
+        const listView = document.getElementById('fcListView');
+        const groupCreateView = document.getElementById('fcGroupCreateView');
+        const groupMembersList = document.getElementById('fcGroupMembersList');
+        const groupCreateForm = document.getElementById('fcGroupCreateForm');
+        const threadView = document.getElementById('fcThreadView');
+        const listBody = document.getElementById('fcListBody');
+        const msgBody = document.getElementById('fcMessagesBody');
+        const searchEl = document.getElementById('fcSearch');
+        const sendForm = document.getElementById('fcSendForm');
+        const msgInput = document.getElementById('fcMsgInput');
+        const widgetUrl = @json(route('chat.widget'));
+        const createGroupUrl = @json(route('chat.groups.store'));
+        const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+        const openKey = 'dyg_chat_open_{{ auth()->id() }}';
+        const targetKey = 'dyg_chat_target_{{ auth()->id() }}';
+        let currentTarget = null;
+        let pollTimer = null;
+        let allItems = [];
+        let showAllUsersMode = false;
+
+        function esc(s) {
+          return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+        }
+
+        function showDrawer(restoreTarget) {
+          box.classList.remove('d-none');
+          if (window.innerWidth < 992) backdrop.classList.remove('d-none');
+          localStorage.setItem(openKey, '1');
+          if (restoreTarget && restoreTarget.id && restoreTarget.type) {
+            loadContacts().then(() => openThread(restoreTarget.type, restoreTarget.id, restoreTarget.name, false));
+          } else {
+            openList();
+          }
+        }
+        function hideDrawer() {
+          box.classList.add('d-none');
+          backdrop.classList.add('d-none');
+          localStorage.setItem(openKey, '0');
+          if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        }
+
+        function renderList() {
+          const q = (searchEl?.value || '').trim().toLowerCase();
+          const base = (showAllUsersMode || q)
+            ? (showAllUsersMode ? allItems.filter(i => i.type === 'user') : allItems)
+            : allItems.filter(it => it.has_history || it.unread > 0);
+          const filtered = base.filter(it => !q || (it.name + ' ' + (it.sub || '')).toLowerCase().includes(q));
+          if (!filtered.length) {
+            listBody.innerHTML = `<div class="text-center text-muted py-5 px-3 fs-12">
+              <i class="bi bi-chat-dots fs-2 d-block mb-2 opacity-50"></i>
+              ${showAllUsersMode ? 'No matching users found.' : 'No recent chats yet. Click <strong>+ New Chat</strong> above to start a conversation!'}
+            </div>`;
+            return;
+          }
+          listBody.innerHTML = filtered.map(it => `
+            <button type="button" class="w-100 text-start border-0 border-bottom bg-transparent px-3 py-2 d-flex align-items-center gap-2 fc-open-item"
+                    data-type="${it.type}" data-id="${it.id}" data-name="${esc(it.name)}">
+              <span class="avatar avatar-sm flex-shrink-0" style="background:${it.color};width:36px;height:36px;font-size:12px;">
+                ${it.type === 'group' ? '<i class="bi bi-people-fill"></i>' : esc(it.name.substring(0, 2).toUpperCase())}
+              </span>
+              <span class="flex-grow-1 overflow-hidden">
+                <span class="d-block fw-600 fs-13 text-truncate">${esc(it.name)}</span>
+                <span class="d-block fs-11 text-muted text-truncate">${esc(it.last_message || it.sub)}</span>
+              </span>
+              ${it.unread > 0 ? `<span class="badge rounded-pill bg-danger" style="font-size:10px;">${it.unread}</span>` : ''}
+            </button>
+          `).join('');
+        }
+
+        async function loadContacts() {
+          try {
+            const res = await fetch(widgetUrl, { headers: { 'Accept': 'application/json' } });
+            if (!res.ok) return;
+            const data = await res.json();
+            allItems = [];
+            (data.groups || []).forEach(g => allItems.push({
+              type: 'group', id: g.id, name: g.name, sub: 'Group Chat', last_message: g.last_message, has_history: !!g.has_history, color: g.avatar_color || '#4F46E5', unread: g.unread_count || 0
+            }));
+            (data.contacts || []).forEach(c => allItems.push({
+              type: 'user', id: c.id, name: c.name, sub: c.role_name || 'User', last_message: c.last_message, has_history: !!c.has_history, color: c.avatar_color || '#2563EB', unread: c.unread_count || 0
+            }));
+            renderList();
+          } catch (e) {}
+        }
+
+        async function loadThread() {
+          if (!currentTarget) return;
+          const url = currentTarget.type === 'group'
+            ? `/chat/groups/${currentTarget.id}/messages`
+            : `/chat/${currentTarget.id}/messages`;
+          try {
+            const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+            if (!res.ok) return;
+            const data = await res.json();
+            const msgs = data.messages || [];
+            if (!msgs.length) {
+              msgBody.innerHTML = '<div class="text-center text-muted my-auto fs-12">Say hello!</div>';
+              return;
+            }
+            msgBody.innerHTML = msgs.map(m => `
+              <div class="d-flex flex-column ${m.is_mine ? 'align-items-end' : 'align-items-start'}">
+                ${(!m.is_mine && m.sender_name) ? `<span class="fs-10 fw-bold text-primary mb-1">${esc(m.sender_name)}</span>` : ''}
+                <div class="px-3 py-2 rounded-3 fs-13 ${m.is_mine ? 'bg-primary text-white' : 'bg-white border'}" style="max-width:85%;word-break:break-word;">
+                  ${esc(m.message).replace(/\n/g, '<br>')}
+                </div>
+                <span class="fs-10 text-muted mt-1">${esc(m.time_12h)}</span>
+              </div>
+            `).join('');
+            msgBody.scrollTop = msgBody.scrollHeight;
+          } catch (e) {}
+        }
+
+        function setView(view) {
+          [listView, threadView, groupCreateView].forEach(v => {
+            v.classList.add('d-none');
+            v.classList.remove('d-flex');
+          });
+          view.classList.remove('d-none');
+          view.classList.add('d-flex');
+        }
+
+        function openList() {
+          currentTarget = null;
+          showAllUsersMode = false;
+          localStorage.removeItem(targetKey);
+          if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+          backBtn.classList.add('d-none');
+          newChatBtn.classList.remove('d-none');
+          newGroupBtn.classList.remove('d-none');
+          titleEl.innerHTML = '<i class="bi bi-chat-dots me-1"></i>Recent Chats';
+          setView(listView);
+          loadContacts();
+        }
+
+        function openThread(type, id, name, focusInput = true) {
+          currentTarget = { type, id, name };
+          localStorage.setItem(targetKey, JSON.stringify(currentTarget));
+          backBtn.classList.remove('d-none');
+          newChatBtn.classList.add('d-none');
+          newGroupBtn.classList.add('d-none');
+          titleEl.textContent = name;
+          setView(threadView);
+          loadThread();
+          if (pollTimer) clearInterval(pollTimer);
+          pollTimer = setInterval(loadThread, 3500);
+          if (focusInput) msgInput?.focus();
+        }
+
+        newChatBtn?.addEventListener('click', () => {
+          showAllUsersMode = true;
+          backBtn.classList.remove('d-none');
+          newChatBtn.classList.add('d-none');
+          titleEl.textContent = 'Start New Chat';
+          setView(listView);
+          renderList();
+          searchEl?.focus();
+        });
+
+        newGroupBtn?.addEventListener('click', () => {
+          backBtn.classList.remove('d-none');
+          newChatBtn.classList.add('d-none');
+          newGroupBtn.classList.add('d-none');
+          titleEl.textContent = 'New Chat Group';
+          const usersOnly = allItems.filter(i => i.type === 'user');
+          groupMembersList.innerHTML = usersOnly.map(u => `
+            <label class="d-flex align-items-center gap-2 py-1 px-2 rounded" style="cursor:pointer;">
+              <input type="checkbox" name="member_ids[]" value="${u.id}" class="form-check-input mt-0">
+              <span class="fw-600 fs-13">${esc(u.name)}</span>
+              <span class="badge-soft badge-soft-secondary ms-auto fs-10">${esc(u.sub)}</span>
+            </label>
+          `).join('');
+          setView(groupCreateView);
+        });
+
+        groupCreateForm?.addEventListener('submit', async e => {
+          e.preventDefault();
+          const name = (document.getElementById('fcGroupNameInput')?.value || '').trim();
+          const memberIds = Array.from(groupMembersList.querySelectorAll('input:checked')).map(cb => cb.value);
+          if (!name || !memberIds.length) {
+            alert('Please enter a group name and select at least one member.');
+            return;
+          }
+          const fd = new FormData();
+          fd.append('name', name);
+          memberIds.forEach(id => fd.append('member_ids[]', id));
+          const res = await fetch(createGroupUrl, {
+            method: 'POST',
+            headers: { 'X-CSRF-TOKEN': csrf },
+            body: fd
+          });
+          if (res.ok) {
+            document.getElementById('fcGroupNameInput').value = '';
+            openList();
+          }
+        });
+
+        cancelGroupBtn?.addEventListener('click', openList);
+        toggleBtn?.addEventListener('click', () => box.classList.contains('d-none') ? showDrawer() : hideDrawer());
+        closeBtn?.addEventListener('click', hideDrawer);
+        backdrop?.addEventListener('click', hideDrawer);
+        backBtn?.addEventListener('click', openList);
+        searchEl?.addEventListener('input', renderList);
+
+        document.addEventListener('click', e => {
+          const trigger = e.target.closest('.open-right-chat-trigger');
+          if (!trigger) return;
+          e.preventDefault();
+          document.body.classList.remove('sidebar-mobile-open');
+          showDrawer();
+        });
+
+        listBody?.addEventListener('click', e => {
+          const btn = e.target.closest('.fc-open-item');
+          if (!btn) return;
+          openThread(btn.dataset.type, btn.dataset.id, btn.dataset.name);
+        });
+
+        sendForm?.addEventListener('submit', async e => {
+          e.preventDefault();
+          if (!currentTarget) return;
+          const text = (msgInput.value || '').trim();
+          if (!text) return;
+          const sendUrl = currentTarget.type === 'group'
+            ? `/chat/groups/${currentTarget.id}/send`
+            : `/chat/${currentTarget.id}/send`;
+          msgInput.value = '';
+          await fetch(sendUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
+            body: JSON.stringify({ message: text })
+          });
+          loadThread();
+        });
+
+        // Keep right-side chat drawer persistently open across page reloads/navigation on desktop
+        if (window.innerWidth >= 992 && localStorage.getItem(openKey) === '1') {
+          let savedTarget = null;
+          try { savedTarget = JSON.parse(localStorage.getItem(targetKey) || 'null'); } catch (e) {}
+          showDrawer(savedTarget);
+        }
+      })();
+    </script>
+  @endif
 </body>
 </html>

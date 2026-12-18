@@ -1,10 +1,16 @@
 @extends('layouts.app')
 @section('title', 'Messages / Chat')
-@section('subtitle', 'Real-time team & freelancer messaging with instant notifications.')
+@section('subtitle', 'Real-time 1-on-1 & Group messaging for Admin, Employees, and Freelancers.')
+
+@section('actions')
+  <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#createGroupModal">
+    <i class="bi bi-people-fill me-1"></i>New Group
+  </button>
+@endsection
 
 @section('content')
   @php
-    $hasSelectedPeer = request()->filled('user_id') && $activePeer;
+    $hasSelectedTarget = (request()->filled('user_id') && $activePeer) || (request()->filled('group_id') && $activeGroup);
   @endphp
 
   <style>
@@ -25,10 +31,7 @@
       min-height: 0;
       background: var(--dyg-surface, #FFFFFF);
     }
-    .chat-contacts-scroll {
-      flex: 1 1 auto;
-      overflow-y: auto;
-    }
+    .chat-contacts-scroll { flex: 1 1 auto; overflow-y: auto; }
     .chat-contact-item {
       display: flex;
       align-items: center;
@@ -68,10 +71,7 @@
       flex-direction: column;
       gap: 10px;
     }
-    .chat-date-divider {
-      text-align: center;
-      margin: 6px 0;
-    }
+    .chat-date-divider { text-align: center; margin: 6px 0; }
     .chat-date-divider span {
       font-size: 11px;
       font-weight: 600;
@@ -85,13 +85,14 @@
       flex-direction: column;
       max-width: 72%;
     }
-    .chat-bubble-wrap.mine {
-      align-self: flex-end;
-      align-items: flex-end;
-    }
-    .chat-bubble-wrap.theirs {
-      align-self: flex-start;
-      align-items: flex-start;
+    .chat-bubble-wrap.mine { align-self: flex-end; align-items: flex-end; }
+    .chat-bubble-wrap.theirs { align-self: flex-start; align-items: flex-start; }
+    .chat-sender-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #2563EB;
+      margin-bottom: 2px;
+      padding: 0 4px;
     }
     .chat-bubble {
       padding: 10px 14px;
@@ -136,16 +137,17 @@
     }
   </style>
 
-  <div class="chat-shell shadow-sm {{ $hasSelectedPeer ? 'has-peer' : '' }}" id="chatShell">
-    <!-- Left Contacts Sidebar -->
+  <div class="chat-shell shadow-sm {{ $hasSelectedTarget ? 'has-peer' : '' }}" id="chatShell">
+    <!-- Left Contacts & Groups Sidebar -->
     <div class="chat-sidebar">
       <div class="p-3 border-bottom">
         <div class="input-group input-group-sm mb-2">
           <span class="input-group-text bg-transparent"><i class="bi bi-search text-muted"></i></span>
-          <input type="search" id="chatContactSearch" class="form-control" placeholder="Search name, code, role...">
+          <input type="search" id="chatContactSearch" class="form-control" placeholder="Search name, group, code...">
         </div>
         <div class="d-flex flex-wrap gap-1" id="chatRoleFilters">
           <button type="button" class="btn btn-sm btn-primary py-0 px-2 fs-11 active" data-role="all">All</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 fs-11" data-role="group">Groups ({{ $groups->count() }})</button>
           <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 fs-11" data-role="employee">Employees</button>
           <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 fs-11" data-role="freelancer">Freelancers</button>
           <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 fs-11" data-role="admin">Admin</button>
@@ -153,6 +155,30 @@
       </div>
 
       <div class="chat-contacts-scroll" id="chatContactsList">
+        @foreach($groups as $g)
+          <a href="{{ route('chat.index', ['group_id' => $g->id]) }}"
+             class="chat-contact-item {{ ($activeGroup && $activeGroup->id == $g->id) ? 'active' : '' }}"
+             data-search="{{ strtolower($g->name . ' group ' . $g->member_names) }}"
+             data-role="group">
+            <span class="avatar avatar-sm flex-shrink-0" style="background:{{ $g->avatar_color ?? '#4F46E5' }};width:38px;height:38px;font-size:14px;">
+              <i class="bi bi-people-fill"></i>
+            </span>
+            <div class="flex-grow-1 overflow-hidden">
+              <div class="d-flex justify-content-between align-items-center gap-1">
+                <span class="fw-600 fs-13 text-truncate">{{ $g->name }}</span>
+                <span class="badge rounded-pill bg-danger chat-unread-pill {{ $g->unread_count > 0 ? '' : 'd-none' }}" style="font-size:10px;">{{ $g->unread_count }}</span>
+              </div>
+              <div class="d-flex align-items-center gap-1 mt-1">
+                <span class="badge-soft badge-soft-warning" style="font-size:9.5px;padding:1px 6px;">Group</span>
+                <span class="fs-10 text-muted">{{ $g->members_count }} members</span>
+              </div>
+              @if($g->last_message)
+                <div class="fs-11 text-muted text-truncate mt-1">{{ $g->last_message }}</div>
+              @endif
+            </div>
+          </a>
+        @endforeach
+
         @forelse($contacts as $c)
           @php
             $roleBadgeTone = match($c->role_slug) {
@@ -192,28 +218,41 @@
       </div>
     </div>
 
-    <!-- Right Active Conversation -->
+    <!-- Right Active Conversation (Group or 1-on-1) -->
     <div class="chat-main">
-      @if($activePeer)
+      @if($activeGroup || $activePeer)
         <div class="chat-header">
-          <div class="d-flex align-items-center gap-2">
-            <a href="{{ route('chat.index') }}" class="btn btn-sm btn-outline-secondary d-md-none" title="Back to Contacts">
+          <div class="d-flex align-items-center gap-2 overflow-hidden">
+            <a href="{{ route('chat.index') }}" class="btn btn-sm btn-outline-secondary d-md-none flex-shrink-0" title="Back to Contacts">
               <i class="bi bi-arrow-left"></i>
             </a>
-            <span class="avatar avatar-sm" style="background:{{ $activePeer->avatar_color ?? '#2563EB' }};width:38px;height:38px;font-size:12px;">
-              {{ strtoupper(substr($activePeer->name, 0, 2)) }}
-            </span>
-            <div>
-              <div class="fw-bold fs-14" style="line-height:1.2;">
-                {{ $activePeer->name }}
-                @if($activePeer->member_code)
-                  <span class="code-pill ms-1" style="font-size:10px;padding:1px 6px;">{{ $activePeer->member_code }}</span>
-                @endif
+            @if($activeGroup)
+              <span class="avatar avatar-sm flex-shrink-0" style="background:{{ $activeGroup->avatar_color ?? '#4F46E5' }};width:38px;height:38px;font-size:15px;">
+                <i class="bi bi-people-fill"></i>
+              </span>
+              <div class="overflow-hidden">
+                <div class="fw-bold fs-14 text-truncate" style="line-height:1.2;">
+                  {{ $activeGroup->name }}
+                  <span class="badge-soft badge-soft-warning ms-1" style="font-size:10px;padding:1px 6px;">{{ $activeGroup->members_count }} Members</span>
+                </div>
+                <div class="fs-11 text-muted text-truncate">{{ $activeGroup->member_names }}</div>
               </div>
-              <div class="fs-11 text-muted">{{ $activePeer->role_name ?? 'User' }} • {{ $activePeer->email }}</div>
-            </div>
+            @else
+              <span class="avatar avatar-sm flex-shrink-0" style="background:{{ $activePeer->avatar_color ?? '#2563EB' }};width:38px;height:38px;font-size:12px;">
+                {{ strtoupper(substr($activePeer->name, 0, 2)) }}
+              </span>
+              <div class="overflow-hidden">
+                <div class="fw-bold fs-14 text-truncate" style="line-height:1.2;">
+                  {{ $activePeer->name }}
+                  @if($activePeer->member_code)
+                    <span class="code-pill ms-1" style="font-size:10px;padding:1px 6px;">{{ $activePeer->member_code }}</span>
+                  @endif
+                </div>
+                <div class="fs-11 text-muted text-truncate">{{ $activePeer->role_name ?? 'User' }} • {{ $activePeer->email }}</div>
+              </div>
+            @endif
           </div>
-          <span class="badge-soft badge-soft-success fs-11"><i class="bi bi-circle-fill me-1" style="font-size:7px;"></i>Live Chat</span>
+          <span class="badge-soft badge-soft-success fs-11 flex-shrink-0"><i class="bi bi-circle-fill me-1" style="font-size:7px;"></i>Live</span>
         </div>
 
         <div class="chat-messages-scroll" id="chatMessagesBox">
@@ -224,6 +263,9 @@
               @php $lastDate = $m['date_label']; @endphp
             @endif
             <div class="chat-bubble-wrap {{ $m['is_mine'] ? 'mine' : 'theirs' }}" data-msg-id="{{ $m['id'] }}">
+              @if(!$m['is_mine'] && !empty($m['sender_name']))
+                <div class="chat-sender-label">{{ $m['sender_name'] }}</div>
+              @endif
               <div class="chat-bubble">
                 <div>{!! nl2br(preg_replace('~(https?://[^\s<]+)~i', '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>', e($m['message']))) !!}</div>
                 @if(!empty($m['attachment_url']))
@@ -236,7 +278,7 @@
               </div>
               <div class="chat-meta tabular-nums">
                 {{ $m['time_12h'] }}
-                @if($m['is_mine'])
+                @if($m['is_mine'] && !$activeGroup)
                   <i class="bi bi-check2-all ms-1 {{ $m['is_read'] ? 'text-primary' : 'text-muted' }}"></i>
                 @endif
               </div>
@@ -244,7 +286,7 @@
           @empty
             <div class="text-center text-muted my-auto py-5" id="chatEmptyState">
               <i class="bi bi-chat-dots fs-1 d-block mb-2 opacity-50"></i>
-              <div class="fw-600">Start a conversation with {{ $activePeer->name }}</div>
+              <div class="fw-600">Start a conversation in {{ $activeGroup ? $activeGroup->name : $activePeer->name }}</div>
               <div class="fs-12">Messages are delivered live with instant notifications.</div>
             </div>
           @endforelse
@@ -271,10 +313,47 @@
       @else
         <div class="text-center text-muted m-auto p-5">
           <i class="bi bi-chat-square-text fs-1 d-block mb-2 opacity-50"></i>
-          <h6 class="fw-bold mb-1">Select a contact to start chatting</h6>
-          <p class="fs-13 mb-0">Choose an Employee, Freelancer, or Admin from the left list.</p>
+          <h6 class="fw-bold mb-1">Select a contact or create a group</h6>
+          <p class="fs-13 mb-0">Choose an Employee, Freelancer, Admin, or Group from the left list.</p>
         </div>
       @endif
+    </div>
+  </div>
+
+  <!-- Create Chat Group Modal -->
+  <div class="modal fade" id="createGroupModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form method="POST" action="{{ route('chat.groups.store') }}">
+          @csrf
+          <div class="modal-header">
+            <h6 class="modal-title fw-bold"><i class="bi bi-people-fill text-primary me-1"></i>Create New Chat Group</h6>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body d-flex flex-column gap-3">
+            <div>
+              <label class="form-label required">Group Name</label>
+              <input type="text" name="name" class="form-control" placeholder="e.g. Reel Editing Team, Project Alpha" required>
+            </div>
+            <div>
+              <label class="form-label required">Select Members (Employees &amp; Freelancers)</label>
+              <div class="border rounded p-2" style="max-height:240px;overflow-y:auto;">
+                @foreach($contacts as $c)
+                  <label class="d-flex align-items-center gap-2 py-1 px-2 rounded" style="cursor:pointer;">
+                    <input type="checkbox" name="member_ids[]" value="{{ $c->id }}" class="form-check-input mt-0">
+                    <span class="fw-600 fs-13">{{ $c->name }}</span>
+                    <span class="badge-soft badge-soft-secondary ms-auto fs-10">{{ $c->role_name ?? 'User' }}</span>
+                  </label>
+                @endforeach
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-sm btn-primary">Create Group</button>
+          </div>
+        </form>
+      </div>
     </div>
   </div>
 @endsection
@@ -313,9 +392,7 @@
 
     const attachBtn = document.getElementById('toggleAttachBtn');
     const attachWrap = document.getElementById('chatAttachmentWrap');
-    attachBtn?.addEventListener('click', () => {
-      attachWrap?.classList.toggle('d-none');
-    });
+    attachBtn?.addEventListener('click', () => attachWrap?.classList.toggle('d-none'));
 
     const msgInput = document.getElementById('chatMessageInput');
     msgInput?.addEventListener('keydown', function (e) {
@@ -325,10 +402,10 @@
       }
     });
 
-    @if($activePeer)
-      const peerId = {{ (int) $activePeer->id }};
-      const sendUrl = @json(route('chat.send', $activePeer->id));
-      const fetchUrl = @json(route('chat.messages', $activePeer->id));
+    @if($activeGroup || $activePeer)
+      const isGroup = {{ $activeGroup ? 'true' : 'false' }};
+      const sendUrl = @json($activeGroup ? route('chat.groups.send', $activeGroup->id) : route('chat.send', $activePeer->id));
+      const fetchUrl = @json($activeGroup ? route('chat.groups.messages', $activeGroup->id) : route('chat.messages', $activePeer->id));
       const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
       function escapeHtml(s) {
@@ -354,14 +431,16 @@
             lastDate = m.date_label;
           }
           const cls = m.is_mine ? 'mine' : 'theirs';
+          const sender = (!m.is_mine && m.sender_name) ? `<div class="chat-sender-label">${escapeHtml(m.sender_name)}</div>` : '';
           const att = m.attachment_url
             ? `<div class="mt-2 pt-1 border-top border-opacity-25"><a href="${escapeHtml(m.attachment_url)}" target="_blank" rel="noopener noreferrer" class="fs-12 fw-600 text-decoration-none"><i class="bi bi-paperclip me-1"></i>Open Attachment Link</a></div>`
             : '';
-          const ticks = m.is_mine
+          const ticks = (m.is_mine && !isGroup)
             ? `<i class="bi bi-check2-all ms-1 ${m.is_read ? 'text-primary' : 'text-muted'}"></i>`
             : '';
           html += `
             <div class="chat-bubble-wrap ${cls}" data-msg-id="${m.id}">
+              ${sender}
               <div class="chat-bubble"><div>${linkify(m.message)}</div>${att}</div>
               <div class="chat-meta tabular-nums">${escapeHtml(m.time_12h)} ${ticks}</div>
             </div>`;
