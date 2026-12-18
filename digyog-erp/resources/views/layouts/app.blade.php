@@ -6,6 +6,8 @@
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>@yield('title', 'Dashboard') — Digyog ERP</title>
   <link rel="icon" type="image/webp" href="{{ asset('assets/images/logo.webp') }}">
+  <link rel="apple-touch-icon" href="{{ asset('assets/images/logo.webp') }}">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="manifest" href="{{ asset('manifest.json') }}">
   <meta name="theme-color" content="#2563EB">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -287,11 +289,13 @@
       }
 
       async function registerPushWorker() {
-        if (!('serviceWorker' in navigator) || !('PushManager' in window) || !vapidPublicKey) return;
-        if (!('Notification' in window) || Notification.permission !== 'granted') return;
+        if (!('serviceWorker' in navigator)) return;
         try {
           const reg = await navigator.serviceWorker.register('/sw.js');
           await navigator.serviceWorker.ready;
+          if (!('PushManager' in window) || !vapidPublicKey) return;
+          if (!('Notification' in window) || Notification.permission !== 'granted') return;
+
           let sub = await reg.pushManager.getSubscription();
           if (!sub) {
             sub = await reg.pushManager.subscribe({
@@ -316,13 +320,18 @@
       function syncDesktopBtn() {
         if (!('Notification' in window) || !desktopBtn) return;
         desktopBtn.classList.toggle('d-none', Notification.permission !== 'default');
-        if (Notification.permission === 'granted') {
-          registerPushWorker();
-        }
+        registerPushWorker();
       }
       function requestDesktopPerm() {
         if (!('Notification' in window) || Notification.permission !== 'default') return;
-        Notification.requestPermission().then(syncDesktopBtn).catch(() => {});
+        try {
+          const res = Notification.requestPermission(function (perm) {
+            syncDesktopBtn();
+          });
+          if (res && typeof res.then === 'function') {
+            res.then(syncDesktopBtn).catch(() => {});
+          }
+        } catch (e) {}
       }
       syncDesktopBtn();
       desktopBtn?.addEventListener('click', requestDesktopPerm);
@@ -334,6 +343,30 @@
       function showSystemPopup(newest) {
         if (!('Notification' in window) || Notification.permission !== 'granted') return;
         try {
+          if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistration('/sw.js').then(function (reg) {
+              if (reg && reg.showNotification) {
+                reg.showNotification(newest.title || 'Digyog ERP', {
+                  body: newest.message || 'You have a new update.',
+                  icon: @json(asset('assets/images/logo.webp')),
+                  tag: 'dyg-notif-' + newest.id,
+                  data: { url: newest.link_url || '/notifications' }
+                }).catch(function () {});
+                return;
+              }
+              const n = new Notification(newest.title || 'Digyog ERP', {
+                body: newest.message || 'You have a new update.',
+                icon: @json(asset('assets/images/logo.webp')),
+                tag: 'dyg-notif-' + newest.id
+              });
+              n.onclick = function () {
+                window.focus();
+                if (newest.link_url) window.location.href = newest.link_url;
+                n.close();
+              };
+            }).catch(function () {});
+            return;
+          }
           const n = new Notification(newest.title || 'Digyog ERP', {
             body: newest.message || 'You have a new update.',
             icon: @json(asset('assets/images/logo.webp')),

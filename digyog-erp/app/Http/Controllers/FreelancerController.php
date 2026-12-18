@@ -127,17 +127,36 @@ class FreelancerController extends Controller
         $totalPending = (float) DB::table('freelancer_projects')->where('work_status', 'Completed')->selectRaw('COALESCE(SUM(GREATEST(0, agreed_amount - paid_amount)), 0) as due')->value('due')
             + (float) DB::table('freelancer_tasks')->where('work_status', 'Completed')->selectRaw('COALESCE(SUM(GREATEST(0, agreed_amount - paid_amount)), 0) as due')->value('due');
 
-        $stats = [
+        $stats = $this->computeStats();
+
+        return view('freelancers.index', compact('freelancers', 'assignments', 'tasks', 'categories', 'nextCode', 'nextProjectCode', 'nextTaskCode', 'stats', 'activeSection'));
+    }
+
+    private function computeStats(?int $freelancerId = null): array
+    {
+        $pq = DB::table('freelancer_projects');
+        $tq = DB::table('freelancer_tasks');
+        if ($freelancerId) {
+            $pq->where('freelancer_id', $freelancerId);
+            $tq->where('freelancer_id', $freelancerId);
+        }
+
+        $assignedProjects = (clone $pq)->count();
+        $assignedTasks = (clone $tq)->count();
+        $totalAgreed = (float) (clone $pq)->sum('agreed_amount') + (float) (clone $tq)->sum('agreed_amount');
+        $totalPaid = (float) (clone $pq)->sum('paid_amount') + (float) (clone $tq)->sum('paid_amount');
+        $totalPending = (float) (clone $pq)->where('work_status', 'Completed')->selectRaw('COALESCE(SUM(GREATEST(0, agreed_amount - paid_amount)), 0) as due')->value('due')
+            + (float) (clone $tq)->where('work_status', 'Completed')->selectRaw('COALESCE(SUM(GREATEST(0, agreed_amount - paid_amount)), 0) as due')->value('due');
+
+        return [
             'total' => DB::table('freelancers')->count(),
             'active' => DB::table('freelancers')->where('status', 'Active')->count(),
-            'assigned_projects' => DB::table('freelancer_projects')->count(),
-            'assigned_tasks' => DB::table('freelancer_tasks')->count(),
+            'assigned_projects' => $assignedProjects,
+            'assigned_tasks' => $assignedTasks,
             'total_agreed' => $totalAgreed,
             'total_paid' => $totalPaid,
             'total_pending' => $totalPending,
         ];
-
-        return view('freelancers.index', compact('freelancers', 'assignments', 'tasks', 'categories', 'nextCode', 'nextProjectCode', 'nextTaskCode', 'stats', 'activeSection'));
     }
 
     public function store(Request $request)
@@ -473,11 +492,22 @@ class FreelancerController extends Controller
         return back()->with('success', 'Freelance project updated!');
     }
 
-    public function destroyAssignment(int $id)
+    public function destroyAssignment(Request $request, int $id)
     {
         $this->ensureAdmin();
 
+        $row = DB::table('freelancer_projects')->where('id', $id)->first();
         DB::table('freelancer_projects')->where('id', $id)->delete();
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'message' => 'Freelance project assignment removed.',
+                'stats' => $this->computeStats(),
+                'freelancer_stats' => $row ? $this->computeStats((int) $row->freelancer_id) : null,
+            ]);
+        }
+
         return back()->with('success', 'Freelance project assignment removed.');
     }
 
@@ -704,10 +734,22 @@ class FreelancerController extends Controller
         return back()->with('success', 'Freelance task updated!');
     }
 
-    public function destroyTask(int $id)
+    public function destroyTask(Request $request, int $id)
     {
         $this->ensureAdmin();
+
+        $row = DB::table('freelancer_tasks')->where('id', $id)->first();
         DB::table('freelancer_tasks')->where('id', $id)->delete();
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'message' => 'Freelance task removed.',
+                'stats' => $this->computeStats(),
+                'freelancer_stats' => $row ? $this->computeStats((int) $row->freelancer_id) : null,
+            ]);
+        }
+
         return back()->with('success', 'Freelance task removed.');
     }
 

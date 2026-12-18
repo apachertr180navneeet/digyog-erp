@@ -249,6 +249,7 @@
                     if (parentTable) {
                       syncStatsFromTable(parentTable);
                     }
+                    document.dispatchEvent(new CustomEvent('erp:ajax-deleted', { detail: result.data || {} }));
                   }, 260);
                 } else {
                   var card = form.closest('[data-ajax-item], .col-md-6, .col-lg-4, .col-xl-4, .card');

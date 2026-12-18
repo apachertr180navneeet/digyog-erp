@@ -80,7 +80,7 @@ class Notify
             $keys = self::vapidKeys();
             $auth = [
                 'VAPID' => [
-                    'subject' => config('app.url', 'https://crm.digiyog.com'),
+                    'subject' => 'mailto:admin@digiyog.com',
                     'publicKey' => $keys['publicKey'],
                     'privateKey' => $keys['privateKey'],
                 ],

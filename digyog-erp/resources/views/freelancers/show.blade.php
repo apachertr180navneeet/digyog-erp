@@ -138,25 +138,25 @@
   <div class="row g-3 mb-4">
     <div class="col-xl-3 col-sm-6">
       <div class="kpi-card">
-        <div class="kpi-top"><div><div class="kpi-label">Projects / Tasks</div><div class="kpi-value">{{ $assignments->count() }} / {{ $tasks->count() }}</div></div><div class="kpi-icon primary"><i class="bi bi-kanban"></i></div></div>
-        <div class="kpi-meta">{{ $assignments->count() }} Project(s) • {{ $tasks->count() }} Task(s)</div>
+        <div class="kpi-top"><div><div class="kpi-label">Projects / Tasks</div><div class="kpi-value" id="frlShowCount">{{ $assignments->count() }} / {{ $tasks->count() }}</div></div><div class="kpi-icon primary"><i class="bi bi-kanban"></i></div></div>
+        <div class="kpi-meta" id="frlShowCountMeta">{{ $assignments->count() }} Project(s) • {{ $tasks->count() }} Task(s)</div>
       </div>
     </div>
     <div class="col-xl-3 col-sm-6">
       <div class="kpi-card">
-        <div class="kpi-top"><div><div class="kpi-label">Total Agreed (₹)</div><div class="kpi-value tabular-nums">₹{{ number_format($totalAgreed, 0) }}</div></div><div class="kpi-icon info"><i class="bi bi-file-earmark-check"></i></div></div>
-        <div class="kpi-meta">Paid {{ $paidPct }}% of total contract</div>
+        <div class="kpi-top"><div><div class="kpi-label">Total Agreed (₹)</div><div class="kpi-value tabular-nums" id="frlShowAgreed">₹{{ number_format($totalAgreed, 0) }}</div></div><div class="kpi-icon info"><i class="bi bi-file-earmark-check"></i></div></div>
+        <div class="kpi-meta" id="frlShowPaidPctMeta">Paid {{ $paidPct }}% of total contract</div>
       </div>
     </div>
     <div class="col-xl-3 col-sm-6">
       <div class="kpi-card">
-        <div class="kpi-top"><div><div class="kpi-label">Total Paid (₹)</div><div class="kpi-value text-success tabular-nums">₹{{ number_format($totalPaid, 0) }}</div></div><div class="kpi-icon success"><i class="bi bi-check-circle"></i></div></div>
+        <div class="kpi-top"><div><div class="kpi-label">Total Paid (₹)</div><div class="kpi-value text-success tabular-nums" id="frlShowPaid">₹{{ number_format($totalPaid, 0) }}</div></div><div class="kpi-icon success"><i class="bi bi-check-circle"></i></div></div>
         <div class="kpi-meta">{{ $payments->count() }} transaction(s) recorded</div>
       </div>
     </div>
     <div class="col-xl-3 col-sm-6">
       <div class="kpi-card">
-        <div class="kpi-top"><div><div class="kpi-label">Pending Balance (₹)</div><div class="kpi-value text-danger tabular-nums">₹{{ number_format($totalPending, 0) }}</div></div><div class="kpi-icon danger"><i class="bi bi-wallet2"></i></div></div>
+        <div class="kpi-top"><div><div class="kpi-label">Pending Balance (₹)</div><div class="kpi-value text-danger tabular-nums" id="frlShowPending">₹{{ number_format($totalPending, 0) }}</div></div><div class="kpi-icon danger"><i class="bi bi-wallet2"></i></div></div>
         <div class="kpi-meta">Completed work payable</div>
       </div>
     </div>
@@ -652,6 +652,24 @@
           if (inp) inp.value = '';
         }
       }
+    });
+    document.addEventListener('erp:ajax-deleted', function (e) {
+      const s = e.detail?.freelancer_stats;
+      if (!s) return;
+      const fmt = n => '₹' + Math.round(Number(n || 0)).toLocaleString('en-IN');
+      const cnt = document.getElementById('frlShowCount');
+      const cntM = document.getElementById('frlShowCountMeta');
+      const ag = document.getElementById('frlShowAgreed');
+      const pm = document.getElementById('frlShowPaidPctMeta');
+      const pd = document.getElementById('frlShowPaid');
+      const pn = document.getElementById('frlShowPending');
+      if (cnt) cnt.textContent = `${s.assigned_projects} / ${s.assigned_tasks}`;
+      if (cntM) cntM.textContent = `${s.assigned_projects} Project(s) • ${s.assigned_tasks} Task(s)`;
+      if (ag) ag.textContent = fmt(s.total_agreed);
+      const pct = s.total_agreed > 0 ? Math.min(100, Math.round((s.total_paid / s.total_agreed) * 100)) : 0;
+      if (pm) pm.textContent = `Paid ${pct}% of total contract`;
+      if (pd) pd.textContent = fmt(s.total_paid);
+      if (pn) pn.textContent = fmt(s.total_pending);
     });
   })();
 </script>

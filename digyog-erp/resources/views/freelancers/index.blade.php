@@ -55,27 +55,27 @@
       <a href="{{ route('freelancers.projects') }}" class="text-decoration-none text-reset">
         <div class="kpi-card">
           <div class="kpi-top">
-            <div><div class="kpi-label">Projects &amp; Tasks</div><div class="kpi-value">{{ $stats['assigned_projects'] }} / {{ $stats['assigned_tasks'] }}</div></div>
+            <div><div class="kpi-label">Projects &amp; Tasks</div><div class="kpi-value" id="frlKpiProjectsTasks">{{ $stats['assigned_projects'] }} / {{ $stats['assigned_tasks'] }}</div></div>
             <div class="kpi-icon info"><i class="bi bi-kanban"></i></div>
           </div>
-          <div class="kpi-meta">{{ $stats['assigned_projects'] }} Project(s) • {{ $stats['assigned_tasks'] }} Task(s)</div>
+          <div class="kpi-meta" id="frlKpiProjectsTasksMeta">{{ $stats['assigned_projects'] }} Project(s) • {{ $stats['assigned_tasks'] }} Task(s)</div>
         </div>
       </a>
     </div>
     <div class="col-xl-3 col-sm-6">
       <div class="kpi-card">
         <div class="kpi-top">
-          <div><div class="kpi-label">Total Agreed (₹)</div><div class="kpi-value tabular-nums">₹{{ number_format($stats['total_agreed'], 0) }}</div></div>
+          <div><div class="kpi-label">Total Agreed (₹)</div><div class="kpi-value tabular-nums" id="frlKpiAgreed">₹{{ number_format($stats['total_agreed'], 0) }}</div></div>
           <div class="kpi-icon success"><i class="bi bi-currency-rupee"></i></div>
         </div>
-        <div class="kpi-meta">Paid: ₹{{ number_format($stats['total_paid'], 0) }} ({{ $paidPct }}%)</div>
+        <div class="kpi-meta" id="frlKpiPaidMeta">Paid: ₹{{ number_format($stats['total_paid'], 0) }} ({{ $paidPct }}%)</div>
       </div>
     </div>
     <div class="col-xl-3 col-sm-6">
       <a href="{{ route('freelancers.tasks') }}" class="text-decoration-none text-reset">
         <div class="kpi-card">
           <div class="kpi-top">
-            <div><div class="kpi-label">Pending Payout (₹)</div><div class="kpi-value text-danger tabular-nums">₹{{ number_format($stats['total_pending'], 0) }}</div></div>
+            <div><div class="kpi-label">Pending Payout (₹)</div><div class="kpi-value text-danger tabular-nums" id="frlKpiPending">₹{{ number_format($stats['total_pending'], 0) }}</div></div>
             <div class="kpi-icon danger"><i class="bi bi-wallet2"></i></div>
           </div>
           <div class="kpi-meta">Project + Task balance payable</div>
@@ -932,6 +932,22 @@
           if (inp) inp.value = '';
         }
       }
+    });
+    document.addEventListener('erp:ajax-deleted', function (e) {
+      const s = e.detail?.stats;
+      if (!s) return;
+      const fmt = n => '₹' + Math.round(Number(n || 0)).toLocaleString('en-IN');
+      const pt = document.getElementById('frlKpiProjectsTasks');
+      const ptm = document.getElementById('frlKpiProjectsTasksMeta');
+      const ag = document.getElementById('frlKpiAgreed');
+      const pm = document.getElementById('frlKpiPaidMeta');
+      const pn = document.getElementById('frlKpiPending');
+      if (pt) pt.textContent = `${s.assigned_projects} / ${s.assigned_tasks}`;
+      if (ptm) ptm.textContent = `${s.assigned_projects} Project(s) • ${s.assigned_tasks} Task(s)`;
+      if (ag) ag.textContent = fmt(s.total_agreed);
+      const pct = s.total_agreed > 0 ? Math.min(100, Math.round((s.total_paid / s.total_agreed) * 100)) : 0;
+      if (pm) pm.textContent = `Paid: ${fmt(s.total_paid)} (${pct}%)`;
+      if (pn) pn.textContent = fmt(s.total_pending);
     });
   })();
 </script>
