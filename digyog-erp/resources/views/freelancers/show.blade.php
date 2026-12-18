@@ -222,7 +222,7 @@
                         <span class="badge rounded-pill" style="background:{{ $a->category_color ?? '#2563EB' }};color:#fff;font-size:10px;padding:2px 7px;">{{ $a->category_name }}</span>
                       @endif
                       @if($a->due_date)<span>Due {{ \Carbon\Carbon::parse($a->due_date)->format('d-m-Y') }}</span>@endif
-                      @if($a->drive_link)<a href="{{ $a->drive_link }}" target="_blank" class="text-primary text-decoration-none"><i class="bi bi-folder2-open"></i> Drive</a>@endif
+                      @include('freelancers.partials.drive-links-badges', ['item' => $a])
                     </div>
                   </td>
                   <td class="fs-13">{{ $a->role_title ?: '—' }}</td>
@@ -296,6 +296,7 @@
                         <span class="badge rounded-pill" style="background:{{ $t->category_color ?? '#2563EB' }};color:#fff;font-size:10px;padding:2px 7px;">{{ $t->category_name }}</span>
                       @endif
                       @if($t->due_date)<span>• Due {{ \Carbon\Carbon::parse($t->due_date)->format('d-m-Y') }}</span>@endif
+                      @include('freelancers.partials.drive-links-badges', ['item' => $t])
                     </div>
                   </td>
                   <td class="fs-12">{{ $t->project_name ?: 'Standalone' }}</td>
@@ -541,8 +542,8 @@
             <div class="col-md-3"><label class="form-label required">Payment Type</label><select name="payment_type" class="form-select frl-cat-paytype" required><option selected>Fixed</option><option>Hourly</option><option>Milestone</option></select></div>
             <div class="col-md-2"><label class="form-label required">Qty</label><input type="number" name="qty" class="form-control frl-cat-qty" min="1" value="1" required></div>
             <div class="col-md-3"><label class="form-label required">Agreed Payment (₹)</label><input type="number" step="0.01" min="0" name="agreed_amount" class="form-control frl-cat-payment" required></div>
-            <div class="col-md-6"><label class="form-label">Drive Link</label><input type="url" name="drive_link" class="form-control"></div>
             <div class="col-md-6"><label class="form-label">Due Date</label><input type="date" name="due_date" class="form-control"></div>
+            @include('freelancers.partials.drive-links-input')
             <div class="col-12"><label class="form-label">Scope / Notes</label><textarea name="scope_notes" class="form-control" rows="2"></textarea></div>
           </div>
           <div class="modal-footer"><button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-sm btn-primary">Assign Project</button></div>
@@ -584,6 +585,7 @@
             <div class="col-md-3"><label class="form-label required">Task Payment (₹)</label><input type="number" step="0.01" min="0" name="agreed_amount" class="form-control frl-cat-payment" required></div>
             <div class="col-md-4"><label class="form-label">Due Date</label><input type="date" name="due_date" class="form-control"></div>
             <div class="col-12"><label class="form-label">Instructions</label><textarea name="description" class="form-control" rows="2"></textarea></div>
+            @include('freelancers.partials.drive-links-input')
           </div>
           <div class="modal-footer"><button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-sm btn-primary">Assign Task</button></div>
         </form>
@@ -642,6 +644,34 @@
         if (amtInput && !isNaN(unitRate)) {
           amtInput.dataset.unitRate = String(unitRate);
           amtInput.value = formatAmount(unitRate * qty);
+        }
+      }
+    });
+    document.addEventListener('click', function (e) {
+      const addBtn = e.target.closest('.frl-add-link-btn');
+      if (addBtn) {
+        const group = addBtn.closest('.frl-links-group');
+        const list = group?.querySelector('.frl-links-list');
+        if (!list) return;
+        const row = document.createElement('div');
+        row.className = 'input-group input-group-sm frl-link-row';
+        row.innerHTML = '<span class="input-group-text"><i class="bi bi-folder2-open text-primary"></i></span>'
+          + '<input type="url" name="drive_links[]" class="form-control" placeholder="https://drive.google.com/...">'
+          + '<button type="button" class="btn btn-outline-danger frl-remove-link-btn" title="Remove"><i class="bi bi-x-lg"></i></button>';
+        list.appendChild(row);
+        return;
+      }
+
+      const remBtn = e.target.closest('.frl-remove-link-btn');
+      if (remBtn) {
+        const group = remBtn.closest('.frl-links-group');
+        const rows = group?.querySelectorAll('.frl-link-row');
+        const row = remBtn.closest('.frl-link-row');
+        if (rows && rows.length > 1) {
+          row?.remove();
+        } else if (row) {
+          const inp = row.querySelector('input');
+          if (inp) inp.value = '';
         }
       }
     });

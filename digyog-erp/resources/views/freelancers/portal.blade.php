@@ -201,9 +201,7 @@
                       @if(!empty($a->category_name))
                         <span class="badge rounded-pill" style="background:{{ $a->category_color ?? '#2563EB' }};color:#fff;font-size:10px;padding:2px 7px;">{{ $a->category_name }}</span>
                       @endif
-                      @if($a->drive_link)
-                        <a href="{{ $a->drive_link }}" target="_blank" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2 fs-11"><i class="bi bi-folder2-open"></i> Open Drive</a>
-                      @endif
+                      @include('freelancers.partials.drive-links-badges', ['item' => $a])
                     </div>
                   </td>
                   <td>
@@ -285,6 +283,7 @@
                         <span class="badge rounded-pill" style="background:{{ $t->category_color ?? '#2563EB' }};color:#fff;font-size:10px;padding:2px 7px;">{{ $t->category_name }}</span>
                       @endif
                       @if(($t->qty ?? 1) > 1)<span class="badge-soft badge-soft-secondary">Qty: {{ $t->qty }}</span>@endif
+                      @include('freelancers.partials.drive-links-badges', ['item' => $t])
                     </div>
                   </td>
                   <td class="fs-12">{{ $t->project_name ?: 'Standalone Task' }}</td>

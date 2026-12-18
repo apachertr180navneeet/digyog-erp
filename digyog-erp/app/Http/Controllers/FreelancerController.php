@@ -14,6 +14,19 @@ class FreelancerController extends Controller
         abort_unless(auth()->user()?->hasRole('admin'), 403, 'Only Admin can manage freelancers.');
     }
 
+    private function extractDriveLinks(Request $request): array
+    {
+        $raw = $request->input('drive_links', []);
+        if (!is_array($raw)) {
+            $raw = [];
+        }
+        $links = array_values(array_filter(array_map(fn ($v) => trim((string) $v), $raw), fn ($v) => $v !== ''));
+        if (empty($links) && $single = trim((string) $request->input('drive_link', ''))) {
+            $links = [$single];
+        }
+        return $links;
+    }
+
     public function index(Request $request)
     {
         return $this->renderHub($request, 'freelancers');
@@ -361,6 +374,8 @@ class FreelancerController extends Controller
             'project_name' => 'required|string|max:180',
             'client_name' => 'nullable|string|max:180',
             'drive_link' => 'nullable|url|max:500',
+            'drive_links' => 'nullable|array',
+            'drive_links.*' => 'nullable|url|max:500',
             'role_title' => 'nullable|string|max:120',
             'payment_type' => 'required|string|max:20',
             'qty' => 'nullable|integer|min:1',
@@ -371,13 +386,16 @@ class FreelancerController extends Controller
             'scope_notes' => 'nullable|string',
         ]);
 
+        $links = $this->extractDriveLinks($request);
+
         DB::table('freelancer_projects')->insert([
             'freelancer_id' => $data['freelancer_id'],
             'freelancer_category_id' => $data['freelancer_category_id'] ?: null,
             'project_code' => $data['project_code'],
             'project_name' => $data['project_name'],
             'client_name' => $data['client_name'] ?? null,
-            'drive_link' => $data['drive_link'] ?? null,
+            'drive_link' => $links[0] ?? null,
+            'drive_links' => !empty($links) ? json_encode($links) : null,
             'assigned_by' => auth()->id(),
             'role_title' => $data['role_title'] ?? null,
             'scope_notes' => $data['scope_notes'] ?? null,
@@ -407,6 +425,8 @@ class FreelancerController extends Controller
             'project_name' => 'required|string|max:180',
             'client_name' => 'nullable|string|max:180',
             'drive_link' => 'nullable|url|max:500',
+            'drive_links' => 'nullable|array',
+            'drive_links.*' => 'nullable|url|max:500',
             'role_title' => 'nullable|string|max:120',
             'payment_type' => 'required|string|max:20',
             'qty' => 'nullable|integer|min:1',
@@ -420,12 +440,15 @@ class FreelancerController extends Controller
         $agreed = (float) $data['agreed_amount'];
         $payStatus = $paid >= $agreed && $agreed > 0 ? 'Paid' : ($paid > 0 ? 'Partial' : 'Pending');
 
+        $links = $this->extractDriveLinks($request);
+
         DB::table('freelancer_projects')->where('id', $id)->update([
             'freelancer_category_id' => $data['freelancer_category_id'] ?: null,
             'project_code' => $data['project_code'],
             'project_name' => $data['project_name'],
             'client_name' => $data['client_name'] ?? null,
-            'drive_link' => $data['drive_link'] ?? null,
+            'drive_link' => $links[0] ?? null,
+            'drive_links' => !empty($links) ? json_encode($links) : null,
             'role_title' => $data['role_title'] ?? null,
             'payment_type' => $data['payment_type'],
             'qty' => (int) ($data['qty'] ?? 1),
@@ -588,7 +611,11 @@ class FreelancerController extends Controller
             'due_date' => 'nullable|date',
             'work_status' => 'nullable|string|max:30',
             'description' => 'nullable|string',
+            'drive_links' => 'nullable|array',
+            'drive_links.*' => 'nullable|url|max:500',
         ]);
+
+        $links = $this->extractDriveLinks($request);
 
         DB::table('freelancer_tasks')->insert([
             'freelancer_id' => $data['freelancer_id'],
@@ -606,6 +633,7 @@ class FreelancerController extends Controller
             'assigned_date' => $data['assigned_date'] ?? now()->toDateString(),
             'due_date' => $data['due_date'] ?? null,
             'description' => $data['description'] ?? null,
+            'drive_links' => !empty($links) ? json_encode($links) : null,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -629,8 +657,11 @@ class FreelancerController extends Controller
             'work_status' => 'required|string|max:30',
             'due_date' => 'nullable|date',
             'description' => 'nullable|string',
+            'drive_links' => 'nullable|array',
+            'drive_links.*' => 'nullable|url|max:500',
         ]);
 
+        $links = $this->extractDriveLinks($request);
         $paid = (float) $task->paid_amount;
         $agreed = (float) $data['agreed_amount'];
         $payStatus = $paid >= $agreed && $agreed > 0 ? 'Paid' : ($paid > 0 ? 'Partial' : 'Pending');
@@ -647,6 +678,7 @@ class FreelancerController extends Controller
             'work_status' => $data['work_status'],
             'due_date' => $data['due_date'] ?? null,
             'description' => $data['description'] ?? null,
+            'drive_links' => !empty($links) ? json_encode($links) : null,
             'updated_at' => now(),
         ]);
 

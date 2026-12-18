@@ -251,9 +251,7 @@
                           <span class="badge rounded-pill" style="background:{{ $a->category_color ?? '#2563EB' }};color:#fff;font-size:10px;padding:2px 7px;">{{ $a->category_name }}</span>
                         @endif
                         @if($a->client_name)<span>{{ $a->client_name }}</span>@endif
-                        @if($a->drive_link)
-                          <a href="{{ $a->drive_link }}" target="_blank" class="text-primary text-decoration-none"><i class="bi bi-folder2-open"></i> Drive</a>
-                        @endif
+                        @include('freelancers.partials.drive-links-badges', ['item' => $a])
                       </div>
                     </td>
                     <td>
@@ -346,6 +344,7 @@
                         @if(!empty($t->category_name))
                           <span class="badge rounded-pill" style="background:{{ $t->category_color ?? '#2563EB' }};color:#fff;font-size:10px;padding:2px 7px;">{{ $t->category_name }}</span>
                         @endif
+                        @include('freelancers.partials.drive-links-badges', ['item' => $t])
                       </div>
                     </td>
                     <td>
@@ -540,8 +539,11 @@
             <div class="modal-body row g-3">
               <div class="col-md-4"><label class="form-label required">Project Code</label><input type="text" name="project_code" class="form-control" value="{{ $a->project_code }}" required></div>
               <div class="col-md-8"><label class="form-label required">Project Name</label><input type="text" name="project_name" class="form-control" value="{{ $a->project_name }}" required></div>
-              <div class="col-md-6"><label class="form-label">Client Name</label><input type="text" name="client_name" class="form-control" value="{{ $a->client_name }}"></div>
-              <div class="col-md-6"><label class="form-label">Drive Link</label><input type="url" name="drive_link" class="form-control" value="{{ $a->drive_link }}"></div>
+              <div class="col-md-12"><label class="form-label">Client Name</label><input type="text" name="client_name" class="form-control" value="{{ $a->client_name }}"></div>
+              @include('freelancers.partials.drive-links-input', [
+                'links' => !empty($a->drive_links) ? json_decode($a->drive_links, true) : [],
+                'singleLink' => $a->drive_link ?? null,
+              ])
               <div class="col-md-6"><label class="form-label">Role / Deliverable</label><input type="text" name="role_title" class="form-control" value="{{ $a->role_title }}"></div>
               <div class="col-md-6">
                 <label class="form-label">Category <span class="text-muted fs-11">(Auto-fills payment)</span></label>
@@ -634,6 +636,9 @@
               <div class="col-md-4"><label class="form-label required">Work Status</label><select name="work_status" class="form-select" required>@foreach(['Assigned','In Progress','In Review','Completed','On Hold'] as $ws)<option @selected($t->work_status === $ws)>{{ $ws }}</option>@endforeach</select></div>
               <div class="col-md-6"><label class="form-label">Due Date</label><input type="date" name="due_date" class="form-control" value="{{ $t->due_date }}"></div>
               <div class="col-12"><label class="form-label">Description</label><textarea name="description" class="form-control" rows="2">{{ $t->description }}</textarea></div>
+              @include('freelancers.partials.drive-links-input', [
+                'links' => !empty($t->drive_links) ? json_decode($t->drive_links, true) : [],
+              ])
             </div>
             <div class="modal-footer">
               <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -716,9 +721,9 @@
             <div class="col-md-3"><label class="form-label required">Payment Type</label><select name="payment_type" class="form-select frl-cat-paytype" required><option selected>Fixed</option><option>Hourly</option><option>Milestone</option></select></div>
             <div class="col-md-2"><label class="form-label required">Qty</label><input type="number" name="qty" class="form-control frl-cat-qty" min="1" value="1" required></div>
             <div class="col-md-3"><label class="form-label required">Agreed Payment (₹)</label><input type="number" step="0.01" min="0" name="agreed_amount" class="form-control frl-cat-payment" placeholder="5000" required></div>
-            <div class="col-md-6"><label class="form-label">Drive / Reference Link</label><input type="url" name="drive_link" class="form-control" placeholder="https://drive.google.com/..."></div>
-            <div class="col-md-3"><label class="form-label">Assign Date</label><input type="date" name="assigned_date" class="form-control" value="{{ date('Y-m-d') }}"></div>
-            <div class="col-md-3"><label class="form-label">Due Date</label><input type="date" name="due_date" class="form-control"></div>
+            <div class="col-md-6"><label class="form-label">Assign Date</label><input type="date" name="assigned_date" class="form-control" value="{{ date('Y-m-d') }}"></div>
+            <div class="col-md-6"><label class="form-label">Due Date</label><input type="date" name="due_date" class="form-control"></div>
+            @include('freelancers.partials.drive-links-input')
             <div class="col-12"><label class="form-label">Scope / Instructions</label><textarea name="scope_notes" class="form-control" rows="2" placeholder="Deliverables and payment milestones..."></textarea></div>
           </div>
           <div class="modal-footer">
@@ -775,6 +780,7 @@
             <div class="col-md-3"><label class="form-label required">Task Payment (₹)</label><input type="number" step="0.01" min="0" name="agreed_amount" class="form-control frl-cat-payment" placeholder="1500" required></div>
             <div class="col-md-4"><label class="form-label">Due Date</label><input type="date" name="due_date" class="form-control"></div>
             <div class="col-12"><label class="form-label">Task Instructions</label><textarea name="description" class="form-control" rows="2" placeholder="Deliverables for this task..."></textarea></div>
+            @include('freelancers.partials.drive-links-input')
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -896,6 +902,34 @@
         if (amtInput && !isNaN(unitRate)) {
           amtInput.dataset.unitRate = String(unitRate);
           amtInput.value = formatAmount(unitRate * qty);
+        }
+      }
+    });
+    document.addEventListener('click', function (e) {
+      const addBtn = e.target.closest('.frl-add-link-btn');
+      if (addBtn) {
+        const group = addBtn.closest('.frl-links-group');
+        const list = group?.querySelector('.frl-links-list');
+        if (!list) return;
+        const row = document.createElement('div');
+        row.className = 'input-group input-group-sm frl-link-row';
+        row.innerHTML = '<span class="input-group-text"><i class="bi bi-folder2-open text-primary"></i></span>'
+          + '<input type="url" name="drive_links[]" class="form-control" placeholder="https://drive.google.com/...">'
+          + '<button type="button" class="btn btn-outline-danger frl-remove-link-btn" title="Remove"><i class="bi bi-x-lg"></i></button>';
+        list.appendChild(row);
+        return;
+      }
+
+      const remBtn = e.target.closest('.frl-remove-link-btn');
+      if (remBtn) {
+        const group = remBtn.closest('.frl-links-group');
+        const rows = group?.querySelectorAll('.frl-link-row');
+        const row = remBtn.closest('.frl-link-row');
+        if (rows && rows.length > 1) {
+          row?.remove();
+        } else if (row) {
+          const inp = row.querySelector('input');
+          if (inp) inp.value = '';
         }
       }
     });
