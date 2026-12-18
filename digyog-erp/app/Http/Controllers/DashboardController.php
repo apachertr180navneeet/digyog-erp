@@ -10,8 +10,12 @@ class DashboardController extends Controller
 {
     public function index()
     {
-        $today = Carbon::today('Asia/Kolkata')->toDateString();
         $user = Auth::user();
+        if ($user->hasRole('freelancer')) {
+            return redirect()->route('freelancer.portal');
+        }
+
+        $today = Carbon::today('Asia/Kolkata')->toDateString();
         $employee = $user->employee();
 
         $stats = [

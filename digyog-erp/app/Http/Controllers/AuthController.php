@@ -12,7 +12,7 @@ class AuthController extends Controller
     public function showLogin()
     {
         if (Auth::check()) {
-            return redirect()->route('dashboard');
+            return redirect()->route(Auth::user()->hasRole('freelancer') ? 'freelancer.portal' : 'dashboard');
         }
         return view('auth.login');
     }
@@ -46,6 +46,7 @@ class AuthController extends Controller
 
             // Redirect based on role permissions
             $target = match (true) {
+                $user->hasRole('freelancer') => route('freelancer.portal'),
                 $user->hasPermission('dashboard.view') => route('dashboard'),
                 $user->hasPermission('tasks.view') => route('tasks.index'),
                 $user->hasPermission('attendance.mark') => route('attendance.index'),

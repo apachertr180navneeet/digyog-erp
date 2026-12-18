@@ -6,6 +6,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\ErpModuleController;
+use App\Http\Controllers\FreelancerController;
 use App\Http\Controllers\LeaveController;
 use App\Http\Controllers\MasterController;
 use App\Http\Controllers\PayrollController;
@@ -169,6 +170,37 @@ Route::middleware('auth')->group(function () {
         Route::put('/todos/{id}', [TodoController::class, 'update'])->name('todos.update');
         Route::post('/todos/{id}/toggle', [TodoController::class, 'toggle'])->name('todos.toggle');
         Route::delete('/todos/{id}', [TodoController::class, 'destroy'])->name('todos.destroy');
+    });
+
+    // Freelancer Management (Admin Only)
+    Route::middleware('permission:settings.manage')->group(function () {
+        Route::get('/freelancers', [FreelancerController::class, 'index'])->name('freelancers.index');
+        Route::get('/freelance-projects', [FreelancerController::class, 'projectsPage'])->name('freelancers.projects');
+        Route::get('/freelance-tasks', [FreelancerController::class, 'tasksPage'])->name('freelancers.tasks');
+        Route::get('/freelance-categories', [FreelancerController::class, 'categoriesPage'])->name('freelancers.categories');
+        Route::get('/freelancers/{id}', [FreelancerController::class, 'show'])->name('freelancers.show');
+        Route::post('/freelancers', [FreelancerController::class, 'store'])->name('freelancers.store');
+        Route::put('/freelancers/{id}', [FreelancerController::class, 'update'])->name('freelancers.update');
+        Route::post('/freelancers/{id}/toggle-status', [FreelancerController::class, 'toggleStatus'])->name('freelancers.toggle');
+        Route::delete('/freelancers/{id}', [FreelancerController::class, 'destroy'])->name('freelancers.destroy');
+        Route::post('/freelancers/assign-project', [FreelancerController::class, 'assignProject'])->name('freelancers.assign');
+        Route::put('/freelancer-assignments/{id}', [FreelancerController::class, 'updateAssignment'])->name('freelancers.assignments.update');
+        Route::delete('/freelancer-assignments/{id}', [FreelancerController::class, 'destroyAssignment'])->name('freelancers.assignments.destroy');
+        Route::post('/freelancer-assignments/{id}/payments', [FreelancerController::class, 'recordPayment'])->name('freelancers.payments.store');
+        Route::post('/freelancers/assign-task', [FreelancerController::class, 'assignTask'])->name('freelancers.tasks.store');
+        Route::put('/freelancer-tasks/{id}', [FreelancerController::class, 'updateTask'])->name('freelancers.tasks.update');
+        Route::delete('/freelancer-tasks/{id}', [FreelancerController::class, 'destroyTask'])->name('freelancers.tasks.destroy');
+        Route::post('/freelancer-tasks/{id}/payments', [FreelancerController::class, 'recordTaskPayment'])->name('freelancers.tasks.payments.store');
+        Route::post('/freelancer-categories', [FreelancerController::class, 'storeCategory'])->name('freelancers.categories.store');
+        Route::put('/freelancer-categories/{id}', [FreelancerController::class, 'updateCategory'])->name('freelancers.categories.update');
+        Route::delete('/freelancer-categories/{id}', [FreelancerController::class, 'destroyCategory'])->name('freelancers.categories.destroy');
+    });
+
+    // Freelancer Login Portal
+    Route::middleware('permission:freelancer.portal')->group(function () {
+        Route::get('/freelancer-portal', [FreelancerController::class, 'portal'])->name('freelancer.portal');
+        Route::post('/freelancer-portal/assignments/{id}/status', [FreelancerController::class, 'updatePortalWorkStatus'])->name('freelancer.portal.status');
+        Route::post('/freelancer-portal/tasks/{id}/status', [FreelancerController::class, 'updatePortalTaskStatus'])->name('freelancer.portal.task-status');
     });
 
 });

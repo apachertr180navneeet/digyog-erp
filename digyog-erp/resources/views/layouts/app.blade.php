@@ -27,7 +27,10 @@
       <div class="sidebar-scroll">
         <ul class="sidebar-nav">
           <div class="sidebar-section-label">Core</div>
-          @if(auth()->user()->hasPermission('dashboard.view'))
+          @if(auth()->user()->hasRole('freelancer'))
+          <li class="sidebar-item"><a href="{{ route('freelancer.portal') }}" class="sidebar-link {{ request()->routeIs('freelancer.portal*') ? 'active' : '' }}"><i class="bi bi-briefcase-fill nav-icon"></i><span>My Freelance Portal</span></a></li>
+          @endif
+          @if(auth()->user()->hasPermission('dashboard.view') && !auth()->user()->hasRole('freelancer'))
           <li class="sidebar-item"><a href="{{ route('dashboard') }}" class="sidebar-link {{ request()->routeIs('dashboard') ? 'active' : '' }}"><i class="bi bi-grid-1x2-fill nav-icon"></i><span>Dashboard</span></a></li>
           @endif
           @if(auth()->user()->hasRole('admin'))
@@ -38,6 +41,14 @@
           @endif
           @if(auth()->user()->hasPermission('notifications.view'))
           <li class="sidebar-item"><a href="{{ route('notifications.index') }}" class="sidebar-link {{ request()->routeIs('notifications.*') ? 'active' : '' }}"><i class="bi bi-bell-fill nav-icon"></i><span>Notifications</span></a></li>
+          @endif
+
+          @if(auth()->user()->hasRole('admin'))
+          <div class="sidebar-section-label">Freelance</div>
+          <li class="sidebar-item"><a href="{{ route('freelancers.index') }}" class="sidebar-link {{ request()->routeIs('freelancers.index') || request()->routeIs('freelancers.show') ? 'active' : '' }}"><i class="bi bi-person-workspace nav-icon"></i><span>Freelancers</span></a></li>
+          <li class="sidebar-item"><a href="{{ route('freelancers.projects') }}" class="sidebar-link {{ request()->routeIs('freelancers.projects') ? 'active' : '' }}"><i class="bi bi-kanban nav-icon"></i><span>Freelance Projects</span></a></li>
+          <li class="sidebar-item"><a href="{{ route('freelancers.tasks') }}" class="sidebar-link {{ request()->routeIs('freelancers.tasks') ? 'active' : '' }}"><i class="bi bi-check2-square nav-icon"></i><span>Freelance Tasks</span></a></li>
+          <li class="sidebar-item"><a href="{{ route('freelancers.categories') }}" class="sidebar-link {{ request()->routeIs('freelancers.categories') ? 'active' : '' }}"><i class="bi bi-tags nav-icon"></i><span>Freelance Categories</span></a></li>
           @endif
 
           <div class="sidebar-section-label">Work &amp; Delivery</div>

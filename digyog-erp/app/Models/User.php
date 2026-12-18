@@ -66,4 +66,9 @@ class User extends Authenticatable
     {
         return DB::table('employees')->where('user_id', $this->id)->first();
     }
+
+    public function freelancer()
+    {
+        return DB::table('freelancers')->where('user_id', $this->id)->first();
+    }
 }
