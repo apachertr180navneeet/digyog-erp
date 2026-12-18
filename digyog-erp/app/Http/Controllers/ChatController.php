@@ -170,6 +170,121 @@ class ChatController extends Controller
         return redirect()->route('chat.index', ['group_id' => $groupId])->with('success', 'Chat group created!');
     }
 
+    public function groupDetails(int $groupId)
+    {
+        $myId = (int) Auth::id();
+        $isAdmin = (bool) Auth::user()?->hasRole('admin');
+        $isMember = DB::table('chat_group_members')
+            ->where('group_id', $groupId)
+            ->where('user_id', $myId)
+            ->exists();
+        abort_unless($isAdmin || $isMember, 403);
+
+        $group = DB::table('chat_groups')->where('id', $groupId)->firstOrFail(['id', 'name']);
+        $memberIds = DB::table('chat_group_members')
+            ->where('group_id', $groupId)
+            ->pluck('user_id')
+            ->map(fn ($id) => (int) $id)
+            ->values();
+
+        return response()->json([
+            'id' => (int) $group->id,
+            'name' => $group->name,
+            'member_ids' => $memberIds,
+            'is_admin' => $isAdmin,
+        ]);
+    }
+
+    public function updateGroup(Request $request, int $groupId)
+    {
+        $myId = (int) Auth::id();
+        $isAdmin = (bool) Auth::user()?->hasRole('admin');
+        $isMember = DB::table('chat_group_members')
+            ->where('group_id', $groupId)
+            ->where('user_id', $myId)
+            ->exists();
+        abort_unless($isAdmin || $isMember, 403);
+
+        $group = DB::table('chat_groups')->where('id', $groupId)->firstOrFail();
+
+        $data = $request->validate([
+            'name' => 'required|string|max:120',
+            'member_ids' => 'required|array|min:1',
+            'member_ids.*' => 'integer|exists:users,id',
+        ]);
+
+        $newName = trim($data['name']);
+        $newMemberIds = collect($data['member_ids'])->map(fn ($id) => (int) $id)->unique()->values();
+        $oldMemberIds = DB::table('chat_group_members')
+            ->where('group_id', $groupId)
+            ->pluck('user_id')
+            ->map(fn ($id) => (int) $id);
+
+        DB::transaction(function () use ($groupId, $newName, $newMemberIds, $oldMemberIds) {
+            DB::table('chat_groups')->where('id', $groupId)->update([
+                'name' => $newName,
+                'updated_at' => now(),
+            ]);
+
+            $toRemove = $oldMemberIds->diff($newMemberIds)->values();
+            if ($toRemove->isNotEmpty()) {
+                DB::table('chat_group_members')
+                    ->where('group_id', $groupId)
+                    ->whereIn('user_id', $toRemove)
+                    ->delete();
+            }
+
+            $toAdd = $newMemberIds->diff($oldMemberIds)->values();
+            foreach ($toAdd as $uid) {
+                DB::table('chat_group_members')->insert([
+                    'group_id' => $groupId,
+                    'user_id' => $uid,
+                    'last_read_message_id' => 0,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        });
+
+        $actorName = Auth::user()->name ?? 'User';
+        foreach ($newMemberIds->diff($oldMemberIds) as $uid) {
+            if ($uid !== $myId) {
+                Notify::user(
+                    $uid,
+                    'Chat Group',
+                    "Added to Group: {$newName}",
+                    "{$actorName} added you to the group.",
+                    route('chat.index', ['group_id' => $groupId])
+                );
+            }
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'id' => $groupId, 'name' => $newName]);
+        }
+
+        return back()->with('success', 'Chat group updated!');
+    }
+
+    public function deleteGroup(Request $request, int $groupId)
+    {
+        abort_unless(Auth::user()?->hasRole('admin'), 403, 'Only Admin can delete chat groups.');
+
+        DB::table('chat_groups')->where('id', $groupId)->firstOrFail();
+
+        DB::transaction(function () use ($groupId) {
+            DB::table('chat_group_messages')->where('group_id', $groupId)->delete();
+            DB::table('chat_group_members')->where('group_id', $groupId)->delete();
+            DB::table('chat_groups')->where('id', $groupId)->delete();
+        });
+
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true]);
+        }
+
+        return redirect()->route('chat.monitor')->with('success', 'Chat group deleted!');
+    }
+
     public function messages(int $peerId)
     {
         $myId = (int) Auth::id();
@@ -231,14 +346,16 @@ class ChatController extends Controller
             'updated_at' => $now,
         ]);
 
-        $senderName = Auth::user()->name ?? 'User';
-        Notify::user(
-            $peerId,
-            'Chat Message',
-            "New message from {$senderName}",
-            Str::limit(trim($data['message']), 90),
-            route('chat.index', ['user_id' => $myId])
-        );
+        if ($peerId !== $myId) {
+            $senderName = Auth::user()->name ?? 'User';
+            Notify::user(
+                $peerId,
+                'Chat Message',
+                "New message from {$senderName}",
+                Str::limit(trim($data['message']), 90),
+                route('chat.index', ['user_id' => $myId])
+            );
+        }
 
         $ist = Carbon::parse($now)->setTimezone('Asia/Kolkata');
 
@@ -371,6 +488,8 @@ class ChatController extends Controller
                 $c->unread_count = (int) ($unreadBySender->get($c->id) ?? 0);
                 $c->last_message = $lm ? Str::limit($lm->message, 36) : null;
                 $c->last_message_id = $lm ? (int) $lm->id : 0;
+                $c->last_ts = $lm ? strtotime($lm->created_at) : 0;
+                $c->last_time = $lm ? Carbon::parse($lm->created_at)->setTimezone('Asia/Kolkata')->format('h:i A') : null;
                 $c->has_history = (bool) $lm;
                 return $c;
             })
@@ -380,13 +499,15 @@ class ChatController extends Controller
         $groups = DB::table('chat_groups')
             ->join('chat_group_members', 'chat_groups.id', '=', 'chat_group_members.group_id')
             ->where('chat_group_members.user_id', $myId)
-            ->select('chat_groups.id', 'chat_groups.name', 'chat_groups.avatar_color', 'chat_group_members.last_read_message_id')
+            ->select('chat_groups.id', 'chat_groups.name', 'chat_groups.avatar_color', 'chat_groups.created_at', 'chat_group_members.last_read_message_id')
             ->orderByDesc('chat_groups.id')
             ->get()
             ->map(function ($g) use ($myId) {
                 $lm = DB::table('chat_group_messages')->where('group_id', $g->id)->orderByDesc('id')->first();
                 $g->last_message = $lm ? Str::limit($lm->message, 36) : null;
                 $g->last_message_id = $lm ? (int) $lm->id : 0;
+                $g->last_ts = $lm ? strtotime($lm->created_at) : strtotime($g->created_at ?? 'now');
+                $g->last_time = $lm ? Carbon::parse($lm->created_at)->setTimezone('Asia/Kolkata')->format('h:i A') : null;
                 $g->has_history = true;
                 $g->unread_count = DB::table('chat_group_messages')
                     ->where('group_id', $g->id)
@@ -453,7 +574,15 @@ class ChatController extends Controller
 
         $activeTitle = null;
         $activeSub = null;
+        $activeGroup = null;
+        $activeGroupMemberIds = [];
         $messages = collect();
+        $allUsers = DB::table('users')
+            ->leftJoin('roles', 'users.role_id', '=', 'roles.id')
+            ->where('users.is_active', true)
+            ->select('users.id', 'users.name', 'roles.name as role_name')
+            ->orderBy('users.name')
+            ->get();
 
         if ($pair = $request->query('pair')) {
             $selectedPair = $directPairs->firstWhere('pair_key', $pair);
@@ -484,6 +613,12 @@ class ChatController extends Controller
         } elseif ($gid = (int) $request->query('group_id')) {
             $grp = $allGroups->firstWhere('id', $gid);
             if ($grp) {
+                $activeGroup = $grp;
+                $activeGroupMemberIds = DB::table('chat_group_members')
+                    ->where('group_id', $gid)
+                    ->pluck('user_id')
+                    ->map(fn ($id) => (int) $id)
+                    ->all();
                 $activeTitle = $grp->name . ' (Group)';
                 $activeSub = $grp->member_names;
                 $messages = DB::table('chat_group_messages')
@@ -502,7 +637,7 @@ class ChatController extends Controller
             }
         }
 
-        return view('chat.monitor', compact('directPairs', 'allGroups', 'activeTitle', 'activeSub', 'messages'));
+        return view('chat.monitor', compact('directPairs', 'allGroups', 'activeTitle', 'activeSub', 'messages', 'activeGroup', 'activeGroupMemberIds', 'allUsers'));
     }
 
     private function fetchConversation(int $myId, int $peerId)

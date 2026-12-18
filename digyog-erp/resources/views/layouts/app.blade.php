@@ -265,27 +265,74 @@
   <script>
     (function () {
       let audioCtx = null;
-      window.playNotifChime = function (type) {
+      let audioUnlocked = false;
+      function getAudioCtx() {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return null;
+        if (!audioCtx) audioCtx = new Ctx();
+        return audioCtx;
+      }
+      function unlockMacAudio() {
+        if (audioUnlocked) return;
         try {
-          const Ctx = window.AudioContext || window.webkitAudioContext;
-          if (!Ctx) return;
-          if (!audioCtx) audioCtx = new Ctx();
-          if (audioCtx.state === 'suspended') audioCtx.resume();
+          const ctx = getAudioCtx();
+          if (!ctx) return;
+          if (ctx.state === 'suspended') ctx.resume();
+          const buf = ctx.createBuffer(1, 1, 22050);
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          src.connect(ctx.destination);
+          src.start(0);
+          audioUnlocked = true;
+        } catch (e) {}
+      }
+      ['pointerdown', 'keydown', 'touchstart'].forEach(evt => {
+        document.addEventListener(evt, unlockMacAudio, { passive: true });
+      });
 
-          const notes = type === 'status' ? [659.25, 880] : [783.99, 1046.5, 1318.5];
-          const now = audioCtx.currentTime;
-          notes.forEach((freq, idx) => {
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
+      window.playNotifChime = async function (type) {
+        try {
+          const ctx = getAudioCtx();
+          if (!ctx) return;
+          if (ctx.state === 'suspended') {
+            await ctx.resume();
+          }
+
+          // Loud, crisp pop-ding sound (WhatsApp/Slack style) with compressor
+          const comp = ctx.createDynamicsCompressor();
+          comp.threshold.setValueAtTime(-12, ctx.currentTime);
+          comp.ratio.setValueAtTime(6, ctx.currentTime);
+          comp.connect(ctx.destination);
+
+          const pattern = type === 'status'
+            ? [{ f: 587.33, t: 0, d: 0.14, v: 0.55 }, { f: 880, t: 0.08, d: 0.24, v: 0.65 }]
+            : [{ f: 987.77, t: 0, d: 0.13, v: 0.75 }, { f: 1318.51, t: 0.09, d: 0.36, v: 0.9 }];
+          const now = ctx.currentTime + 0.01;
+          pattern.forEach(n => {
+            const osc = ctx.createOscillator();
+            const overtone = ctx.createOscillator();
+            const gain = ctx.createGain();
             osc.type = 'sine';
-            osc.frequency.setValueAtTime(freq, now + idx * 0.09);
-            gain.gain.setValueAtTime(0.001, now + idx * 0.09);
-            gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.09 + 0.02);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.24);
+            osc.frequency.setValueAtTime(n.f, now + n.t);
+            overtone.type = 'triangle';
+            overtone.frequency.setValueAtTime(n.f * 2, now + n.t);
+
+            const overGain = ctx.createGain();
+            overGain.gain.setValueAtTime(0.4, now + n.t);
+
+            gain.gain.setValueAtTime(0.001, now + n.t);
+            gain.gain.exponentialRampToValueAtTime(n.v, now + n.t + 0.012);
+            gain.gain.exponentialRampToValueAtTime(0.0008, now + n.t + n.d);
+
             osc.connect(gain);
-            gain.connect(audioCtx.destination);
-            osc.start(now + idx * 0.09);
-            osc.stop(now + idx * 0.09 + 0.25);
+            overtone.connect(overGain);
+            overGain.connect(gain);
+            gain.connect(comp);
+
+            osc.start(now + n.t);
+            overtone.start(now + n.t);
+            osc.stop(now + n.t + n.d + 0.02);
+            overtone.stop(now + n.t + n.d + 0.02);
           });
         } catch (e) {}
       };
@@ -370,7 +417,8 @@
         const opts = {
           body: newest.message || 'You have a new update.',
           icon: @json(asset('assets/images/logo.webp')),
-          tag: 'dyg-notif-' + newest.id
+          tag: 'dyg-notif-' + newest.id,
+          silent: true
         };
         try {
           const n = new Notification(title, opts);
@@ -422,8 +470,16 @@
         } catch (e) {}
       }
 
-      setTimeout(checkNotifications, 1500);
-      setInterval(checkNotifications, 4000);
+      setTimeout(checkNotifications, 1000);
+      setInterval(checkNotifications, 2000);
+
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.addEventListener('message', function (e) {
+          if (e.data && e.data.type === 'DYG_PUSH_RECEIVED') {
+            checkNotifications();
+          }
+        });
+      }
 
       // Update live Chat unread badges (sidebar, topbar & floating widget)
       const chatUnreadUrl = @json(route('chat.unread'));
@@ -495,16 +551,21 @@
         position: fixed;
         top: 0;
         right: 0;
-        width: 410px;
+        width: 370px;
         max-width: 100vw;
         height: 100vh;
         background: var(--dyg-surface, #fff);
         border-left: 1px solid var(--dyg-border, #E2E8F0);
-        box-shadow: -12px 0 40px rgba(15, 23, 42, 0.18);
+        box-shadow: -8px 0 28px rgba(15, 23, 42, 0.10);
         z-index: 1060;
         display: flex;
         flex-direction: column;
         overflow: hidden;
+      }
+      @media (min-width: 992px) {
+        .erp-main { transition: margin-right 0.2s ease; }
+        body.chat-drawer-open .erp-main { margin-right: 370px; }
+        body.chat-drawer-open .dyg-float-chat-btn { display: none; }
       }
       @media (max-width: 991.98px) {
         .dyg-float-chat-btn { bottom: 76px; right: 16px; width: 50px; height: 50px; }
@@ -531,13 +592,16 @@
               <i class="bi bi-eye"></i>
             </a>
           @endif
+          <button type="button" class="btn btn-sm btn-light py-0 px-2 fs-11 fw-600 d-none" id="fcEditGroupBtn" title="Edit Group / Add or Remove Members">
+            <i class="bi bi-pencil-square me-1"></i>Edit Group
+          </button>
           <button type="button" class="btn btn-sm btn-light py-0 px-2 fs-11 fw-600" id="fcNewChatBtn" title="Start New Chat">
             <i class="bi bi-plus-lg me-1"></i>New Chat
           </button>
           <button type="button" class="btn btn-sm btn-light py-0 px-2 fs-11 fw-600" id="fcNewGroupBtn" title="Create Chat Group">
             <i class="bi bi-people-fill me-1"></i>+ Group
           </button>
-          <button type="button" class="btn-close btn-close-white btn-sm ms-1" id="fcCloseBtn" style="font-size:11px;"></button>
+          <button type="button" class="btn-close btn-close-white btn-sm ms-1 d-lg-none" id="fcCloseBtn" style="font-size:11px;"></button>
         </div>
       </div>
 
@@ -569,6 +633,29 @@
         </form>
       </div>
 
+      <!-- Edit Group View (Right-Side Drawer) -->
+      <div id="fcGroupEditView" class="d-none flex-column flex-grow-1 overflow-hidden p-3">
+        <form id="fcGroupEditForm" class="d-flex flex-column gap-3 h-100">
+          <div>
+            <label class="form-label required fs-12">Group Name</label>
+            <input type="text" id="fcEditGroupNameInput" class="form-control form-control-sm" required>
+          </div>
+          <div class="d-flex flex-column flex-grow-1 overflow-hidden">
+            <label class="form-label required fs-12">Members (Check to Add, Uncheck to Remove)</label>
+            <div id="fcEditGroupMembersList" class="border rounded p-2 flex-grow-1 overflow-y-auto"></div>
+          </div>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary flex-grow-1" id="fcCancelEditGroupBtn">Cancel</button>
+            <button type="submit" class="btn btn-sm btn-primary flex-grow-1">Save Changes</button>
+          </div>
+          @if(auth()->user()->hasRole('admin'))
+            <button type="button" class="btn btn-sm btn-outline-danger w-100" id="fcDeleteGroupBtn">
+              <i class="bi bi-trash me-1"></i>Delete Group (Admin Only)
+            </button>
+          @endif
+        </form>
+      </div>
+
       <!-- Active Conversation -->
       <div id="fcThreadView" class="d-none flex-column flex-grow-1 overflow-hidden">
         <div id="fcMessagesBody" class="flex-grow-1 overflow-y-auto p-3 d-flex flex-column gap-2" style="background:rgba(241,245,249,0.5);"></div>
@@ -588,12 +675,18 @@
         const backBtn = document.getElementById('fcBackBtn');
         const newChatBtn = document.getElementById('fcNewChatBtn');
         const newGroupBtn = document.getElementById('fcNewGroupBtn');
+        const editGroupBtn = document.getElementById('fcEditGroupBtn');
         const cancelGroupBtn = document.getElementById('fcCancelGroupBtn');
+        const cancelEditGroupBtn = document.getElementById('fcCancelEditGroupBtn');
+        const deleteGroupBtn = document.getElementById('fcDeleteGroupBtn');
         const titleEl = document.getElementById('fcHeaderTitle');
         const listView = document.getElementById('fcListView');
         const groupCreateView = document.getElementById('fcGroupCreateView');
+        const groupEditView = document.getElementById('fcGroupEditView');
         const groupMembersList = document.getElementById('fcGroupMembersList');
+        const editGroupMembersList = document.getElementById('fcEditGroupMembersList');
         const groupCreateForm = document.getElementById('fcGroupCreateForm');
+        const groupEditForm = document.getElementById('fcGroupEditForm');
         const threadView = document.getElementById('fcThreadView');
         const listBody = document.getElementById('fcListBody');
         const msgBody = document.getElementById('fcMessagesBody');
@@ -617,6 +710,7 @@
 
         function showDrawer(restoreTarget) {
           box.classList.remove('d-none');
+          document.body.classList.add('chat-drawer-open');
           if (window.innerWidth < 992) backdrop.classList.remove('d-none');
           localStorage.setItem(openKey, '1');
           if (restoreTarget && restoreTarget.id && restoreTarget.type) {
@@ -628,6 +722,7 @@
         function hideDrawer() {
           box.classList.add('d-none');
           backdrop.classList.add('d-none');
+          document.body.classList.remove('chat-drawer-open');
           localStorage.setItem(openKey, '0');
           if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
         }
@@ -638,6 +733,14 @@
             ? (showAllUsersMode ? allItems.filter(i => i.type === 'user') : allItems)
             : allItems.filter(it => it.has_history || it.unread > 0);
           const filtered = base.filter(it => !q || (it.name + ' ' + (it.sub || '')).toLowerCase().includes(q));
+          if (!showAllUsersMode) {
+            filtered.sort((a, b) => {
+              const aUn = a.unread > 0 ? 1 : 0;
+              const bUn = b.unread > 0 ? 1 : 0;
+              if (bUn !== aUn) return bUn - aUn;
+              return (b.last_ts || 0) - (a.last_ts || 0);
+            });
+          }
           if (!filtered.length) {
             listBody.innerHTML = `<div class="text-center text-muted py-5 px-3 fs-12">
               <i class="bi bi-chat-dots fs-2 d-block mb-2 opacity-50"></i>
@@ -652,10 +755,15 @@
                 ${it.type === 'group' ? '<i class="bi bi-people-fill"></i>' : esc(it.name.substring(0, 2).toUpperCase())}
               </span>
               <span class="flex-grow-1 overflow-hidden">
-                <span class="d-block fw-600 fs-13 text-truncate">${esc(it.name)}</span>
-                <span class="d-block fs-11 text-muted text-truncate">${esc(it.last_message || it.sub)}</span>
+                <span class="d-flex justify-content-between align-items-center gap-1">
+                  <span class="fw-600 fs-13 text-truncate">${esc(it.name)}</span>
+                  ${it.last_time ? `<span class="fs-10 ${it.unread > 0 ? 'text-success fw-bold' : 'text-muted'} flex-shrink-0">${esc(it.last_time)}</span>` : ''}
+                </span>
+                <span class="d-flex justify-content-between align-items-center gap-1">
+                  <span class="fs-11 ${it.unread > 0 ? 'text-body fw-600' : 'text-muted'} text-truncate">${esc(it.last_message || it.sub)}</span>
+                  ${it.unread > 0 ? `<span class="badge rounded-pill bg-success flex-shrink-0" style="font-size:10px;min-width:18px;">${it.unread}</span>` : ''}
+                </span>
               </span>
-              ${it.unread > 0 ? `<span class="badge rounded-pill bg-danger" style="font-size:10px;">${it.unread}</span>` : ''}
             </button>
           `).join('');
         }
@@ -667,10 +775,10 @@
             const data = await res.json();
             allItems = [];
             (data.groups || []).forEach(g => allItems.push({
-              type: 'group', id: g.id, name: g.name, sub: 'Group Chat', last_message: g.last_message, has_history: !!g.has_history, color: g.avatar_color || '#4F46E5', unread: g.unread_count || 0
+              type: 'group', id: g.id, name: g.name, sub: 'Group Chat', last_message: g.last_message, has_history: !!g.has_history, color: g.avatar_color || '#4F46E5', unread: g.unread_count || 0, last_ts: g.last_ts || 0, last_time: g.last_time || ''
             }));
             (data.contacts || []).forEach(c => allItems.push({
-              type: 'user', id: c.id, name: c.name, sub: c.role_name || 'User', last_message: c.last_message, has_history: !!c.has_history, color: c.avatar_color || '#2563EB', unread: c.unread_count || 0
+              type: 'user', id: c.id, name: c.name, sub: c.role_name || 'User', last_message: c.last_message, has_history: !!c.has_history, color: c.avatar_color || '#2563EB', unread: c.unread_count || 0, last_ts: c.last_ts || 0, last_time: c.last_time || ''
             }));
             renderList();
           } catch (e) {}
@@ -704,7 +812,7 @@
         }
 
         function setView(view) {
-          [listView, threadView, groupCreateView].forEach(v => {
+          [listView, threadView, groupCreateView, groupEditView].forEach(v => {
             v.classList.add('d-none');
             v.classList.remove('d-flex');
           });
@@ -718,6 +826,7 @@
           localStorage.removeItem(targetKey);
           if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
           backBtn.classList.add('d-none');
+          editGroupBtn?.classList.add('d-none');
           newChatBtn.classList.remove('d-none');
           newGroupBtn.classList.remove('d-none');
           titleEl.innerHTML = '<i class="bi bi-chat-dots me-1"></i>Recent Chats';
@@ -731,6 +840,8 @@
           backBtn.classList.remove('d-none');
           newChatBtn.classList.add('d-none');
           newGroupBtn.classList.add('d-none');
+          if (type === 'group') editGroupBtn?.classList.remove('d-none');
+          else editGroupBtn?.classList.add('d-none');
           titleEl.textContent = name;
           setView(threadView);
           loadThread();
@@ -738,6 +849,74 @@
           pollTimer = setInterval(loadThread, 3500);
           if (focusInput) msgInput?.focus();
         }
+
+        editGroupBtn?.addEventListener('click', async () => {
+          if (!currentTarget || currentTarget.type !== 'group') return;
+          try {
+            const res = await fetch(`/chat/groups/${currentTarget.id}/details`, { headers: { 'Accept': 'application/json' } });
+            if (!res.ok) return;
+            const info = await res.json();
+            document.getElementById('fcEditGroupNameInput').value = info.name || currentTarget.name;
+            const existingIds = new Set((info.member_ids || []).map(Number));
+            const myId = {{ (int) auth()->id() }};
+            const usersOnly = allItems.filter(i => i.type === 'user');
+            const meRow = `
+              <label class="d-flex align-items-center gap-2 py-1 px-2 rounded" style="cursor:pointer;">
+                <input type="checkbox" name="member_ids[]" value="${myId}" class="form-check-input mt-0" ${existingIds.has(myId) ? 'checked' : ''}>
+                <span class="fw-600 fs-13">{{ addslashes(auth()->user()->name) }} (You)</span>
+                <span class="badge-soft badge-soft-primary ms-auto fs-10">You</span>
+              </label>`;
+            editGroupMembersList.innerHTML = meRow + usersOnly.map(u => `
+              <label class="d-flex align-items-center gap-2 py-1 px-2 rounded" style="cursor:pointer;">
+                <input type="checkbox" name="member_ids[]" value="${u.id}" class="form-check-input mt-0" ${existingIds.has(Number(u.id)) ? 'checked' : ''}>
+                <span class="fw-600 fs-13">${esc(u.name)}</span>
+                <span class="badge-soft badge-soft-secondary ms-auto fs-10">${esc(u.sub)}</span>
+              </label>
+            `).join('');
+            editGroupBtn.classList.add('d-none');
+            titleEl.textContent = 'Edit Group';
+            setView(groupEditView);
+          } catch (e) {}
+        });
+
+        cancelEditGroupBtn?.addEventListener('click', () => {
+          if (currentTarget) openThread(currentTarget.type, currentTarget.id, currentTarget.name, false);
+          else openList();
+        });
+
+        groupEditForm?.addEventListener('submit', async e => {
+          e.preventDefault();
+          if (!currentTarget || currentTarget.type !== 'group') return;
+          const name = (document.getElementById('fcEditGroupNameInput')?.value || '').trim();
+          const memberIds = Array.from(editGroupMembersList.querySelectorAll('input:checked')).map(cb => Number(cb.value));
+          if (!name || !memberIds.length) {
+            alert('Please enter a group name and keep at least one member.');
+            return;
+          }
+          const res = await fetch(`/chat/groups/${currentTarget.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
+            body: JSON.stringify({ name, member_ids: memberIds })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            currentTarget.name = data.name || name;
+            await loadContacts();
+            openThread('group', currentTarget.id, currentTarget.name, false);
+          }
+        });
+
+        deleteGroupBtn?.addEventListener('click', async () => {
+          if (!currentTarget || currentTarget.type !== 'group') return;
+          if (!confirm('Delete this group and all its messages permanently?')) return;
+          const res = await fetch(`/chat/groups/${currentTarget.id}`, {
+            method: 'DELETE',
+            headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf }
+          });
+          if (res.ok) {
+            openList();
+          }
+        });
 
         newChatBtn?.addEventListener('click', () => {
           showAllUsersMode = true;
@@ -788,9 +967,15 @@
         });
 
         cancelGroupBtn?.addEventListener('click', openList);
-        toggleBtn?.addEventListener('click', () => box.classList.contains('d-none') ? showDrawer() : hideDrawer());
-        closeBtn?.addEventListener('click', hideDrawer);
-        backdrop?.addEventListener('click', hideDrawer);
+        toggleBtn?.addEventListener('click', () => {
+          if (window.innerWidth >= 992) {
+            showDrawer();
+          } else {
+            box.classList.contains('d-none') ? showDrawer() : hideDrawer();
+          }
+        });
+        closeBtn?.addEventListener('click', () => { if (window.innerWidth < 992) hideDrawer(); });
+        backdrop?.addEventListener('click', () => { if (window.innerWidth < 992) hideDrawer(); });
         backBtn?.addEventListener('click', openList);
         searchEl?.addEventListener('input', renderList);
 
@@ -825,12 +1010,19 @@
           loadThread();
         });
 
-        // Keep right-side chat drawer persistently open across page reloads/navigation on desktop
-        if (window.innerWidth >= 992 && localStorage.getItem(openKey) === '1') {
+        // Always keep right-side chat drawer fixed & open on desktop for Admin, Employee & Freelancer
+        if (window.innerWidth >= 992) {
           let savedTarget = null;
           try { savedTarget = JSON.parse(localStorage.getItem(targetKey) || 'null'); } catch (e) {}
           showDrawer(savedTarget);
         }
+
+        // Live-refresh Recent Chats list every 4s so incoming messages bump to top with unseen count
+        setInterval(() => {
+          if (!box.classList.contains('d-none') && !currentTarget && !listView.classList.contains('d-none') && !showAllUsersMode) {
+            loadContacts();
+          }
+        }, 4000);
       })();
     </script>
   @endif

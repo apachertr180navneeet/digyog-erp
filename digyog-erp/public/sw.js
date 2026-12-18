@@ -33,7 +33,14 @@ self.addEventListener('push', function (event) {
   };
 
   event.waitUntil(
-    self.registration.showNotification(payload.title, options)
+    Promise.all([
+      self.registration.showNotification(payload.title, options),
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (clients) {
+        clients.forEach(function (c) {
+          c.postMessage({ type: 'DYG_PUSH_RECEIVED' });
+        });
+      })
+    ])
   );
 });
 

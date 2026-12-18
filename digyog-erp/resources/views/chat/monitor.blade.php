@@ -49,9 +49,25 @@
     <div class="col-lg-8">
       <div class="card border-0 shadow-sm h-100">
         @if($activeTitle)
-          <div class="card-header bg-transparent py-3">
-            <h6 class="fw-bold mb-0">{{ $activeTitle }}</h6>
-            <div class="fs-12 text-muted">{{ $activeSub }}</div>
+          <div class="card-header bg-transparent py-3 d-flex justify-content-between align-items-center gap-2 flex-wrap">
+            <div>
+              <h6 class="fw-bold mb-0">{{ $activeTitle }}</h6>
+              <div class="fs-12 text-muted">{{ $activeSub }}</div>
+            </div>
+            @if($activeGroup)
+              <div class="d-flex align-items-center gap-2">
+                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editGroupModal">
+                  <i class="bi bi-pencil-square me-1"></i>Edit / Members
+                </button>
+                <form method="POST" action="{{ route('chat.groups.destroy', $activeGroup->id) }}" onsubmit="return confirm('Delete this group and all its messages permanently?');">
+                  @csrf
+                  @method('DELETE')
+                  <button type="submit" class="btn btn-sm btn-outline-danger">
+                    <i class="bi bi-trash me-1"></i>Delete Group
+                  </button>
+                </form>
+              </div>
+            @endif
           </div>
           <div class="card-body d-flex flex-column gap-2" style="max-height:62vh;overflow-y:auto;background:rgba(241,245,249,0.5);">
             @forelse($messages as $m)
@@ -81,6 +97,44 @@
       </div>
     </div>
   </div>
+
+  @if($activeGroup)
+    <div class="modal fade" id="editGroupModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <form method="POST" action="{{ route('chat.groups.update', $activeGroup->id) }}" class="modal-content">
+          @csrf
+          @method('PUT')
+          <div class="modal-header">
+            <h6 class="modal-title fw-bold"><i class="bi bi-people-fill me-1 text-primary"></i>Edit Group & Members</h6>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body d-flex flex-column gap-3">
+            <div>
+              <label class="form-label required fs-12">Group Name</label>
+              <input type="text" name="name" class="form-control form-control-sm" value="{{ $activeGroup->name }}" required>
+            </div>
+            <div>
+              <label class="form-label required fs-12">Members (Check to Add, Uncheck to Remove)</label>
+              <div class="border rounded p-2" style="max-height:260px;overflow-y:auto;">
+                @foreach($allUsers as $u)
+                  <label class="d-flex align-items-center gap-2 py-1 px-2 rounded" style="cursor:pointer;">
+                    <input type="checkbox" name="member_ids[]" value="{{ $u->id }}" class="form-check-input mt-0"
+                           {{ in_array((int) $u->id, $activeGroupMemberIds, true) ? 'checked' : '' }}>
+                    <span class="fw-600 fs-13">{{ $u->name }}</span>
+                    <span class="badge-soft badge-soft-secondary ms-auto fs-10">{{ $u->role_name ?? 'User' }}</span>
+                  </label>
+                @endforeach
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-sm btn-primary">Save Changes</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  @endif
 @endsection
 
 @push('scripts')

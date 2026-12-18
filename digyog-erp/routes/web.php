@@ -164,6 +164,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/chat/unread-summary', [ChatController::class, 'unreadSummary'])->name('chat.unread');
     Route::get('/chat/widget-data', [ChatController::class, 'widgetData'])->name('chat.widget');
     Route::post('/chat/groups', [ChatController::class, 'createGroup'])->name('chat.groups.store');
+    Route::get('/chat/groups/{groupId}/details', [ChatController::class, 'groupDetails'])->name('chat.groups.details');
+    Route::put('/chat/groups/{groupId}', [ChatController::class, 'updateGroup'])->name('chat.groups.update');
+    Route::delete('/chat/groups/{groupId}', [ChatController::class, 'deleteGroup'])->name('chat.groups.destroy');
     Route::get('/chat/groups/{groupId}/messages', [ChatController::class, 'groupMessages'])->name('chat.groups.messages');
     Route::post('/chat/groups/{groupId}/send', [ChatController::class, 'sendGroupMessage'])->name('chat.groups.send');
     Route::get('/chat/{peerId}/messages', [ChatController::class, 'messages'])->name('chat.messages');

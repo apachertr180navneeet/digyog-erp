@@ -39,6 +39,11 @@ class Notify
             return;
         }
 
+        // Never notify the sender themselves for chat messages/groups
+        if (auth()->check() && (int) auth()->id() === $userId && in_array($category, ['Chat Message', 'Group Chat', 'Chat Group'], true)) {
+            return;
+        }
+
         DB::table('app_notifications')->insert([
             'user_id' => $userId,
             'category' => $category,

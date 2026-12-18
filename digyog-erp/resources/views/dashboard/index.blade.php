@@ -3,6 +3,10 @@
 @section('subtitle', now()->setTimezone('Asia/Kolkata')->format('l, d F Y') . ' • Digyog IT Solutions')
 
 @section('actions')
+  @if(auth()->user()->hasRole('admin'))
+    <a href="{{ route('freelancers.index') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-person-workspace me-1"></i>Freelancers</a>
+    <a href="{{ route('freelancers.tasks') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-check2-square me-1"></i>Freelance Tasks</a>
+  @endif
   @if(auth()->user()->hasPermission('projects.manage'))
     <a href="{{ route('projects.index') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-folder-plus me-1"></i>Project</a>
   @endif
@@ -78,7 +82,6 @@
       display: grid;
       place-items: center;
       position: relative;
-      flex-shrink: 0;
     }
     .ring-gauge::after {
       content: "";
@@ -209,7 +212,7 @@
     </div>
   </div>
 
-  <!-- BENTO ROW 2: Chart + Interactive Setup Checklist -->
+  <!-- BENTO ROW 2: Chart + Freelance & Admin Quick Hub -->
   <div class="row g-3 mb-3">
     <div class="col-xl-8">
       <div class="bento-card">
@@ -225,7 +228,53 @@
     </div>
 
     <div class="col-xl-4">
-      @if(auth()->user()->hasPermission('settings.manage'))
+      @if(auth()->user()->hasRole('admin'))
+      @php
+        $frlCount = \Illuminate\Support\Facades\DB::table('freelancers')->where('status', 'Active')->count();
+        $frlProjCount = \Illuminate\Support\Facades\DB::table('freelancer_projects')->count();
+        $frlTaskCount = \Illuminate\Support\Facades\DB::table('freelancer_tasks')->count();
+        $frlPending = (float) \Illuminate\Support\Facades\DB::table('freelancer_projects')->where('work_status', 'Completed')->selectRaw('COALESCE(SUM(GREATEST(0, agreed_amount - paid_amount)), 0) as d')->value('d')
+          + (float) \Illuminate\Support\Facades\DB::table('freelancer_tasks')->where('work_status', 'Completed')->selectRaw('COALESCE(SUM(GREATEST(0, agreed_amount - paid_amount)), 0) as d')->value('d');
+      @endphp
+      <div class="bento-card d-flex flex-column justify-content-between">
+        <div>
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+              <div class="bento-label mb-1">Freelance &amp; Admin</div>
+              <h6 class="fw-bold mb-0">Quick Hub &amp; Payouts</h6>
+            </div>
+            <span class="badge-soft badge-soft-danger tabular-nums">Due: ₹{{ number_format($frlPending, 0) }}</span>
+          </div>
+          <div class="d-flex flex-column gap-2">
+            <a href="{{ route('freelancers.index') }}" class="setup-tile">
+              <i class="bi bi-person-workspace text-primary"></i>
+              <span>Freelancers ({{ $frlCount }} Active)</span>
+              <i class="bi bi-chevron-right ms-auto fs-11 text-muted"></i>
+            </a>
+            <a href="{{ route('freelancers.projects') }}" class="setup-tile">
+              <i class="bi bi-kanban text-info"></i>
+              <span>Freelance Projects ({{ $frlProjCount }})</span>
+              <i class="bi bi-chevron-right ms-auto fs-11 text-muted"></i>
+            </a>
+            <a href="{{ route('freelancers.tasks') }}" class="setup-tile">
+              <i class="bi bi-check2-square text-success"></i>
+              <span>Freelance Tasks ({{ $frlTaskCount }})</span>
+              <i class="bi bi-chevron-right ms-auto fs-11 text-muted"></i>
+            </a>
+            <a href="{{ route('geo-locations.index') }}" class="setup-tile">
+              <i class="bi bi-geo-alt-fill text-warning"></i>
+              <span>Geo-Location Login Control</span>
+              <i class="bi bi-chevron-right ms-auto fs-11 text-muted"></i>
+            </a>
+            <a href="{{ route('chat.monitor') }}" class="setup-tile">
+              <i class="bi bi-eye-fill text-danger"></i>
+              <span>Admin Chat Monitor</span>
+              <i class="bi bi-chevron-right ms-auto fs-11 text-muted"></i>
+            </a>
+          </div>
+        </div>
+      </div>
+      @elseif(auth()->user()->hasPermission('settings.manage'))
       <div class="bento-card d-flex flex-column justify-content-between">
         <div>
           <div class="d-flex justify-content-between align-items-center mb-3">
