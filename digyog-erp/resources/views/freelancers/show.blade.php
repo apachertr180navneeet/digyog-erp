@@ -21,7 +21,8 @@
   @php
     $totalAgreed = (float) $assignments->sum('agreed_amount') + (float) $tasks->sum('agreed_amount');
     $totalPaid = (float) $assignments->sum('paid_amount') + (float) $tasks->sum('paid_amount');
-    $totalPending = max(0, $totalAgreed - $totalPaid);
+    $totalPending = (float) $assignments->where('work_status', 'Completed')->sum(fn ($x) => max(0, (float) $x->agreed_amount - (float) $x->paid_amount))
+      + (float) $tasks->where('work_status', 'Completed')->sum(fn ($x) => max(0, (float) $x->agreed_amount - (float) $x->paid_amount));
     $paidPct = $totalAgreed > 0 ? min(100, round(($totalPaid / $totalAgreed) * 100)) : 0;
   @endphp
 
@@ -286,6 +287,9 @@
                 <tr>
                   <td>
                     <div class="fw-600">{{ $t->task_title }}</div>
+                    @if(!empty($t->description))
+                      <div class="fs-11 text-muted mt-1">{{ $t->description }}</div>
+                    @endif
                     <div class="fs-11 text-muted d-flex align-items-center gap-1 mt-1">
                       <span class="code-pill" style="font-size:10px;padding:1px 6px;">{{ $t->task_code }}</span>
                       @if(!empty($t->category_name))
@@ -333,13 +337,13 @@
         $projAgreed = (float) $assignments->sum('agreed_amount');
         $taskAgreed = (float) $tasks->sum('agreed_amount');
         $pendingItems = collect()
-          ->merge($assignments->filter(fn($x) => (float)$x->agreed_amount > (float)$x->paid_amount)->map(fn($x) => (object)[
+          ->merge($assignments->filter(fn($x) => $x->work_status === 'Completed' && (float)$x->agreed_amount > (float)$x->paid_amount)->map(fn($x) => (object)[
             'type' => 'Project', 'code' => $x->project_code, 'name' => $x->project_name,
             'agreed' => (float)$x->agreed_amount, 'paid' => (float)$x->paid_amount,
             'due' => max(0, (float)$x->agreed_amount - (float)$x->paid_amount),
             'modal' => '#payShowModal' . $x->id,
           ]))
-          ->merge($tasks->filter(fn($x) => (float)$x->agreed_amount > (float)$x->paid_amount)->map(fn($x) => (object)[
+          ->merge($tasks->filter(fn($x) => $x->work_status === 'Completed' && (float)$x->agreed_amount > (float)$x->paid_amount)->map(fn($x) => (object)[
             'type' => 'Task', 'code' => $x->task_code, 'name' => $x->task_title,
             'agreed' => (float)$x->agreed_amount, 'paid' => (float)$x->paid_amount,
             'due' => max(0, (float)$x->agreed_amount - (float)$x->paid_amount),

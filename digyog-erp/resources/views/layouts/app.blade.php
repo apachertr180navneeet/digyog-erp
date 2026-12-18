@@ -51,7 +51,9 @@
           <li class="sidebar-item"><a href="{{ route('freelancers.categories') }}" class="sidebar-link {{ request()->routeIs('freelancers.categories') ? 'active' : '' }}"><i class="bi bi-tags nav-icon"></i><span>Freelance Categories</span></a></li>
           @endif
 
+          @if(!auth()->user()->hasRole('freelancer'))
           <div class="sidebar-section-label">Work &amp; Delivery</div>
+          @endif
           @if(auth()->user()->hasPermission('projects.view'))
           <li class="sidebar-item"><a href="{{ route('projects.index') }}" class="sidebar-link {{ request()->routeIs('projects.*') ? 'active' : '' }}"><i class="bi bi-kanban-fill nav-icon"></i><span>Projects</span></a></li>
           @endif
@@ -62,7 +64,9 @@
           <li class="sidebar-item"><a href="{{ route('tasks.index') }}" class="sidebar-link {{ request()->routeIs('tasks.*') || request()->routeIs('time-tracking.*') ? 'active' : '' }}"><i class="bi bi-check2-square nav-icon"></i><span>Tasks</span></a></li>
           @endif
 
+          @if(!auth()->user()->hasRole('freelancer'))
           <div class="sidebar-section-label">People &amp; HR</div>
+          @endif
           @if(auth()->user()->hasPermission('departments.manage'))
           <li class="sidebar-item"><a href="{{ route('departments.index') }}" class="sidebar-link {{ request()->routeIs('departments.*') ? 'active' : '' }}"><i class="bi bi-building nav-icon"></i><span>Departments</span></a></li>
           @endif
@@ -82,7 +86,9 @@
           <li class="sidebar-item"><a href="{{ route('payroll.index') }}" class="sidebar-link {{ request()->routeIs('payroll.*') ? 'active' : '' }}"><i class="bi bi-cash-stack nav-icon"></i><span>Payroll</span></a></li>
           @endif
 
+          @if(!auth()->user()->hasRole('freelancer'))
           <div class="sidebar-section-label">Insights &amp; Admin</div>
+          @endif
           @if(auth()->user()->hasPermission('performance.view'))
           <li class="sidebar-item"><a href="{{ route('performance.index') }}" class="sidebar-link {{ request()->routeIs('performance.*') ? 'active' : '' }}"><i class="bi bi-graph-up-arrow nav-icon"></i><span>Performance</span></a></li>
           @endif

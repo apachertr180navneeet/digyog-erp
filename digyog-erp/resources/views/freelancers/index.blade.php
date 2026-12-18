@@ -132,7 +132,7 @@
                     $fullName = trim($f->first_name . ' ' . ($f->last_name ?? ''));
                     $agreed = (float) $f->total_agreed;
                     $paid = (float) $f->total_paid;
-                    $pending = max(0, $agreed - $paid);
+                    $pending = (float) ($f->total_pending ?? 0);
                     $pct = $agreed > 0 ? min(100, round(($paid / $agreed) * 100)) : 0;
                   @endphp
                   <tr>
@@ -338,6 +338,9 @@
                     <td class="text-center text-muted fw-600 tabular-nums">{{ $loop->iteration }}</td>
                     <td>
                       <div class="fw-600 fs-13">{{ $t->task_title }}</div>
+                      @if(!empty($t->description))
+                        <div class="fs-11 text-muted mt-1">{{ \Illuminate\Support\Str::limit($t->description, 90) }}</div>
+                      @endif
                       <div class="d-flex flex-wrap align-items-center gap-1 mt-1">
                         <span class="code-pill" style="font-size:10px;padding:1px 6px;">{{ $t->task_code }}</span>
                         @if(!empty($t->category_name))

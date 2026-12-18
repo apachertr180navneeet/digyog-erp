@@ -47,7 +47,8 @@ class FreelancerController extends Controller
                 DB::raw('(SELECT COUNT(*) FROM freelancer_projects WHERE freelancer_projects.freelancer_id = freelancers.id) as projects_count'),
                 DB::raw('(SELECT COUNT(*) FROM freelancer_tasks WHERE freelancer_tasks.freelancer_id = freelancers.id) as tasks_count'),
                 DB::raw('(SELECT COALESCE(SUM(agreed_amount), 0) FROM freelancer_projects WHERE freelancer_projects.freelancer_id = freelancers.id) + (SELECT COALESCE(SUM(agreed_amount), 0) FROM freelancer_tasks WHERE freelancer_tasks.freelancer_id = freelancers.id) as total_agreed'),
-                DB::raw('(SELECT COALESCE(SUM(paid_amount), 0) FROM freelancer_projects WHERE freelancer_projects.freelancer_id = freelancers.id) + (SELECT COALESCE(SUM(paid_amount), 0) FROM freelancer_tasks WHERE freelancer_tasks.freelancer_id = freelancers.id) as total_paid')
+                DB::raw('(SELECT COALESCE(SUM(paid_amount), 0) FROM freelancer_projects WHERE freelancer_projects.freelancer_id = freelancers.id) + (SELECT COALESCE(SUM(paid_amount), 0) FROM freelancer_tasks WHERE freelancer_tasks.freelancer_id = freelancers.id) as total_paid'),
+                DB::raw("(SELECT COALESCE(SUM(GREATEST(0, agreed_amount - paid_amount)), 0) FROM freelancer_projects WHERE freelancer_projects.freelancer_id = freelancers.id AND work_status = 'Completed') + (SELECT COALESCE(SUM(GREATEST(0, agreed_amount - paid_amount)), 0) FROM freelancer_tasks WHERE freelancer_tasks.freelancer_id = freelancers.id AND work_status = 'Completed') as total_pending")
             );
 
         if ($search = trim((string) $request->query('q'))) {
@@ -109,6 +110,8 @@ class FreelancerController extends Controller
 
         $totalAgreed = (float) DB::table('freelancer_projects')->sum('agreed_amount') + (float) DB::table('freelancer_tasks')->sum('agreed_amount');
         $totalPaid = (float) DB::table('freelancer_projects')->sum('paid_amount') + (float) DB::table('freelancer_tasks')->sum('paid_amount');
+        $totalPending = (float) DB::table('freelancer_projects')->where('work_status', 'Completed')->selectRaw('COALESCE(SUM(GREATEST(0, agreed_amount - paid_amount)), 0) as due')->value('due')
+            + (float) DB::table('freelancer_tasks')->where('work_status', 'Completed')->selectRaw('COALESCE(SUM(GREATEST(0, agreed_amount - paid_amount)), 0) as due')->value('due');
 
         $stats = [
             'total' => DB::table('freelancers')->count(),
@@ -117,7 +120,7 @@ class FreelancerController extends Controller
             'assigned_tasks' => DB::table('freelancer_tasks')->count(),
             'total_agreed' => $totalAgreed,
             'total_paid' => $totalPaid,
-            'total_pending' => max(0, $totalAgreed - $totalPaid),
+            'total_pending' => $totalPending,
         ];
 
         return view('freelancers.index', compact('freelancers', 'assignments', 'tasks', 'categories', 'nextCode', 'nextProjectCode', 'nextTaskCode', 'stats', 'activeSection'));
@@ -550,6 +553,8 @@ class FreelancerController extends Controller
 
         $totalAgreed = (float) $assignments->sum('agreed_amount') + (float) $tasks->sum('agreed_amount');
         $totalPaid = (float) $assignments->sum('paid_amount') + (float) $tasks->sum('paid_amount');
+        $totalPending = (float) $assignments->where('work_status', 'Completed')->sum(fn ($a) => max(0, (float) $a->agreed_amount - (float) $a->paid_amount))
+            + (float) $tasks->where('work_status', 'Completed')->sum(fn ($t) => max(0, (float) $t->agreed_amount - (float) $t->paid_amount));
 
         $stats = [
             'total_projects' => $assignments->count(),
@@ -560,7 +565,7 @@ class FreelancerController extends Controller
                 + $tasks->where('work_status', 'Completed')->count(),
             'total_agreed' => $totalAgreed,
             'total_paid' => $totalPaid,
-            'total_pending' => max(0, $totalAgreed - $totalPaid),
+            'total_pending' => $totalPending,
         ];
 
         return view('freelancers.portal', compact('freelancer', 'assignments', 'tasks', 'payments', 'stats'));
