@@ -17,6 +17,53 @@ class AuthController extends Controller
         return view('auth.login');
     }
 
+    public function showFreelancerLogin()
+    {
+        if (Auth::check()) {
+            return redirect()->route(Auth::user()->hasRole('freelancer') ? 'freelancer.portal' : 'dashboard');
+        }
+        return view('auth.freelancer-login');
+    }
+
+    public function freelancerLogin(Request $request)
+    {
+        $credentials = $request->validate([
+            'email' => ['required', 'email'],
+            'password' => ['required'],
+        ]);
+
+        if (Auth::attempt($credentials, $request->boolean('remember'))) {
+            $user = Auth::user();
+            if (!$user->hasRole('freelancer')) {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+                return back()->withErrors(['email' => 'This login is for Freelancers only. Please use the Staff / Admin login.'])->onlyInput('email');
+            }
+            if (!$user->is_active) {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+                return back()->withErrors(['email' => 'Your freelancer account is deactivated. Please contact Admin.'])->onlyInput('email');
+            }
+
+            $request->session()->regenerate();
+            DB::table('users')->where('id', $user->id)->update(['last_login_at' => now()]);
+            DB::table('audit_logs')->insert([
+                'user_id' => $user->id,
+                'module' => 'Auth',
+                'action' => 'Freelancer Login',
+                'description' => $user->email . ' (Freelancer) signed in.',
+                'ip_address' => $request->ip(),
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+
+            return redirect()->route('freelancer.portal');
+        }
+
+        return back()->withErrors(['email' => 'Invalid freelancer email or password.'])->onlyInput('email');
+    }
+
     public function login(Request $request)
     {
         $credentials = $request->validate([
@@ -72,9 +119,10 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
+        $isFreelancer = Auth::user()?->hasRole('freelancer');
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
-        return redirect()->route('login');
+        return redirect()->route($isFreelancer ? 'freelancer.login' : 'login');
     }
 }

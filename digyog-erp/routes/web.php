@@ -18,9 +18,11 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
 
 // Public / Auth
-Route::get('/', fn () => redirect()->route(auth()->check() ? 'dashboard' : 'login'));
+Route::get('/', fn () => redirect()->route(auth()->check() ? (auth()->user()->hasRole('freelancer') ? 'freelancer.portal' : 'dashboard') : 'login'));
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->name('login.post');
+Route::get('/freelancer/login', [AuthController::class, 'showFreelancerLogin'])->name('freelancer.login');
+Route::post('/freelancer/login', [AuthController::class, 'freelancerLogin'])->name('freelancer.login.post');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 // Authenticated ERP Routes (RBAC enforced via `permission:` middleware)

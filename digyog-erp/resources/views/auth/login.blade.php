@@ -372,6 +372,13 @@
             Sign in <i class="bi bi-arrow-right ms-1"></i>
           </button>
         </form>
+
+        <div class="text-center mt-4 pt-3" style="border-top:1px solid var(--border);font-size:13px;">
+          <span class="text-muted">Working as a Freelancer?</span>
+          <a href="{{ route('freelancer.login') }}" class="fw-semibold text-decoration-none ms-1" style="color:var(--primary);">
+            Freelancer Portal Login <i class="bi bi-arrow-right"></i>
+          </a>
+        </div>
       </div>
 
       <div class="form-footer">
