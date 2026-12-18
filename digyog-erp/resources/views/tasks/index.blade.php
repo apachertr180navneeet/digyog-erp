@@ -81,182 +81,160 @@
         @if(request('q') || request('project_id') || request('status') || request('priority'))
           <a href="{{ route('tasks.index') }}" class="btn btn-sm btn-outline-secondary">Reset</a>
         @endif
-        @php $groupedTasks = $tasks->groupBy('project_id'); @endphp
         <span class="ms-lg-auto badge-soft badge-soft-primary" id="tasksTotalBadge">
-          {{ $tasks->count() }} Task(s) in {{ $groupedTasks->count() }} Project(s)
+          {{ $tasks->count() }} Task(s)
         </span>
       </form>
     </div>
   </div>
-  <style>
-    .task-proj-header { cursor: pointer; transition: background 0.15s ease; }
-    .task-proj-header:hover { background: rgba(37,99,235,0.03); }
-    .task-proj-header[aria-expanded="false"] .task-proj-chevron { transform: rotate(-90deg); }
-    .task-proj-chevron { transition: transform 0.2s ease; }
-  </style>
 
-  <!-- Project-Wise Grouped Task Cards -->
-  @forelse($groupedTasks as $projectId => $projTasks)
-    @php
-      $pFirst = $projTasks->first();
-      $pCompleted = $projTasks->where('status', 'Completed')->count();
-      $pCollapseId = 'taskProjGroup' . $projectId;
-    @endphp
-    <div class="card border-0 shadow-sm mb-3 overflow-hidden task-project-card">
-      <div class="p-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2 task-proj-header"
-           data-bs-toggle="collapse" data-bs-target="#{{ $pCollapseId }}" aria-expanded="true">
-        <div class="d-flex align-items-center gap-2">
-          <i class="bi bi-chevron-down text-muted task-proj-chevron"></i>
-          <span class="code-pill">{{ $pFirst->project_code }}</span>
-          <h6 class="fw-bold mb-0">{{ $pFirst->project_name }}</h6>
-        </div>
-        <div class="d-flex align-items-center gap-2 fs-12">
-          <span class="badge-soft badge-soft-success tabular-nums">{{ $pCompleted }}/{{ $projTasks->count() }} Done</span>
-          <span class="badge-soft badge-soft-primary tabular-nums task-proj-count">{{ $projTasks->count() }} Task(s)</span>
-        </div>
-      </div>
-
-      <div id="{{ $pCollapseId }}" class="collapse show">
-        <div class="table-responsive">
-          <table class="table table-erp mb-0">
-            <thead>
-              <tr>
-                <th style="width:46px;" class="text-center">#</th>
-                <th>Code</th>
-                <th>Task &amp; Category</th>
-                <th>Assignee</th>
-                <th>Priority</th>
-                <th>Due Date</th>
-                <th>CF</th>
-                <th>Status</th>
-                <th class="text-end" style="width:140px;">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              @foreach($projTasks as $idx => $t)
-                @php
-                  $tone = match($t->status) {
-                    'Completed' => 'success',
-                    'Overdue' => 'danger',
-                    'In Progress' => 'primary',
-                    'In Review' => 'warning',
-                    'Testing' => 'info',
-                    default => 'secondary',
-                  };
-                  $prTone = match($t->priority) {
-                    'Critical' => 'danger',
-                    'High' => 'warning',
-                    'Medium' => 'info',
-                    default => 'secondary',
-                  };
-                  $catNormal = isset($t->category_normal_mins) ? (int) $t->category_normal_mins : 0;
-                  $catDelay = isset($t->category_delay_mins) ? (int) $t->category_delay_mins : 0;
-                  $actualMins = (int) round(((float) ($t->actual_hours ?? 0)) * 60);
-                  $runningIso = $runningTimers->get($t->id);
-                  $liveElapsedMins = $runningIso ? (int) \Carbon\Carbon::parse($runningIso, 'UTC')->diffInMinutes(\Carbon\Carbon::now('UTC')) : 0;
-                  $totalTrackedMins = $actualMins + $liveElapsedMins;
-                  $rowBg = '';
-                  $rowBorder = '';
-                  $delayBadge = null;
-                  if ($catNormal > 0 && ($totalTrackedMins > 0 || $runningIso)) {
-                    if ($catDelay > 0 && $totalTrackedMins > $catDelay) {
-                      $rowBg = 'background:rgba(220,38,38,0.16);';
-                      $rowBorder = 'box-shadow:inset 4px 0 0 #DC2626;';
-                      $delayBadge = ['text' => 'Delay Work', 'style' => 'background:#DC2626;color:#FFFFFF;'];
-                    } elseif ($totalTrackedMins > $catNormal) {
-                      $rowBg = 'background:rgba(239,68,68,0.08);';
-                      $rowBorder = 'box-shadow:inset 4px 0 0 #F87171;';
-                      $delayBadge = ['text' => 'Delay', 'style' => 'background:rgba(239,68,68,0.16);color:#DC2626;'];
-                    } else {
-                      $rowBg = 'background:rgba(37,99,235,0.06);';
-                      $rowBorder = 'box-shadow:inset 4px 0 0 #2563EB;';
-                      $delayBadge = ['text' => 'Normal', 'style' => 'background:rgba(37,99,235,0.14);color:#2563EB;'];
-                    }
+  <!-- Unified Tasks Table -->
+  @if($tasks->isNotEmpty())
+    <div class="card border-0 shadow-sm">
+      <div class="table-responsive">
+        <table class="table table-erp mb-0">
+          <thead>
+            <tr>
+              <th style="width:46px;" class="text-center">#</th>
+              <th>Code</th>
+              <th>Project</th>
+              <th>Task &amp; Category</th>
+              <th>Assignee</th>
+              <th>Priority</th>
+              <th>Due Date</th>
+              <th>CF</th>
+              <th>Status</th>
+              <th class="text-end" style="width:140px;">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach($tasks as $t)
+              @php
+                $tone = match($t->status) {
+                  'Completed' => 'success',
+                  'Overdue' => 'danger',
+                  'In Progress' => 'primary',
+                  'In Review' => 'warning',
+                  'Testing' => 'info',
+                  default => 'secondary',
+                };
+                $prTone = match($t->priority) {
+                  'Critical' => 'danger',
+                  'High' => 'warning',
+                  'Medium' => 'info',
+                  default => 'secondary',
+                };
+                $catNormal = isset($t->category_normal_mins) ? (int) $t->category_normal_mins : 0;
+                $catDelay = isset($t->category_delay_mins) ? (int) $t->category_delay_mins : 0;
+                $actualMins = (int) round(((float) ($t->actual_hours ?? 0)) * 60);
+                $runningIso = $runningTimers->get($t->id);
+                $liveElapsedMins = $runningIso ? (int) \Carbon\Carbon::parse($runningIso, 'UTC')->diffInMinutes(\Carbon\Carbon::now('UTC')) : 0;
+                $totalTrackedMins = $actualMins + $liveElapsedMins;
+                $rowBg = '';
+                $rowBorder = '';
+                $delayBadge = null;
+                if ($catNormal > 0 && ($totalTrackedMins > 0 || $runningIso)) {
+                  if ($catDelay > 0 && $totalTrackedMins > $catDelay) {
+                    $rowBg = 'background:rgba(220,38,38,0.16);';
+                    $rowBorder = 'box-shadow:inset 4px 0 0 #DC2626;';
+                    $delayBadge = ['text' => 'Delay Work', 'style' => 'background:#DC2626;color:#FFFFFF;'];
+                  } elseif ($totalTrackedMins > $catNormal) {
+                    $rowBg = 'background:rgba(239,68,68,0.08);';
+                    $rowBorder = 'box-shadow:inset 4px 0 0 #F87171;';
+                    $delayBadge = ['text' => 'Delay', 'style' => 'background:rgba(239,68,68,0.16);color:#DC2626;'];
+                  } else {
+                    $rowBg = 'background:rgba(37,99,235,0.06);';
+                    $rowBorder = 'box-shadow:inset 4px 0 0 #2563EB;';
+                    $delayBadge = ['text' => 'Normal', 'style' => 'background:rgba(37,99,235,0.14);color:#2563EB;'];
                   }
-                @endphp
-                <tr class="task-time-row"
-                    data-task-status="{{ $t->status }}"
-                    data-base-mins="{{ $actualMins }}"
-                    data-started="{{ $runningIso ?? '' }}"
-                    data-normal="{{ $catNormal }}"
-                    data-delay="{{ $catDelay }}"
-                    style="{{ $rowBg }}{{ $rowBorder }}">
-                  <td class="text-center text-muted fw-600 tabular-nums">{{ $loop->iteration }}</td>
-                  <td><span class="code-pill">{{ $t->code }}</span></td>
-                  <td>
-                    <div class="d-flex align-items-center gap-2">
-                      <span class="tbl-entity-icon"><i class="bi bi-check2-square"></i></span>
-                      <div>
-                        <div class="fw-600" style="line-height:1.25;">{{ $t->title }}</div>
-                        <div class="fs-11 text-muted d-flex flex-wrap align-items-center gap-1 mt-1">
-                          @if($t->category_name)
-                            <span class="badge rounded-pill" style="background:{{ $t->category_color ?? '#2563EB' }};color:#fff;font-size:10px;padding:2px 7px;">{{ $t->category_name }}</span>
-                          @endif
-                          @if($delayBadge)
-                            <span class="badge rounded-pill task-tier-badge" style="{{ $delayBadge['style'] }}font-size:10px;padding:2px 7px;">{{ $delayBadge['text'] }}</span>
-                          @endif
-                        </div>
+                }
+              @endphp
+              <tr class="task-time-row"
+                  data-task-status="{{ $t->status }}"
+                  data-base-mins="{{ $actualMins }}"
+                  data-started="{{ $runningIso ?? '' }}"
+                  data-normal="{{ $catNormal }}"
+                  data-delay="{{ $catDelay }}"
+                  style="{{ $rowBg }}{{ $rowBorder }}">
+                <td class="text-center text-muted fw-600 tabular-nums">{{ $loop->iteration }}</td>
+                <td><span class="code-pill">{{ $t->code }}</span></td>
+                <td>
+                  <div class="fw-600 fs-13" style="line-height:1.25;">{{ $t->project_name }}</div>
+                  <div class="fs-11 text-muted">{{ $t->project_code }}</div>
+                </td>
+                <td>
+                  <div class="d-flex align-items-center gap-2">
+                    <span class="tbl-entity-icon"><i class="bi bi-check2-square"></i></span>
+                    <div>
+                      <div class="fw-600" style="line-height:1.25;">{{ $t->title }}</div>
+                      <div class="fs-11 text-muted d-flex flex-wrap align-items-center gap-1 mt-1">
+                        @if($t->category_name)
+                          <span class="badge rounded-pill" style="background:{{ $t->category_color ?? '#2563EB' }};color:#fff;font-size:10px;padding:2px 7px;">{{ $t->category_name }}</span>
+                        @endif
+                        @if($delayBadge)
+                          <span class="badge rounded-pill task-tier-badge" style="{{ $delayBadge['style'] }}font-size:10px;padding:2px 7px;">{{ $delayBadge['text'] }}</span>
+                        @endif
                       </div>
                     </div>
-                  </td>
-                  <td>
-                    @if($t->assignee_name)
-                      <span class="d-inline-flex align-items-center gap-2">
-                        <span class="avatar avatar-sm" style="background:{{ $t->avatar_color ?? '#2563EB' }};width:26px;height:26px;font-size:10px;">{{ strtoupper(substr($t->assignee_name, 0, 2)) }}</span>
-                        <span class="fs-13">{{ $t->assignee_name }}</span>
-                      </span>
-                    @else
-                      <span class="text-muted fs-12">Unassigned</span>
-                    @endif
-                  </td>
-                  <td><span class="badge-soft badge-soft-{{ $prTone }}">{{ $t->priority }}</span></td>
-                  <td class="fs-13 tabular-nums">
-                    @if($t->due_date)
-                      <div>{{ \Carbon\Carbon::parse($t->due_date)->format('d-m-Y') }}</div>
-                    @else
-                      <span class="text-muted">—</span>
-                    @endif
-                    @if($t->start_date)
-                      <div class="fs-11 text-muted">Assign: {{ \Carbon\Carbon::parse($t->start_date)->format('d-m-Y') }}</div>
-                    @endif
-                  </td>
-                  <td><span class="tbl-count-chip">{{ $t->carry_forward_count }}x</span></td>
-                  <td>
-                    <form method="POST" action="{{ route('tasks.status', $t->id) }}" class="mb-0">
-                      @csrf
-                      <select name="status" class="form-select form-select-sm" style="min-width:128px;font-weight:600;" onchange="this.form.submit()">
-                        @foreach(['Backlog', 'To Do', 'In Progress', 'In Review', 'Testing', 'Completed', 'On Hold'] as $st)
-                          <option value="{{ $st }}" @selected($t->status === $st)>{{ $st }}</option>
-                        @endforeach
-                      </select>
-                    </form>
-                  </td>
-                  <td class="text-end">
-                    <div class="d-inline-flex gap-1">
-                      @if(auth()->user()->hasPermission('tasks.manage'))
-                        @if($t->status !== 'Completed')
-                          <button type="button" class="tbl-action-btn view" data-bs-toggle="modal" data-bs-target="#cfModal{{ $t->id }}" title="Carry Forward (Keep Task ID)"><i class="bi bi-arrow-repeat"></i></button>
-                        @endif
-                        <button type="button" class="tbl-action-btn edit" data-bs-toggle="modal" data-bs-target="#editTaskModal{{ $t->id }}" title="Edit Task"><i class="bi bi-pencil"></i></button>
-                        <form method="POST" action="{{ route('tasks.destroy', $t->id) }}" data-confirm="Delete task {{ $t->code }}?">
-                          @csrf @method('DELETE')
-                          <button type="submit" class="tbl-action-btn delete" title="Delete Task"><i class="bi bi-trash"></i></button>
-                        </form>
-                      @else
-                        <span class="badge-soft badge-soft-{{ $tone }}">{{ $t->status }}</span>
+                  </div>
+                </td>
+                <td>
+                  @if($t->assignee_name)
+                    <span class="d-inline-flex align-items-center gap-2">
+                      <span class="avatar avatar-sm" style="background:{{ $t->avatar_color ?? '#2563EB' }};width:26px;height:26px;font-size:10px;">{{ strtoupper(substr($t->assignee_name, 0, 2)) }}</span>
+                      <span class="fs-13">{{ $t->assignee_name }}</span>
+                    </span>
+                  @else
+                    <span class="text-muted fs-12">Unassigned</span>
+                  @endif
+                </td>
+                <td><span class="badge-soft badge-soft-{{ $prTone }}">{{ $t->priority }}</span></td>
+                <td class="fs-13 tabular-nums">
+                  @if($t->due_date)
+                    <div>{{ \Carbon\Carbon::parse($t->due_date)->format('d-m-Y') }}</div>
+                  @else
+                    <span class="text-muted">—</span>
+                  @endif
+                  @if($t->start_date)
+                    <div class="fs-11 text-muted">Assign: {{ \Carbon\Carbon::parse($t->start_date)->format('d-m-Y') }}</div>
+                  @endif
+                </td>
+                <td><span class="tbl-count-chip">{{ $t->carry_forward_count }}x</span></td>
+                <td>
+                  <form method="POST" action="{{ route('tasks.status', $t->id) }}" class="mb-0">
+                    @csrf
+                    <select name="status" class="form-select form-select-sm" style="min-width:128px;font-weight:600;" onchange="this.form.submit()">
+                      @foreach(['Backlog', 'To Do', 'In Progress', 'In Review', 'Testing', 'Completed', 'On Hold'] as $st)
+                        <option value="{{ $st }}" @selected($t->status === $st)>{{ $st }}</option>
+                      @endforeach
+                    </select>
+                  </form>
+                </td>
+                <td class="text-end">
+                  <div class="d-inline-flex gap-1">
+                    @if(auth()->user()->hasPermission('tasks.manage'))
+                      @if($t->status !== 'Completed')
+                        <button type="button" class="tbl-action-btn view" data-bs-toggle="modal" data-bs-target="#cfModal{{ $t->id }}" title="Carry Forward (Keep Task ID)"><i class="bi bi-arrow-repeat"></i></button>
                       @endif
-                    </div>
-                  </td>
-                </tr>
-              @endforeach
-            </tbody>
-          </table>
-        </div>
+                      <button type="button" class="tbl-action-btn edit" data-bs-toggle="modal" data-bs-target="#editTaskModal{{ $t->id }}" title="Edit Task"><i class="bi bi-pencil"></i></button>
+                      <form method="POST" action="{{ route('tasks.destroy', $t->id) }}" data-confirm="Delete task {{ $t->code }}?">
+                        @csrf @method('DELETE')
+                        <button type="submit" class="tbl-action-btn delete" title="Delete Task"><i class="bi bi-trash"></i></button>
+                      </form>
+                    @else
+                      <span class="badge-soft badge-soft-{{ $tone }}">{{ $t->status }}</span>
+                    @endif
+                  </div>
+                </td>
+              </tr>
+            @endforeach
+          </tbody>
+        </table>
       </div>
     </div>
 
     @if(auth()->user()->hasPermission('tasks.manage'))
-      @foreach($projTasks as $t)
+      @foreach($tasks as $t)
         <!-- Carry-Forward Modal -->
         <div class="modal fade" id="cfModal{{ $t->id }}" tabindex="-1" aria-hidden="true">
           <div class="modal-dialog modal-dialog-centered modal-sm">
@@ -333,7 +311,7 @@
         </div>
       @endforeach
     @endif
-  @empty
+  @else
     <div class="card border-0 shadow-sm">
       <div class="card-body text-center py-5">
         <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:60px;height:60px;background:var(--dyg-primary-soft);color:var(--dyg-primary);">
@@ -346,7 +324,7 @@
         @endif
       </div>
     </div>
-  @endforelse
+  @endif
 
   @if(auth()->user()->hasPermission('tasks.manage') || auth()->user()->hasPermission('tasks.view'))
   <!-- Add Task Modal -->
@@ -423,10 +401,10 @@
     if (mInput) mInput.value = mins % 60;
   });
 
-  // Clickable KPI Cards filter tasks instantly across all Project Cards
+  // Clickable KPI Cards filter tasks instantly
   (function () {
     const cards = document.querySelectorAll('#taskKpiFilterStrip .task-kpi-filter');
-    const projectCards = Array.from(document.querySelectorAll('.task-project-card'));
+    const rows = Array.from(document.querySelectorAll('tr.task-time-row'));
     const totalBadge = document.getElementById('tasksTotalBadge');
     if (!cards.length) return;
 
@@ -441,22 +419,13 @@
         card.style.boxShadow = '0 0 0 2px #2563EB';
 
         let visibleTotal = 0;
-        let visibleProjects = 0;
-        projectCards.forEach(pCard => {
-          const rows = Array.from(pCard.querySelectorAll('tr.task-time-row'));
-          let pVisible = 0;
-          rows.forEach(row => {
-            const match = targetStatus === 'all' || row.dataset.taskStatus === targetStatus;
-            row.style.display = match ? '' : 'none';
-            if (match) { pVisible++; visibleTotal++; }
-          });
-          pCard.style.display = pVisible > 0 ? '' : 'none';
-          const pCountEl = pCard.querySelector('.task-proj-count');
-          if (pCountEl) pCountEl.textContent = pVisible + ' Task(s)';
-          if (pVisible > 0) visibleProjects++;
+        rows.forEach(row => {
+          const match = targetStatus === 'all' || row.dataset.taskStatus === targetStatus;
+          row.style.display = match ? '' : 'none';
+          if (match) visibleTotal++;
         });
 
-        if (totalBadge) totalBadge.textContent = visibleTotal + ' Task(s) in ' + visibleProjects + ' Project(s)';
+        if (totalBadge) totalBadge.textContent = visibleTotal + ' Task(s)';
       });
     });
   })();
