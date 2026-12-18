@@ -112,7 +112,7 @@
   <!-- KPI Strip -->
   <div class="row g-3 mb-4">
     <div class="col-xl-3 col-sm-6">
-      <div class="kpi-card" style="cursor:pointer;" onclick="document.getElementById('portal-tab-projects-btn').click()">
+      <div class="kpi-card">
         <div class="kpi-top"><div><div class="kpi-label">Projects &amp; Tasks</div><div class="kpi-value">{{ $stats['total_projects'] }} / {{ $stats['total_tasks'] }}</div></div><div class="kpi-icon primary"><i class="bi bi-kanban"></i></div></div>
         <div class="kpi-meta">{{ $stats['active_work'] }} Active • {{ $stats['completed_work'] }} Completed</div>
       </div>
@@ -124,48 +124,26 @@
       </div>
     </div>
     <div class="col-xl-3 col-sm-6">
-      <div class="kpi-card" style="cursor:pointer;" onclick="document.getElementById('portal-tab-payments-btn').click()">
+      <div class="kpi-card">
         <div class="kpi-top"><div><div class="kpi-label">Total Received (₹)</div><div class="kpi-value text-success tabular-nums">₹{{ number_format($stats['total_paid'], 0) }}</div></div><div class="kpi-icon success"><i class="bi bi-check-circle"></i></div></div>
         <div class="kpi-meta">{{ $payments->count() }} payout(s) received</div>
       </div>
     </div>
     <div class="col-xl-3 col-sm-6">
-      <div class="kpi-card" style="cursor:pointer;" onclick="document.getElementById('portal-tab-payments-btn').click()">
+      <div class="kpi-card">
         <div class="kpi-top"><div><div class="kpi-label">Pending Balance (₹)</div><div class="kpi-value text-danger tabular-nums">₹{{ number_format($stats['total_pending'], 0) }}</div></div><div class="kpi-icon danger"><i class="bi bi-wallet2"></i></div></div>
-        <div class="kpi-meta">Outstanding receivable</div>
+        <div class="kpi-meta">Completed work receivable</div>
       </div>
     </div>
   </div>
 
-  <!-- Segmented Tabs -->
-  <div class="card border-0 shadow-sm mb-3">
-    <div class="card-body py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-      <ul class="nav frl-seg-pills mb-0" role="tablist">
-        <li class="nav-item" role="presentation">
-          <button class="nav-link active" id="portal-tab-projects-btn" data-bs-toggle="pill" data-bs-target="#portal-tab-projects" type="button" role="tab">
-            <i class="bi bi-kanban me-1"></i>My Projects ({{ $assignments->count() }})
-          </button>
-        </li>
-        <li class="nav-item" role="presentation">
-          <button class="nav-link" id="portal-tab-tasks-btn" data-bs-toggle="pill" data-bs-target="#portal-tab-tasks" type="button" role="tab">
-            <i class="bi bi-check2-square me-1"></i>My Tasks ({{ $tasks->count() }})
-          </button>
-        </li>
-        <li class="nav-item" role="presentation">
-          <button class="nav-link" id="portal-tab-payments-btn" data-bs-toggle="pill" data-bs-target="#portal-tab-payments" type="button" role="tab">
-            <i class="bi bi-receipt me-1"></i>Payment Ledger ({{ $payments->count() }})
-          </button>
-        </li>
-      </ul>
-      <span class="fs-12 text-muted fw-600">Outstanding: <strong class="{{ $stats['total_pending'] > 0 ? 'text-danger' : 'text-success' }}">₹{{ number_format($stats['total_pending'], 2) }}</strong></span>
+  <!-- Section 1: My Assigned Projects -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-transparent py-3 d-flex justify-content-between align-items-center">
+      <h6 class="fw-bold mb-0"><i class="bi bi-kanban text-primary me-2"></i>My Assigned Projects (Project Basis)</h6>
+      <span class="badge-soft badge-soft-primary">{{ $assignments->count() }} Project(s)</span>
     </div>
-  </div>
-
-  <div class="tab-content">
-    <!-- TAB 1: My Assigned Projects -->
-    <div class="tab-pane fade show active" id="portal-tab-projects" role="tabpanel">
-      <div class="card border-0 shadow-sm">
-        <div class="table-responsive">
+    <div class="table-responsive">
           <table class="table table-erp mb-0">
             <thead>
               <tr>
@@ -234,16 +212,18 @@
               @empty
                 <tr><td colspan="6" class="text-center text-muted py-5">No projects assigned to you yet.</td></tr>
               @endforelse
-            </tbody>
-          </table>
-        </div>
-      </div>
+        </tbody>
+      </table>
     </div>
+  </div>
 
-    <!-- TAB 2: My Assigned Tasks -->
-    <div class="tab-pane fade" id="portal-tab-tasks" role="tabpanel">
-      <div class="card border-0 shadow-sm">
-        <div class="table-responsive">
+  <!-- Section 2: My Assigned Tasks -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-transparent py-3 d-flex justify-content-between align-items-center">
+      <h6 class="fw-bold mb-0"><i class="bi bi-check2-square text-primary me-2"></i>My Assigned Tasks (Task Basis)</h6>
+      <span class="badge-soft badge-soft-primary">{{ $tasks->count() }} Task(s)</span>
+    </div>
+    <div class="table-responsive">
           <table class="table table-erp mb-0">
             <thead>
               <tr>
@@ -316,33 +296,18 @@
               @empty
                 <tr><td colspan="6" class="text-center text-muted py-5">No tasks assigned to you yet.</td></tr>
               @endforelse
-            </tbody>
-          </table>
-        </div>
-      </div>
+        </tbody>
+      </table>
     </div>
+  </div>
 
-    <!-- TAB 3: Payment Ledger -->
-    <div class="tab-pane fade" id="portal-tab-payments" role="tabpanel">
-      <div class="row g-3 mb-3">
-        <div class="col-md-4">
-          <div class="card border-0 shadow-sm h-100"><div class="card-body py-3"><div class="fs-11 text-muted text-uppercase fw-700">Total Agreed</div><div class="fs-4 fw-bold tabular-nums mt-1">₹{{ number_format($stats['total_agreed'], 2) }}</div></div></div>
-        </div>
-        <div class="col-md-4">
-          <div class="card border-0 shadow-sm h-100"><div class="card-body py-3"><div class="fs-11 text-muted text-uppercase fw-700">Total Received</div><div class="fs-4 fw-bold text-success tabular-nums mt-1">₹{{ number_format($stats['total_paid'], 2) }}</div></div></div>
-        </div>
-        <div class="col-md-4">
-          <div class="card border-0 shadow-sm h-100" style="{{ $stats['total_pending'] > 0 ? 'border-left:4px solid #DC2626 !important;' : 'border-left:4px solid #16A34A !important;' }}">
-            <div class="card-body py-3">
-              <div class="fs-11 text-muted text-uppercase fw-700">Total Outstanding (Pending)</div>
-              <div class="fs-4 fw-bold {{ $stats['total_pending'] > 0 ? 'text-danger' : 'text-success' }} tabular-nums mt-1">₹{{ number_format($stats['total_pending'], 2) }}</div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="card border-0 shadow-sm">
-        <div class="table-responsive">
+  <!-- Section 3: Payment Ledger -->
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-transparent py-3 d-flex justify-content-between align-items-center">
+      <h6 class="fw-bold mb-0"><i class="bi bi-receipt text-success me-2"></i>Payment Ledger</h6>
+      <span class="fs-12 text-muted fw-600">Completed Outstanding: <strong class="{{ $stats['total_pending'] > 0 ? 'text-danger' : 'text-success' }}">₹{{ number_format($stats['total_pending'], 2) }}</strong></span>
+    </div>
+    <div class="table-responsive">
           <table class="table table-erp mb-0">
             <thead>
               <tr>
@@ -377,10 +342,8 @@
                 <td colspan="5" class="text-end fw-bold">Total Outstanding (Pending):</td>
                 <td class="text-end fw-bold {{ $stats['total_pending'] > 0 ? 'text-danger' : 'text-success' }} tabular-nums">₹{{ number_format($stats['total_pending'], 2) }}</td>
               </tr>
-            </tfoot>
-          </table>
-        </div>
-      </div>
+        </tfoot>
+      </table>
     </div>
   </div>
 @endsection
