@@ -247,6 +247,34 @@ class ErpModuleController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    public function savePushSubscription(Request $request)
+    {
+        $data = $request->validate([
+            'endpoint' => 'required|url|max:2000',
+            'keys.p256dh' => 'nullable|string',
+            'keys.auth' => 'nullable|string',
+            'contentEncoding' => 'nullable|string|max:30',
+        ]);
+
+        $hash = hash('sha256', $data['endpoint']);
+        $now = now();
+
+        DB::table('push_subscriptions')->updateOrInsert(
+            ['endpoint_hash' => $hash],
+            [
+                'user_id' => Auth::id(),
+                'endpoint' => $data['endpoint'],
+                'p256dh' => $data['keys']['p256dh'] ?? null,
+                'auth' => $data['keys']['auth'] ?? null,
+                'content_encoding' => $data['contentEncoding'] ?? 'aes128gcm',
+                'updated_at' => $now,
+                'created_at' => $now,
+            ]
+        );
+
+        return response()->json(['ok' => true]);
+    }
+
     public function settings()
     {
         $settings = DB::table('settings')->get();

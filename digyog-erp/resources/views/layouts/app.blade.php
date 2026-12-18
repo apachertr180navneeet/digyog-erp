@@ -6,6 +6,8 @@
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>@yield('title', 'Dashboard') — Digyog ERP</title>
   <link rel="icon" type="image/webp" href="{{ asset('assets/images/logo.webp') }}">
+  <link rel="manifest" href="{{ asset('manifest.json') }}">
+  <meta name="theme-color" content="#2563EB">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -269,11 +271,54 @@
         }
       });
 
-      // System / OS Desktop Notification (Windows/Mac Browser Popup)
+      // System / OS Desktop Notification + Background Service Worker Web Push
       const desktopBtn = document.getElementById('enableDesktopNotifBtn');
+      const vapidPublicKey = @json(\App\Support\Notify::vapidKeys()['publicKey'] ?? '');
+      const subscribeUrl = @json(route('push.subscribe'));
+      const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+      function urlBase64ToUint8Array(base64String) {
+        const padding = '='.repeat((4 - base64String.length % 4) % 4);
+        const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+        const rawData = window.atob(base64);
+        const outputArray = new Uint8Array(rawData.length);
+        for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+        return outputArray;
+      }
+
+      async function registerPushWorker() {
+        if (!('serviceWorker' in navigator) || !('PushManager' in window) || !vapidPublicKey) return;
+        if (!('Notification' in window) || Notification.permission !== 'granted') return;
+        try {
+          const reg = await navigator.serviceWorker.register('/sw.js');
+          await navigator.serviceWorker.ready;
+          let sub = await reg.pushManager.getSubscription();
+          if (!sub) {
+            sub = await reg.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: urlBase64ToUint8Array(vapidPublicKey)
+            });
+          }
+          const subJson = sub.toJSON();
+          subJson.contentEncoding = (PushManager.supportedContentEncodings || ['aes128gcm'])[0];
+          await fetch(subscribeUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+              'X-CSRF-TOKEN': csrfToken
+            },
+            body: JSON.stringify(subJson)
+          });
+        } catch (e) {}
+      }
+
       function syncDesktopBtn() {
         if (!('Notification' in window) || !desktopBtn) return;
         desktopBtn.classList.toggle('d-none', Notification.permission !== 'default');
+        if (Notification.permission === 'granted') {
+          registerPushWorker();
+        }
       }
       function requestDesktopPerm() {
         if (!('Notification' in window) || Notification.permission !== 'default') return;

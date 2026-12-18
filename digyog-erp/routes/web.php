@@ -155,6 +155,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/notifications', [ErpModuleController::class, 'notifications'])->name('notifications.index');
     Route::get('/notifications/poll', [ErpModuleController::class, 'pollNotifications'])->name('notifications.poll');
     Route::post('/notifications/mark-read', [ErpModuleController::class, 'markNotificationsRead'])->name('notifications.mark-read');
+    Route::post('/push/subscribe', [ErpModuleController::class, 'savePushSubscription'])->name('push.subscribe');
 
     // Roles & Permissions (RBAC)
     Route::middleware('permission:roles.manage')->group(function () {
