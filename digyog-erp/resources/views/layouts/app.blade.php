@@ -134,6 +134,9 @@
           </div>
         </div>
         <div class="topbar-right">
+          <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-2 py-1 fs-11 fw-600 d-none" id="enableDesktopNotifBtn" title="Enable Windows/System Popup Alerts">
+            <i class="bi bi-bell-fill me-1"></i>Enable System Alerts
+          </button>
           <button class="topbar-icon-btn" id="themeToggleBtn" type="button" title="Toggle Light/Dark Mode"><i class="bi bi-moon-stars"></i></button>
           <a href="{{ route('notifications.index') }}" class="topbar-icon-btn" id="topbarNotifBell" title="Notifications">
             <i class="bi bi-bell"></i>
@@ -266,7 +269,40 @@
         }
       });
 
-      // Live notification polling every 10 seconds with sound + toast
+      // System / OS Desktop Notification (Windows/Mac Browser Popup)
+      const desktopBtn = document.getElementById('enableDesktopNotifBtn');
+      function syncDesktopBtn() {
+        if (!('Notification' in window) || !desktopBtn) return;
+        desktopBtn.classList.toggle('d-none', Notification.permission !== 'default');
+      }
+      function requestDesktopPerm() {
+        if (!('Notification' in window) || Notification.permission !== 'default') return;
+        Notification.requestPermission().then(syncDesktopBtn).catch(() => {});
+      }
+      syncDesktopBtn();
+      desktopBtn?.addEventListener('click', requestDesktopPerm);
+      document.addEventListener('click', function oncePerm() {
+        requestDesktopPerm();
+        document.removeEventListener('click', oncePerm);
+      }, { once: true });
+
+      function showSystemPopup(newest) {
+        if (!('Notification' in window) || Notification.permission !== 'granted') return;
+        try {
+          const n = new Notification(newest.title || 'Digyog ERP', {
+            body: newest.message || 'You have a new update.',
+            icon: @json(asset('assets/images/logo.webp')),
+            tag: 'dyg-notif-' + newest.id
+          });
+          n.onclick = function () {
+            window.focus();
+            if (newest.link_url) window.location.href = newest.link_url;
+            n.close();
+          };
+        } catch (e) {}
+      }
+
+      // Live notification polling every 10 seconds with sound + toast + system popup
       const storageKey = 'dyg_last_notif_id_{{ auth()->id() }}';
       const badge = document.getElementById('topbarNotifBadge');
       const pollUrl = @json(route('notifications.poll'));
@@ -288,6 +324,7 @@
             } else if (newest.id > lastSeen) {
               localStorage.setItem(storageKey, String(newest.id));
               window.playNotifChime('notify');
+              showSystemPopup(newest);
               if (typeof window.swalToast === 'function') {
                 window.swalToast('info', newest.message || newest.title, newest.title);
               }
