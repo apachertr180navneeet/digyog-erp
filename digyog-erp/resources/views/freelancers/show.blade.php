@@ -137,7 +137,7 @@
   <!-- Summary KPIs -->
   <div class="row g-3 mb-4">
     <div class="col-xl-3 col-sm-6">
-      <div class="kpi-card" style="cursor:pointer;" onclick="document.getElementById('show-tab-projects-btn').click()">
+      <div class="kpi-card">
         <div class="kpi-top"><div><div class="kpi-label">Projects / Tasks</div><div class="kpi-value">{{ $assignments->count() }} / {{ $tasks->count() }}</div></div><div class="kpi-icon primary"><i class="bi bi-kanban"></i></div></div>
         <div class="kpi-meta">{{ $assignments->count() }} Project(s) • {{ $tasks->count() }} Task(s)</div>
       </div>
@@ -149,7 +149,7 @@
       </div>
     </div>
     <div class="col-xl-3 col-sm-6">
-      <div class="kpi-card" style="cursor:pointer;" onclick="document.getElementById('show-tab-payments-btn').click()">
+      <div class="kpi-card">
         <div class="kpi-top"><div><div class="kpi-label">Total Paid (₹)</div><div class="kpi-value text-success tabular-nums">₹{{ number_format($totalPaid, 0) }}</div></div><div class="kpi-icon success"><i class="bi bi-check-circle"></i></div></div>
         <div class="kpi-meta">{{ $payments->count() }} transaction(s) recorded</div>
       </div>
@@ -157,42 +157,20 @@
     <div class="col-xl-3 col-sm-6">
       <div class="kpi-card">
         <div class="kpi-top"><div><div class="kpi-label">Pending Balance (₹)</div><div class="kpi-value text-danger tabular-nums">₹{{ number_format($totalPending, 0) }}</div></div><div class="kpi-icon danger"><i class="bi bi-wallet2"></i></div></div>
-        <div class="kpi-meta">Balance payable</div>
+        <div class="kpi-meta">Completed work payable</div>
       </div>
     </div>
   </div>
 
-  <!-- Segmented Tabs -->
-  <div class="card border-0 shadow-sm mb-3">
-    <div class="card-body py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-      <ul class="nav frl-seg-pills mb-0" role="tablist">
-        <li class="nav-item" role="presentation">
-          <button class="nav-link active" id="show-tab-projects-btn" data-bs-toggle="pill" data-bs-target="#show-tab-projects" type="button" role="tab">
-            <i class="bi bi-kanban me-1"></i>Project Basis ({{ $assignments->count() }})
-          </button>
-        </li>
-        <li class="nav-item" role="presentation">
-          <button class="nav-link" id="show-tab-tasks-btn" data-bs-toggle="pill" data-bs-target="#show-tab-tasks" type="button" role="tab">
-            <i class="bi bi-check2-square me-1"></i>Task Basis ({{ $tasks->count() }})
-          </button>
-        </li>
-        <li class="nav-item" role="presentation">
-          <button class="nav-link" id="show-tab-payments-btn" data-bs-toggle="pill" data-bs-target="#show-tab-payments" type="button" role="tab">
-            <i class="bi bi-receipt me-1"></i>Payment Ledger ({{ $payments->count() }})
-          </button>
-        </li>
-      </ul>
-      <span class="fs-12 text-muted fw-600">Overall Settlement: <strong class="text-primary">{{ $paidPct }}%</strong></span>
+  <!-- Section 1: Project Basis -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-transparent py-3 d-flex justify-content-between align-items-center">
+      <h6 class="fw-bold mb-0"><i class="bi bi-kanban text-primary me-2"></i>Project-Basis Assignments</h6>
+      <span class="badge-soft badge-soft-primary">{{ $assignments->count() }} Project(s)</span>
     </div>
-  </div>
-
-  <div class="tab-content">
-    <!-- TAB 1: Project Basis -->
-    <div class="tab-pane fade show active" id="show-tab-projects" role="tabpanel">
-      <div class="card border-0 shadow-sm">
-        <div class="table-responsive">
-          <table class="table table-erp mb-0">
-            <thead>
+    <div class="table-responsive">
+      <table class="table table-erp mb-0">
+        <thead>
               <tr>
                 <th>Project</th>
                 <th>Role / Deliverable</th>
@@ -252,18 +230,20 @@
               @empty
                 <tr><td colspan="7" class="text-center text-muted py-5">No project-basis assignments yet.</td></tr>
               @endforelse
-            </tbody>
-          </table>
-        </div>
-      </div>
+        </tbody>
+      </table>
     </div>
+  </div>
 
-    <!-- TAB 2: Task Basis -->
-    <div class="tab-pane fade" id="show-tab-tasks" role="tabpanel">
-      <div class="card border-0 shadow-sm">
-        <div class="table-responsive">
-          <table class="table table-erp mb-0">
-            <thead>
+  <!-- Section 2: Task Basis -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-transparent py-3 d-flex justify-content-between align-items-center">
+      <h6 class="fw-bold mb-0"><i class="bi bi-check2-square text-primary me-2"></i>Task-Basis Assignments</h6>
+      <span class="badge-soft badge-soft-primary">{{ $tasks->count() }} Task(s)</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-erp mb-0">
+        <thead>
               <tr>
                 <th>Task</th>
                 <th>Project</th>
@@ -326,14 +306,13 @@
               @empty
                 <tr><td colspan="7" class="text-center text-muted py-5">No task-basis assignments yet.</td></tr>
               @endforelse
-            </tbody>
-          </table>
-        </div>
-      </div>
+        </tbody>
+      </table>
     </div>
+  </div>
 
-    <!-- TAB 3: Payment Ledger -->
-    <div class="tab-pane fade" id="show-tab-payments" role="tabpanel">
+  <!-- Section 3: Payment Ledger -->
+  <div class="mb-4">
       @php
         $projAgreed = (float) $assignments->sum('agreed_amount');
         $taskAgreed = (float) $tasks->sum('agreed_amount');
@@ -466,11 +445,10 @@
                 <td colspan="6" class="text-end fw-bold">Total Outstanding (Pending):</td>
                 <td class="text-end fw-bold {{ $totalPending > 0 ? 'text-danger' : 'text-success' }} tabular-nums">₹{{ number_format($totalPending, 2) }}</td>
               </tr>
-            </tfoot>
-          </table>
-        </div>
-      </div>
+        </tfoot>
+      </table>
     </div>
+  </div>
   </div>
 
   <!-- Modals -->

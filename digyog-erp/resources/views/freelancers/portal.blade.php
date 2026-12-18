@@ -153,6 +153,7 @@
                 <th>Payment Progress</th>
                 <th>Pay Status</th>
                 <th>Work Status</th>
+                <th class="text-end">Details</th>
               </tr>
             </thead>
             <tbody>
@@ -208,9 +209,14 @@
                       </select>
                     </form>
                   </td>
+                  <td class="text-end">
+                    <button type="button" class="tbl-action-btn view" data-bs-toggle="modal" data-bs-target="#portalProjModal{{ $a->id }}" title="View Details">
+                      <i class="bi bi-eye"></i>
+                    </button>
+                  </td>
                 </tr>
               @empty
-                <tr><td colspan="6" class="text-center text-muted py-5">No projects assigned to you yet.</td></tr>
+                <tr><td colspan="7" class="text-center text-muted py-5">No projects assigned to you yet.</td></tr>
               @endforelse
         </tbody>
       </table>
@@ -233,6 +239,7 @@
                 <th>Payment Progress</th>
                 <th>Pay Status</th>
                 <th>Work Status</th>
+                <th class="text-end">Details</th>
               </tr>
             </thead>
             <tbody>
@@ -255,7 +262,7 @@
                   <td>
                     <div class="fw-600">{{ $t->task_title }}</div>
                     @if(!empty($t->description))
-                      <div class="fs-12 text-muted mt-1">{{ $t->description }}</div>
+                      <div class="fs-11 text-muted mt-1">{{ \Illuminate\Support\Str::limit($t->description, 75) }}</div>
                     @endif
                     <div class="fs-11 text-muted d-flex flex-wrap align-items-center gap-1 mt-1">
                       <span class="code-pill" style="font-size:10px;padding:1px 6px;">{{ $t->task_code }}</span>
@@ -292,9 +299,14 @@
                       </select>
                     </form>
                   </td>
+                  <td class="text-end">
+                    <button type="button" class="tbl-action-btn view" data-bs-toggle="modal" data-bs-target="#portalTaskModal{{ $t->id }}" title="View Task Details">
+                      <i class="bi bi-eye"></i>
+                    </button>
+                  </td>
                 </tr>
               @empty
-                <tr><td colspan="6" class="text-center text-muted py-5">No tasks assigned to you yet.</td></tr>
+                <tr><td colspan="7" class="text-center text-muted py-5">No tasks assigned to you yet.</td></tr>
               @endforelse
         </tbody>
       </table>
@@ -346,6 +358,98 @@
       </table>
     </div>
   </div>
+
+  <!-- Project Detail Modals -->
+  @foreach($assignments as $a)
+    @php
+      $pDue = max(0, (float) $a->agreed_amount - (float) $a->paid_amount);
+      $scopeHtml = nl2br(preg_replace('~(https?://[^\s<]+)~i', '<a href="$1" target="_blank" rel="noopener noreferrer" class="text-primary text-break">$1</a>', e($a->scope_notes ?: 'No additional scope notes provided.')));
+    @endphp
+    <div class="modal fade" id="portalProjModal{{ $a->id }}" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h6 class="modal-title fw-bold">
+              <span class="code-pill me-2">{{ $a->project_code }}</span>{{ $a->project_name }}
+            </h6>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body d-flex flex-column gap-3">
+            <div class="row g-2 fs-13">
+              <div class="col-md-4"><span class="text-muted">Role:</span> <strong>{{ $a->role_title ?: 'Freelance Deliverable' }}</strong></div>
+              <div class="col-md-4"><span class="text-muted">Due Date:</span> <strong>{{ $a->due_date ? \Carbon\Carbon::parse($a->due_date)->format('d-m-Y') : '—' }}</strong></div>
+              <div class="col-md-4"><span class="text-muted">Work Status:</span> <strong>{{ $a->work_status }}</strong></div>
+              <div class="col-md-4"><span class="text-muted">Agreed:</span> <strong class="tabular-nums">₹{{ number_format((float) $a->agreed_amount, 2) }}</strong></div>
+              <div class="col-md-4"><span class="text-muted">Paid:</span> <strong class="text-success tabular-nums">₹{{ number_format((float) $a->paid_amount, 2) }}</strong></div>
+              <div class="col-md-4"><span class="text-muted">Due:</span> <strong class="text-danger tabular-nums">₹{{ number_format($pDue, 2) }}</strong></div>
+            </div>
+            <div class="p-3 rounded bg-light fs-13">
+              <div class="fw-600 mb-1">Scope &amp; Instructions</div>
+              <div>{!! $scopeHtml !!}</div>
+            </div>
+            <div>
+              <div class="fw-600 fs-13 mb-2">Drive / Reference Links</div>
+              <div class="d-flex flex-wrap gap-2">
+                @include('freelancers.partials.drive-links-badges', ['item' => $a])
+                @if(empty($a->drive_links) && empty($a->drive_link))
+                  <span class="text-muted fs-12">No drive links attached.</span>
+                @endif
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  @endforeach
+
+  <!-- Task Detail Modals -->
+  @foreach($tasks as $t)
+    @php
+      $tDue = max(0, (float) $t->agreed_amount - (float) $t->paid_amount);
+      $descHtml = nl2br(preg_replace('~(https?://[^\s<]+)~i', '<a href="$1" target="_blank" rel="noopener noreferrer" class="text-primary text-break">$1</a>', e($t->description ?: 'No additional task instructions provided.')));
+    @endphp
+    <div class="modal fade" id="portalTaskModal{{ $t->id }}" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h6 class="modal-title fw-bold">
+              <span class="code-pill me-2">{{ $t->task_code }}</span>{{ $t->task_title }}
+            </h6>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body d-flex flex-column gap-3">
+            <div class="row g-2 fs-13">
+              <div class="col-md-4"><span class="text-muted">Project:</span> <strong>{{ $t->project_name ?: 'Standalone Task' }}</strong></div>
+              <div class="col-md-4"><span class="text-muted">Priority:</span> <strong>{{ $t->priority }}</strong></div>
+              <div class="col-md-4"><span class="text-muted">Qty:</span> <strong>{{ $t->qty ?? 1 }}</strong></div>
+              <div class="col-md-4"><span class="text-muted">Due Date:</span> <strong>{{ $t->due_date ? \Carbon\Carbon::parse($t->due_date)->format('d-m-Y') : '—' }}</strong></div>
+              <div class="col-md-4"><span class="text-muted">Agreed:</span> <strong class="tabular-nums">₹{{ number_format((float) $t->agreed_amount, 2) }}</strong></div>
+              <div class="col-md-4"><span class="text-muted">Paid / Due:</span> <strong class="text-success tabular-nums">₹{{ number_format((float) $t->paid_amount, 0) }}</strong> / <strong class="text-danger tabular-nums">₹{{ number_format($tDue, 0) }}</strong></div>
+            </div>
+            <div class="p-3 rounded bg-light fs-13">
+              <div class="fw-600 mb-1">Task Details &amp; Instructions</div>
+              <div>{!! $descHtml !!}</div>
+            </div>
+            <div>
+              <div class="fw-600 fs-13 mb-2">Drive / Reference Links</div>
+              <div class="d-flex flex-wrap gap-2">
+                @include('freelancers.partials.drive-links-badges', ['item' => $t])
+                @if(empty($t->drive_links))
+                  <span class="text-muted fs-12">No drive links attached.</span>
+                @endif
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  @endforeach
 @endsection
 
 @push('scripts')
