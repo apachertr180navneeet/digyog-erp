@@ -342,42 +342,28 @@
 
       function showSystemPopup(newest) {
         if (!('Notification' in window) || Notification.permission !== 'granted') return;
+        const title = newest.title || 'Digyog ERP';
+        const opts = {
+          body: newest.message || 'You have a new update.',
+          icon: @json(asset('assets/images/logo.webp')),
+          tag: 'dyg-notif-' + newest.id
+        };
         try {
-          if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.getRegistration('/sw.js').then(function (reg) {
-              if (reg && reg.showNotification) {
-                reg.showNotification(newest.title || 'Digyog ERP', {
-                  body: newest.message || 'You have a new update.',
-                  icon: @json(asset('assets/images/logo.webp')),
-                  tag: 'dyg-notif-' + newest.id,
-                  data: { url: newest.link_url || '/notifications' }
-                }).catch(function () {});
-                return;
-              }
-              const n = new Notification(newest.title || 'Digyog ERP', {
-                body: newest.message || 'You have a new update.',
-                icon: @json(asset('assets/images/logo.webp')),
-                tag: 'dyg-notif-' + newest.id
-              });
-              n.onclick = function () {
-                window.focus();
-                if (newest.link_url) window.location.href = newest.link_url;
-                n.close();
-              };
-            }).catch(function () {});
-            return;
-          }
-          const n = new Notification(newest.title || 'Digyog ERP', {
-            body: newest.message || 'You have a new update.',
-            icon: @json(asset('assets/images/logo.webp')),
-            tag: 'dyg-notif-' + newest.id
-          });
+          const n = new Notification(title, opts);
           n.onclick = function () {
             window.focus();
             if (newest.link_url) window.location.href = newest.link_url;
             n.close();
           };
-        } catch (e) {}
+        } catch (err) {
+          if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.ready.then(function (reg) {
+              if (reg && reg.showNotification) {
+                reg.showNotification(title, Object.assign({}, opts, { data: { url: newest.link_url || '/notifications' } })).catch(function () {});
+              }
+            }).catch(function () {});
+          }
+        }
       }
 
       // Live notification polling every 10 seconds with sound + toast + system popup
