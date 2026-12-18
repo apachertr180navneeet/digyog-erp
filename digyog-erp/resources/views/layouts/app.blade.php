@@ -123,7 +123,7 @@
 
     <!-- Main Area -->
     <div class="erp-main">
-      @php $unreadCount = \Illuminate\Support\Facades\DB::table('app_notifications')->where('is_read', false)->count(); @endphp
+      @php $unreadCount = \Illuminate\Support\Facades\DB::table('app_notifications')->where('user_id', auth()->id())->where('is_read', false)->count(); @endphp
       <header class="erp-topbar">
         <div class="topbar-left">
           <button class="topbar-icon-btn" id="sidebarToggleBtn" type="button" title="Toggle Sidebar"><i class="bi bi-layout-sidebar-inset"></i></button>
@@ -135,11 +135,9 @@
         </div>
         <div class="topbar-right">
           <button class="topbar-icon-btn" id="themeToggleBtn" type="button" title="Toggle Light/Dark Mode"><i class="bi bi-moon-stars"></i></button>
-          <a href="{{ route('notifications.index') }}" class="topbar-icon-btn" title="Notifications">
+          <a href="{{ route('notifications.index') }}" class="topbar-icon-btn" id="topbarNotifBell" title="Notifications">
             <i class="bi bi-bell"></i>
-            @if($unreadCount > 0)
-              <span class="topbar-badge">{{ $unreadCount }}</span>
-            @endif
+            <span class="topbar-badge {{ $unreadCount > 0 ? '' : 'd-none' }}" id="topbarNotifBadge">{{ $unreadCount }}</span>
           </a>
           <span class="topbar-divider d-none d-sm-inline-block"></span>
           <div class="dropdown">
@@ -233,5 +231,74 @@
   </script>
   @endif
   @stack('scripts')
+  <script>
+    (function () {
+      let audioCtx = null;
+      window.playNotifChime = function (type) {
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          if (!audioCtx) audioCtx = new Ctx();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+
+          const notes = type === 'status' ? [659.25, 880] : [783.99, 1046.5, 1318.5];
+          const now = audioCtx.currentTime;
+          notes.forEach((freq, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+            gain.gain.setValueAtTime(0.001, now + idx * 0.09);
+            gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.09 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.24);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now + idx * 0.09);
+            osc.stop(now + idx * 0.09 + 0.25);
+          });
+        } catch (e) {}
+      };
+
+      // Play chime when user changes any Task / Project status dropdown
+      document.addEventListener('change', function (e) {
+        if (e.target.matches('select[name="status"], select[name="work_status"]')) {
+          window.playNotifChime('status');
+        }
+      });
+
+      // Live notification polling every 10 seconds with sound + toast
+      const storageKey = 'dyg_last_notif_id_{{ auth()->id() }}';
+      const badge = document.getElementById('topbarNotifBadge');
+      const pollUrl = @json(route('notifications.poll'));
+
+      async function checkNotifications() {
+        try {
+          const res = await fetch(pollUrl, { headers: { 'Accept': 'application/json' } });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (badge) {
+            badge.textContent = data.unread_count;
+            badge.classList.toggle('d-none', !data.unread_count || data.unread_count <= 0);
+          }
+          if (Array.isArray(data.latest) && data.latest.length > 0) {
+            const newest = data.latest[0];
+            const lastSeen = parseInt(localStorage.getItem(storageKey) || '0', 10);
+            if (!lastSeen) {
+              localStorage.setItem(storageKey, String(newest.id));
+            } else if (newest.id > lastSeen) {
+              localStorage.setItem(storageKey, String(newest.id));
+              window.playNotifChime('notify');
+              if (typeof window.swalToast === 'function') {
+                window.swalToast('info', newest.message || newest.title, newest.title);
+              }
+            }
+          }
+        } catch (e) {}
+      }
+
+      setTimeout(checkNotifications, 2000);
+      setInterval(checkNotifications, 10000);
+    })();
+  </script>
 </body>
 </html>

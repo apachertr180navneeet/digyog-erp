@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\CodeGenerator;
+use App\Support\Notify;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -229,6 +230,19 @@ class TaskController extends Controller
         $taskId = DB::table('tasks')->insertGetId($data);
         self::syncProjectProgress((int) $data['project_id']);
 
+        if (!empty($data['assignee_id'])) {
+            $empUid = DB::table('employees')->where('id', $data['assignee_id'])->value('user_id');
+            if ($empUid && (int) $empUid !== (int) Auth::id()) {
+                Notify::user(
+                    (int) $empUid,
+                    'Task Assigned',
+                    "New Task Assigned: {$data['code']} — {$data['title']}",
+                    'Priority: ' . $data['priority'] . (!empty($data['due_date']) ? ' • Due: ' . Carbon::parse($data['due_date'])->format('d-m-Y') : ''),
+                    route('tasks.index')
+                );
+            }
+        }
+
         return back()->with('success', 'Task created! Project progress updated automatically.');
     }
 
@@ -260,6 +274,19 @@ class TaskController extends Controller
             self::syncProjectProgress((int) $data['project_id']);
         }
 
+        if (!empty($data['assignee_id']) && (int) $data['assignee_id'] !== (int) $oldTask->assignee_id) {
+            $empUid = DB::table('employees')->where('id', $data['assignee_id'])->value('user_id');
+            if ($empUid && (int) $empUid !== (int) Auth::id()) {
+                Notify::user(
+                    (int) $empUid,
+                    'Task Assigned',
+                    "Task Assigned: {$data['code']} — {$data['title']}",
+                    'Priority: ' . $data['priority'],
+                    route('tasks.index')
+                );
+            }
+        }
+
         return back()->with('success', 'Task updated! Timer & project progress synced.');
     }
 
@@ -282,6 +309,27 @@ class TaskController extends Controller
 
         DB::table('tasks')->where('id', $id)->update(['status' => $status, 'updated_at' => now()]);
         self::syncProjectProgress((int) $task->project_id);
+
+        $actorName = Auth::user()->name ?? 'User';
+        Notify::admins(
+            'Task Status',
+            "Task {$task->code} → {$status}",
+            "{$actorName} changed status of \"{$task->title}\" to {$status}.",
+            route('tasks.index'),
+            (int) Auth::id()
+        );
+        if ($task->assignee_id) {
+            $empUid = DB::table('employees')->where('id', $task->assignee_id)->value('user_id');
+            if ($empUid && (int) $empUid !== (int) Auth::id()) {
+                Notify::user(
+                    (int) $empUid,
+                    'Task Status',
+                    "Task {$task->code} → {$status}",
+                    "{$actorName} updated status of \"{$task->title}\" to {$status}.",
+                    route('tasks.index')
+                );
+            }
+        }
 
         if ($request->expectsJson()) {
             $pct = DB::table('projects')->where('id', $task->project_id)->value('progress_percent');

@@ -202,8 +202,49 @@ class ErpModuleController extends Controller
 
     public function notifications()
     {
-        $notifications = DB::table('app_notifications')->orderByDesc('id')->get();
+        $notifications = DB::table('app_notifications')
+            ->where('user_id', Auth::id())
+            ->orderByDesc('id')
+            ->limit(100)
+            ->get();
+
+        DB::table('app_notifications')
+            ->where('user_id', Auth::id())
+            ->where('is_read', false)
+            ->update(['is_read' => true, 'updated_at' => now()]);
+
         return view('modules.notifications', compact('notifications'));
+    }
+
+    public function pollNotifications()
+    {
+        $uid = Auth::id();
+        $unread = DB::table('app_notifications')
+            ->where('user_id', $uid)
+            ->where('is_read', false)
+            ->count();
+
+        $latest = DB::table('app_notifications')
+            ->where('user_id', $uid)
+            ->where('is_read', false)
+            ->orderByDesc('id')
+            ->limit(5)
+            ->get(['id', 'category', 'title', 'message', 'link_url', 'created_at']);
+
+        return response()->json([
+            'unread_count' => $unread,
+            'latest' => $latest,
+        ]);
+    }
+
+    public function markNotificationsRead()
+    {
+        DB::table('app_notifications')
+            ->where('user_id', Auth::id())
+            ->where('is_read', false)
+            ->update(['is_read' => true, 'updated_at' => now()]);
+
+        return response()->json(['ok' => true]);
     }
 
     public function settings()

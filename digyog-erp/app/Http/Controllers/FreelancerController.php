@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\CodeGenerator;
+use App\Support\Notify;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -411,6 +412,15 @@ class FreelancerController extends Controller
             'updated_at' => now(),
         ]);
 
+        $frlUid = DB::table('freelancers')->where('id', $data['freelancer_id'])->value('user_id');
+        Notify::user(
+            $frlUid ? (int) $frlUid : null,
+            'Freelance Project',
+            "New Project Assigned: {$data['project_code']} — {$data['project_name']}",
+            'Agreed Payment: ₹' . number_format((float) $data['agreed_amount'], 0),
+            route('freelancer.portal')
+        );
+
         return back()->with('success', 'Freelance project assigned with payment details!');
     }
 
@@ -638,6 +648,15 @@ class FreelancerController extends Controller
             'updated_at' => now(),
         ]);
 
+        $frlUid = DB::table('freelancers')->where('id', $data['freelancer_id'])->value('user_id');
+        Notify::user(
+            $frlUid ? (int) $frlUid : null,
+            'Freelance Task',
+            "New Task Assigned: {$data['task_code']} — {$data['task_title']}",
+            'Task Payment: ₹' . number_format((float) $data['agreed_amount'], 0) . ' • Priority: ' . $data['priority'],
+            route('freelancer.portal')
+        );
+
         return back()->with('success', 'Task assigned to freelancer with task-basis payment!');
     }
 
@@ -756,6 +775,15 @@ class FreelancerController extends Controller
             'updated_at' => now(),
         ]);
 
+        $fName = trim($freelancer->first_name . ' ' . ($freelancer->last_name ?? ''));
+        Notify::admins(
+            'Freelance Status',
+            "Task {$task->task_code} → {$data['work_status']}",
+            "{$fName} updated task \"{$task->task_title}\" to {$data['work_status']}.",
+            route('freelancers.show', $freelancer->id),
+            (int) auth()->id()
+        );
+
         return back()->with('success', 'Task status updated to ' . $data['work_status'] . '.');
     }
 
@@ -775,6 +803,15 @@ class FreelancerController extends Controller
             'work_status' => $data['work_status'],
             'updated_at' => now(),
         ]);
+
+        $fName = trim($freelancer->first_name . ' ' . ($freelancer->last_name ?? ''));
+        Notify::admins(
+            'Freelance Status',
+            "Project {$assignment->project_code} → {$data['work_status']}",
+            "{$fName} updated project \"{$assignment->project_name}\" to {$data['work_status']}.",
+            route('freelancers.show', $freelancer->id),
+            (int) auth()->id()
+        );
 
         return back()->with('success', 'Work status updated to ' . $data['work_status'] . '.');
     }

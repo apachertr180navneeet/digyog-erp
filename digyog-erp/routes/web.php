@@ -152,7 +152,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/performance/weights', [ErpModuleController::class, 'updateWeights'])->middleware('permission:settings.manage')->name('performance.weights');
     Route::get('/calendar', [ErpModuleController::class, 'calendar'])->middleware('permission:calendar.view')->name('calendar.index');
     Route::get('/reports', [ErpModuleController::class, 'reports'])->middleware('permission:reports.view')->name('reports.index');
-    Route::get('/notifications', [ErpModuleController::class, 'notifications'])->middleware('permission:notifications.view')->name('notifications.index');
+    Route::get('/notifications', [ErpModuleController::class, 'notifications'])->name('notifications.index');
+    Route::get('/notifications/poll', [ErpModuleController::class, 'pollNotifications'])->name('notifications.poll');
+    Route::post('/notifications/mark-read', [ErpModuleController::class, 'markNotificationsRead'])->name('notifications.mark-read');
 
     // Roles & Permissions (RBAC)
     Route::middleware('permission:roles.manage')->group(function () {
