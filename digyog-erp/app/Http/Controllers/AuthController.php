@@ -47,6 +47,13 @@ class AuthController extends Controller
                 return back()->withErrors(['email' => 'Your freelancer account is deactivated. Please contact Admin.'])->onlyInput('email');
             }
 
+            if ($geoErr = $this->checkGeoLocationAccess($request, $user)) {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+                return back()->withErrors(['email' => $geoErr])->onlyInput('email');
+            }
+
             $request->session()->regenerate();
             DB::table('users')->where('id', $user->id)->update(['last_login_at' => now()]);
             DB::table('audit_logs')->insert([
@@ -78,6 +85,13 @@ class AuthController extends Controller
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
                 return back()->withErrors(['email' => 'Your account is deactivated. Please contact Admin.'])->onlyInput('email');
+            }
+
+            if ($geoErr = $this->checkGeoLocationAccess($request, $user)) {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+                return back()->withErrors(['email' => $geoErr])->onlyInput('email');
             }
 
             $request->session()->regenerate();
@@ -124,5 +138,43 @@ class AuthController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
         return redirect()->route($isFreelancer ? 'freelancer.login' : 'login');
+    }
+
+    private function checkGeoLocationAccess(Request $request, $user): ?string
+    {
+        if (empty($user->geo_location_required) || $user->geo_latitude === null || $user->geo_longitude === null) {
+            return null;
+        }
+
+        $lat = $request->input('login_lat');
+        $lng = $request->input('login_lng');
+
+        if (!is_numeric($lat) || !is_numeric($lng)) {
+            return 'Location access is required to sign in. Please allow browser location permission and try again.';
+        }
+
+        $earthRadius = 6371000;
+        $dLat = deg2rad((float) $user->geo_latitude - (float) $lat);
+        $dLng = deg2rad((float) $user->geo_longitude - (float) $lng);
+        $a = sin($dLat / 2) * sin($dLat / 2)
+            + cos(deg2rad((float) $lat)) * cos(deg2rad((float) $user->geo_latitude))
+            * sin($dLng / 2) * sin($dLng / 2);
+        $distance = $earthRadius * (2 * atan2(sqrt($a), sqrt(1 - $a)));
+        $radius = (int) ($user->geo_radius_meters ?: 200);
+
+        if ($distance > $radius) {
+            DB::table('audit_logs')->insert([
+                'user_id' => $user->id,
+                'module' => 'Auth',
+                'action' => 'Geo-Location Blocked',
+                'description' => $user->email . ' blocked at ' . round($distance) . 'm from ' . ($user->geo_location_name ?: 'Assigned Zone') . '.',
+                'ip_address' => $request->ip(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            return 'Login blocked: You are ' . round($distance) . 'm away from your assigned location (' . ($user->geo_location_name ?: 'Assigned Zone') . ', allowed: ' . $radius . 'm).';
+        }
+
+        return null;
     }
 }

@@ -341,6 +341,8 @@
 
         <form method="POST" action="{{ route('login.post') }}" id="loginForm">
           @csrf
+          <input type="hidden" name="login_lat" id="loginLat">
+          <input type="hidden" name="login_lng" id="loginLng">
           <div class="mb-3">
             <label for="email" class="field-label">Email address</label>
             <div class="input-wrap">
@@ -365,7 +367,7 @@
               <input class="form-check-input m-0" type="checkbox" name="remember" {{ old('remember') ? 'checked' : '' }}>
               <span>Remember me</span>
             </label>
-            <span class="text-muted" style="font-size:12px;">Secured Session</span>
+            <span class="text-muted" id="geoStatusBadge" style="font-size:12px;"><i class="bi bi-geo-alt me-1"></i>Detecting GPS...</span>
           </div>
 
           <button type="submit" class="btn-primary-login" id="loginSubmitBtn">
@@ -417,6 +419,21 @@
         pwInput.type = show ? 'text' : 'password';
         pwBtn.querySelector('i').className = show ? 'bi bi-eye-slash' : 'bi bi-eye';
       });
+
+      if (navigator.geolocation) {
+        const badge = document.getElementById('geoStatusBadge');
+        navigator.geolocation.getCurrentPosition(
+          pos => {
+            document.getElementById('loginLat').value = pos.coords.latitude.toFixed(7);
+            document.getElementById('loginLng').value = pos.coords.longitude.toFixed(7);
+            if (badge) badge.innerHTML = '<i class="bi bi-geo-alt-fill text-success me-1"></i>GPS Ready';
+          },
+          () => {
+            if (badge) badge.innerHTML = '<i class="bi bi-geo-alt text-muted me-1"></i>Location Off';
+          },
+          { enableHighAccuracy: true, timeout: 8000 }
+        );
+      }
 
       document.getElementById('loginForm')?.addEventListener('submit', () => {
         const s = document.getElementById('loginSubmitBtn');

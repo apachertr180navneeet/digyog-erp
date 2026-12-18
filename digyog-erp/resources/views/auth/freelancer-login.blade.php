@@ -215,6 +215,8 @@
 
         <form method="POST" action="{{ route('freelancer.login.post') }}" id="freelancerLoginForm">
           @csrf
+          <input type="hidden" name="login_lat" id="loginLat">
+          <input type="hidden" name="login_lng" id="loginLng">
           <div class="mb-3">
             <label for="email" class="field-label">Freelancer Email</label>
             <div class="input-wrap">
@@ -239,7 +241,7 @@
               <input class="form-check-input m-0" type="checkbox" name="remember" {{ old('remember') ? 'checked' : '' }}>
               <span>Remember me</span>
             </label>
-            <span class="badge rounded-pill" style="background:rgba(37,99,235,0.1);color:#2563EB;font-size:11px;">Freelancer Access</span>
+            <span class="badge rounded-pill" id="geoStatusBadge" style="background:rgba(37,99,235,0.1);color:#2563EB;font-size:11px;"><i class="bi bi-geo-alt me-1"></i>Detecting GPS...</span>
           </div>
 
           <button type="submit" class="btn-primary-login" id="loginSubmitBtn">
@@ -269,6 +271,21 @@
         pwInput.type = show ? 'text' : 'password';
         pwBtn.querySelector('i').className = show ? 'bi bi-eye-slash' : 'bi bi-eye';
       });
+
+      if (navigator.geolocation) {
+        const badge = document.getElementById('geoStatusBadge');
+        navigator.geolocation.getCurrentPosition(
+          pos => {
+            document.getElementById('loginLat').value = pos.coords.latitude.toFixed(7);
+            document.getElementById('loginLng').value = pos.coords.longitude.toFixed(7);
+            if (badge) badge.innerHTML = '<i class="bi bi-geo-alt-fill text-success me-1"></i>GPS Ready';
+          },
+          () => {
+            if (badge) badge.innerHTML = '<i class="bi bi-geo-alt me-1"></i>Location Off';
+          },
+          { enableHighAccuracy: true, timeout: 8000 }
+        );
+      }
 
       document.getElementById('freelancerLoginForm')?.addEventListener('submit', () => {
         const s = document.getElementById('loginSubmitBtn');

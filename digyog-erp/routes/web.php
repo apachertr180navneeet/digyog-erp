@@ -7,6 +7,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\ErpModuleController;
 use App\Http\Controllers\FreelancerController;
+use App\Http\Controllers\GeoLocationController;
 use App\Http\Controllers\LeaveController;
 use App\Http\Controllers\MasterController;
 use App\Http\Controllers\PayrollController;
@@ -203,6 +204,20 @@ Route::middleware('auth')->group(function () {
         Route::get('/freelancer-portal', [FreelancerController::class, 'portal'])->name('freelancer.portal');
         Route::post('/freelancer-portal/assignments/{id}/status', [FreelancerController::class, 'updatePortalWorkStatus'])->name('freelancer.portal.status');
         Route::post('/freelancer-portal/tasks/{id}/status', [FreelancerController::class, 'updatePortalTaskStatus'])->name('freelancer.portal.task-status');
+    });
+
+    // Geo-Location Login Management (Admin Only)
+    Route::middleware('permission:settings.manage')->group(function () {
+        Route::get('/geo-locations', [GeoLocationController::class, 'index'])->name('geo-locations.index');
+        Route::put('/geo-locations/{id}', [GeoLocationController::class, 'update'])->name('geo-locations.update');
+        Route::post('/geo-locations/bulk', [GeoLocationController::class, 'bulkAssign'])->name('geo-locations.bulk');
+    });
+
+    // Geo-Location Login Management (Admin Only)
+    Route::middleware('permission:settings.manage')->group(function () {
+        Route::get('/geo-locations', [GeoLocationController::class, 'index'])->name('geo-locations.index');
+        Route::put('/geo-locations/{id}', [GeoLocationController::class, 'update'])->name('geo-locations.update');
+        Route::post('/geo-locations/bulk', [GeoLocationController::class, 'bulkAssign'])->name('geo-locations.bulk');
     });
 
 });

@@ -100,6 +100,7 @@
           @endif
           @if(auth()->user()->hasRole('admin'))
           <li class="sidebar-item"><a href="{{ route('attendance.settings') }}" class="sidebar-link {{ request()->routeIs('attendance.settings') ? 'active' : '' }}"><i class="bi bi-sliders nav-icon"></i><span>Attendance Settings</span></a></li>
+          <li class="sidebar-item"><a href="{{ route('geo-locations.index') }}" class="sidebar-link {{ request()->routeIs('geo-locations.*') ? 'active' : '' }}"><i class="bi bi-geo-alt-fill nav-icon"></i><span>Geo-Location Login</span></a></li>
           @endif
           @if(auth()->user()->hasPermission('settings.manage'))
           <li class="sidebar-item"><a href="{{ route('settings.index') }}" class="sidebar-link {{ request()->routeIs('settings.*') ? 'active' : '' }}"><i class="bi bi-gear-fill nav-icon"></i><span>Settings</span></a></li>
