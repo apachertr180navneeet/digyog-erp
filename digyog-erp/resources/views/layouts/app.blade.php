@@ -23,9 +23,13 @@
   <div class="erp-wrapper">
     <!-- Sidebar -->
     <aside class="erp-sidebar" id="erpSidebar">
-      <a href="{{ route('dashboard') }}" class="sidebar-brand text-decoration-none justify-content-center px-3">
-        <div class="d-flex align-items-center justify-content-center bg-white rounded-3 px-3 py-1 shadow-sm" style="height:46px;width:100%;">
-          <img src="{{ asset('assets/images/logo.webp') }}" alt="Digiyog Technosoft" style="height:38px;width:auto;max-width:100%;object-fit:contain;">
+      <a href="{{ route('dashboard') }}" class="sidebar-brand text-decoration-none">
+        <div class="d-flex align-items-center justify-content-center bg-white rounded-3 shadow-sm flex-shrink-0" style="width:42px;height:42px;padding:3px;">
+          <img src="{{ asset('assets/images/logo.webp') }}" alt="Digiyog Technosoft" style="width:100%;height:100%;object-fit:contain;">
+        </div>
+        <div class="sidebar-brand-text">
+          <strong>DIGIYOG</strong>
+          <span>Technosoft</span>
         </div>
       </a>
       <div class="sidebar-scroll">

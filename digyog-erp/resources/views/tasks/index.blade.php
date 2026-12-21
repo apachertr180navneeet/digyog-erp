@@ -90,9 +90,28 @@
 
   <!-- Unified Tasks Table -->
   @if($tasks->isNotEmpty())
-    <div class="card border-0 shadow-sm">
-      <div class="table-responsive">
-        <table class="table table-erp mb-0">
+    @php
+      $activeTasksCount = $tasks->where('status', '!=', 'Completed')->count();
+      $completedTasksCount = $tasks->where('status', 'Completed')->count();
+      $defaultTaskTab = request('status') === 'Completed' ? 'completed' : (request('status') ? 'all' : 'active');
+    @endphp
+    <div id="tasksTabSection">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div class="nav task-seg-pills" role="tablist" style="background:rgba(15,23,42,0.05);padding:4px;border-radius:10px;display:inline-flex;flex-wrap:wrap;gap:4px;">
+          <button type="button" class="nav-link btn btn-sm border-0 task-status-tab {{ $defaultTaskTab === 'active' ? 'active' : '' }}" data-filter="active" style="border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;">
+            Active <span class="badge rounded-pill bg-white text-primary ms-1 task-tab-count" data-count-for="active">{{ $activeTasksCount }}</span>
+          </button>
+          <button type="button" class="nav-link btn btn-sm border-0 task-status-tab {{ $defaultTaskTab === 'completed' ? 'active' : '' }}" data-filter="completed" style="border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;">
+            Completed <span class="badge rounded-pill bg-success bg-opacity-10 text-success ms-1 task-tab-count" data-count-for="completed">{{ $completedTasksCount }}</span>
+          </button>
+          <button type="button" class="nav-link btn btn-sm border-0 task-status-tab {{ $defaultTaskTab === 'all' ? 'active' : '' }}" data-filter="all" style="border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;">
+            All <span class="badge rounded-pill bg-secondary bg-opacity-10 text-secondary ms-1 task-tab-count" data-count-for="all">{{ $tasks->count() }}</span>
+          </button>
+        </div>
+      </div>
+      <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+          <table class="table table-erp mb-0">
           <thead>
             <tr>
               <th style="width:46px;" class="text-center">#</th>
@@ -151,12 +170,13 @@
               @endphp
               <tr class="task-time-row"
                   data-task-status="{{ $t->status }}"
+                  data-status-group="{{ $t->status === 'Completed' ? 'completed' : 'active' }}"
                   data-base-mins="{{ $actualMins }}"
                   data-started="{{ $runningIso ?? '' }}"
                   data-normal="{{ $catNormal }}"
                   data-delay="{{ $catDelay }}"
                   style="{{ $rowBg }}{{ $rowBorder }}">
-                <td class="text-center text-muted fw-600 tabular-nums">{{ $loop->iteration }}</td>
+                <td class="text-center text-muted fw-600 tabular-nums task-row-num">{{ $loop->iteration }}</td>
                 <td><span class="code-pill">{{ $t->code }}</span></td>
                 <td>
                   <div class="fw-600 fs-13" style="line-height:1.25;">{{ $t->project_name }}</div>
@@ -228,9 +248,13 @@
                 </td>
               </tr>
             @endforeach
+            <tr class="task-empty-filter-row" style="display:none;">
+              <td colspan="10" class="text-center text-muted py-4">No tasks in this tab.</td>
+            </tr>
           </tbody>
         </table>
       </div>
+    </div>
     </div>
 
     @if(auth()->user()->hasPermission('tasks.manage'))
@@ -401,12 +425,63 @@
     if (mInput) mInput.value = mins % 60;
   });
 
-  // Clickable KPI Cards filter tasks instantly
+  // Clickable KPI Cards & Active/Completed/All Tabs filter tasks instantly
   (function () {
     const cards = document.querySelectorAll('#taskKpiFilterStrip .task-kpi-filter');
+    const tabSection = document.getElementById('tasksTabSection');
     const rows = Array.from(document.querySelectorAll('tr.task-time-row'));
+    const emptyRow = document.querySelector('tr.task-empty-filter-row');
     const totalBadge = document.getElementById('tasksTotalBadge');
-    if (!cards.length) return;
+    const tabButtons = tabSection ? Array.from(tabSection.querySelectorAll('.task-status-tab')) : [];
+
+    function updateTabButtons(activeFilter) {
+      tabButtons.forEach(btn => {
+        const isActive = btn.dataset.filter === activeFilter;
+        btn.classList.toggle('active', isActive);
+        btn.style.background = isActive ? '#2563EB' : 'transparent';
+        btn.style.color = isActive ? '#fff' : '#475569';
+        btn.style.boxShadow = isActive ? '0 2px 8px rgba(37, 99, 235, 0.25)' : 'none';
+      });
+    }
+
+    function applyTaskFilter(filterMode, isExactStatus = false) {
+      let visibleTotal = 0;
+      rows.forEach(row => {
+        const match = isExactStatus
+          ? (filterMode === 'all' || row.dataset.taskStatus === filterMode)
+          : (filterMode === 'all' || row.dataset.statusGroup === filterMode);
+        row.style.display = match ? '' : 'none';
+        if (match) {
+          visibleTotal++;
+          const numCell = row.querySelector('.task-row-num');
+          if (numCell) numCell.textContent = String(visibleTotal);
+        }
+      });
+
+      if (emptyRow) emptyRow.style.display = visibleTotal === 0 ? '' : 'none';
+      if (totalBadge) totalBadge.textContent = visibleTotal + ' Task(s)';
+
+      if (!isExactStatus) {
+        updateTabButtons(filterMode);
+      } else {
+        updateTabButtons(filterMode === 'Completed' ? 'completed' : 'all');
+      }
+    }
+
+    if (tabButtons.length) {
+      const initialBtn = tabButtons.find(b => b.classList.contains('active'));
+      applyTaskFilter(initialBtn?.dataset.filter || 'active', false);
+
+      tabButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          cards.forEach(c => {
+            c.classList.remove('active');
+            c.style.boxShadow = '';
+          });
+          applyTaskFilter(btn.dataset.filter || 'active', false);
+        });
+      });
+    }
 
     cards.forEach(card => {
       card.addEventListener('click', () => {
@@ -417,15 +492,7 @@
         });
         card.classList.add('active');
         card.style.boxShadow = '0 0 0 2px #2563EB';
-
-        let visibleTotal = 0;
-        rows.forEach(row => {
-          const match = targetStatus === 'all' || row.dataset.taskStatus === targetStatus;
-          row.style.display = match ? '' : 'none';
-          if (match) visibleTotal++;
-        });
-
-        if (totalBadge) totalBadge.textContent = visibleTotal + ' Task(s)';
+        applyTaskFilter(targetStatus, true);
       });
     });
   })();
