@@ -161,18 +161,80 @@ class LeaveController extends Controller
     }
 
     /**
-     * Ensure an employee has leave_balances for $year, carrying forward unused balance from $year - 1 where carry_forward is enabled.
+     * Ensure an employee has leave_balances for $year, accruing 1 Paid Leave per month from joining_date
+     * and carrying forward unused balance from $year - 1 where carry_forward is enabled.
      */
     public static function ensureEmployeeBalancesForYear(int $employeeId, int $year): int
     {
+        $employee = DB::table('employees')->where('id', $employeeId)->first(['id', 'joining_date', 'created_at']);
+        if (!$employee) {
+            return 0;
+        }
+
+        $nowIst = Carbon::now('Asia/Kolkata');
+        $joinDate = $employee->joining_date
+            ? Carbon::parse($employee->joining_date, 'Asia/Kolkata')
+            : ($employee->created_at ? Carbon::parse($employee->created_at, 'Asia/Kolkata') : Carbon::create($year, 1, 1, 0, 0, 0, 'Asia/Kolkata'));
+
         $leaveTypes = DB::table('leave_types')->get();
         $now = now();
         $updated = 0;
 
         foreach ($leaveTypes as $lt) {
-            if ((float) $lt->annual_quota <= 0 && !$lt->carry_forward) {
+            $isMonthlyAccrual = strtoupper((string) $lt->code) === 'PL' || (bool) $lt->is_paid;
+
+            if ((float) $lt->annual_quota <= 0 && !$lt->carry_forward && !$isMonthlyAccrual) {
                 continue;
             }
+
+            // Calculate accrued quota for $year based on joining_date
+            if ($isMonthlyAccrual) {
+                $monthlyRate = (float) $lt->annual_quota > 0 ? round((float) $lt->annual_quota / 12, 2) : 1.0;
+                if ($joinDate->year > $year || $year > $nowIst->year) {
+                    $monthsInYear = 0;
+                } else {
+                    $startMonth = ($joinDate->year === $year) ? $joinDate->month : 1;
+                    $endMonth = ($year === $nowIst->year) ? $nowIst->month : 12;
+                    $monthsInYear = $endMonth >= $startMonth ? ($endMonth - $startMonth + 1) : 0;
+                }
+                $baseAllocated = round($monthsInYear * $monthlyRate, 1);
+            } else {
+                $baseAllocated = (float) $lt->annual_quota;
+            }
+
+            // Carry forward unused balance from previous year (if enabled and joined before $year)
+            $carry = 0.0;
+            if ($lt->carry_forward && $joinDate->year < $year) {
+                $prev = DB::table('leave_balances')
+                    ->where('employee_id', $employeeId)
+                    ->where('leave_type_id', $lt->id)
+                    ->where('year', $year - 1)
+                    ->first();
+
+                if (!$prev && ($year - 1) >= max($joinDate->year, $nowIst->year - 5)) {
+                    self::ensureEmployeeBalancesForYear($employeeId, $year - 1);
+                    $prev = DB::table('leave_balances')
+                        ->where('employee_id', $employeeId)
+                        ->where('leave_type_id', $lt->id)
+                        ->where('year', $year - 1)
+                        ->first();
+                }
+
+                if ($prev && (float) $prev->available > 0) {
+                    $carry = (float) $prev->available;
+                }
+            }
+
+            // Actual used days from Final Approved leave requests in $year
+            $actualUsed = (float) DB::table('leave_requests')
+                ->where('employee_id', $employeeId)
+                ->where('leave_type_id', $lt->id)
+                ->where('stage', 'Final Approved')
+                ->whereYear('from_date', $year)
+                ->sum('total_days');
+
+            $totalAllocated = round($baseAllocated + $carry, 1);
+            $available = round(max(0, $totalAllocated - $actualUsed), 1);
 
             $existing = DB::table('leave_balances')
                 ->where('employee_id', $employeeId)
@@ -180,39 +242,30 @@ class LeaveController extends Controller
                 ->where('year', $year)
                 ->first();
 
-            $carry = 0.0;
-            if ($lt->carry_forward) {
-                $prev = DB::table('leave_balances')
-                    ->where('employee_id', $employeeId)
-                    ->where('leave_type_id', $lt->id)
-                    ->where('year', $year - 1)
-                    ->first();
-                if ($prev && (float) $prev->available > 0) {
-                    $carry = (float) $prev->available;
-                }
-            }
-
             if (!$existing) {
-                $totalAllocated = (float) $lt->annual_quota + $carry;
                 DB::table('leave_balances')->insert([
                     'employee_id' => $employeeId,
                     'leave_type_id' => $lt->id,
                     'year' => $year,
                     'allocated' => $totalAllocated,
                     'carried_forward' => $carry,
-                    'used' => 0,
-                    'available' => $totalAllocated,
+                    'used' => $actualUsed,
+                    'available' => $available,
                     'created_at' => $now,
                     'updated_at' => $now,
                 ]);
                 $updated++;
-            } elseif ($lt->carry_forward && $carry > 0 && (float) $existing->carried_forward == 0.0) {
-                $newAllocated = (float) $existing->allocated + $carry;
-                $newAvailable = (float) $existing->available + $carry;
+            } elseif (
+                round((float) $existing->allocated, 1) !== $totalAllocated
+                || round((float) ($existing->carried_forward ?? 0), 1) !== round($carry, 1)
+                || round((float) $existing->used, 1) !== round($actualUsed, 1)
+                || round((float) $existing->available, 1) !== $available
+            ) {
                 DB::table('leave_balances')->where('id', $existing->id)->update([
-                    'allocated' => $newAllocated,
+                    'allocated' => $totalAllocated,
                     'carried_forward' => $carry,
-                    'available' => $newAvailable,
+                    'used' => $actualUsed,
+                    'available' => $available,
                     'updated_at' => $now,
                 ]);
                 $updated++;

@@ -130,13 +130,7 @@ class EmployeeController extends Controller
                 'image_path' => $imagePath,
                 'created_at' => now(), 'updated_at' => now(),
             ]);
-            foreach (DB::table('leave_types')->where('annual_quota', '>', 0)->get() as $lt) {
-                DB::table('leave_balances')->insert([
-                    'employee_id' => $eid, 'leave_type_id' => $lt->id, 'year' => now()->year,
-                    'allocated' => $lt->annual_quota, 'used' => 0, 'available' => $lt->annual_quota,
-                    'created_at' => now(), 'updated_at' => now(),
-                ]);
-            }
+            LeaveController::ensureEmployeeBalancesForYear($eid, now('Asia/Kolkata')->year);
         });
 
         $loginMsg = !empty($data['password'])
@@ -156,7 +150,9 @@ class EmployeeController extends Controller
             ->firstOrFail();
         $attendance = DB::table('attendance_days')->where('employee_id', $id)->orderByDesc('attendance_date')->limit(10)->get();
         $tasks = DB::table('tasks')->join('projects', 'tasks.project_id', '=', 'projects.id')->where('tasks.assignee_id', $id)->select('tasks.*', 'projects.code as project_code')->get();
-        $balances = DB::table('leave_balances')->join('leave_types', 'leave_balances.leave_type_id', '=', 'leave_types.id')->where('employee_id', $id)->where('year', now('Asia/Kolkata')->year)->select('leave_balances.*', 'leave_types.name as type_name', 'leave_types.code')->get();
+        $currentYear = now('Asia/Kolkata')->year;
+        LeaveController::ensureEmployeeBalancesForYear($id, $currentYear);
+        $balances = DB::table('leave_balances')->join('leave_types', 'leave_balances.leave_type_id', '=', 'leave_types.id')->where('employee_id', $id)->where('year', $currentYear)->select('leave_balances.*', 'leave_types.name as type_name', 'leave_types.code')->get();
 
         $calMonth = (int) $request->query('month', now('Asia/Kolkata')->month);
         $calYear = (int) $request->query('year', now('Asia/Kolkata')->year);
