@@ -220,6 +220,7 @@ Route::middleware('auth')->group(function () {
     // Freelancer Login Portal
     Route::middleware('permission:freelancer.portal')->group(function () {
         Route::get('/freelancer-portal', [FreelancerController::class, 'portal'])->name('freelancer.portal');
+        Route::post('/freelancer-portal/tasks', [FreelancerController::class, 'storePortalTask'])->name('freelancer.portal.tasks.store');
         Route::post('/freelancer-portal/assignments/{id}/status', [FreelancerController::class, 'updatePortalWorkStatus'])->name('freelancer.portal.status');
         Route::post('/freelancer-portal/tasks/{id}/status', [FreelancerController::class, 'updatePortalTaskStatus'])->name('freelancer.portal.task-status');
     });

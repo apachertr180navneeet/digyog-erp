@@ -121,10 +121,18 @@ class TaskController extends Controller
         $user = Auth::user();
         $employee = $user->employee();
         $isEmployee = $user->roleSlug() === 'employee';
+        $selectedAssigneeId = (!$isEmployee && $request->filled('assignee_id')) ? (int) $request->query('assignee_id') : null;
+        $selectedCategoryId = $request->filled('category_id') ? (int) $request->query('category_id') : null;
 
         $base = DB::table('tasks');
         if ($isEmployee) {
             $employee ? $base->where('tasks.assignee_id', $employee->id) : $base->whereRaw('1 = 0');
+        }
+        if ($selectedAssigneeId) {
+            $base->where('tasks.assignee_id', $selectedAssigneeId);
+        }
+        if ($selectedCategoryId) {
+            $base->where('tasks.category_id', $selectedCategoryId);
         }
 
         $stats = [
@@ -161,9 +169,6 @@ class TaskController extends Controller
                   ->orWhere('projects.code', 'like', "%$search%");
             });
         }
-        if ($cid = $request->query('category_id')) {
-            $q->where('tasks.category_id', $cid);
-        }
         if ($pid = $request->query('project_id')) {
             $q->where('tasks.project_id', $pid);
         }
@@ -194,7 +199,18 @@ class TaskController extends Controller
             ->pluck('started_at', 'task_id')
             ->map(fn ($dt) => Carbon::parse($dt, 'UTC')->toIso8601String());
 
-        return view('tasks.index', compact('tasks', 'stats', 'projects', 'employees', 'categories', 'nextCode', 'runningTimers'));
+        return view('tasks.index', compact(
+            'tasks',
+            'stats',
+            'projects',
+            'employees',
+            'categories',
+            'nextCode',
+            'runningTimers',
+            'isEmployee',
+            'selectedAssigneeId',
+            'selectedCategoryId'
+        ));
     }
 
     public function store(Request $request)

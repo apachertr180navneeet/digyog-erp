@@ -163,10 +163,32 @@
   </div>
 
   <!-- Section 1: Project Basis -->
-  <div class="card border-0 shadow-sm mb-4">
-    <div class="card-header bg-transparent py-3 d-flex justify-content-between align-items-center">
-      <h6 class="fw-bold mb-0"><i class="bi bi-kanban text-primary me-2"></i>Project-Basis Assignments</h6>
-      <span class="badge-soft badge-soft-primary">{{ $assignments->count() }} Project(s)</span>
+  @php
+    $showActiveProjCount = $assignments->where('work_status', '!=', 'Completed')->count();
+    $showCompletedProjCount = $assignments->where('work_status', 'Completed')->count();
+  @endphp
+  <div class="card border-0 shadow-sm mb-4 frl-show-tab-section" data-frl-show-section="projects">
+    <div class="card-header bg-transparent py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div class="d-flex flex-wrap align-items-center gap-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-kanban text-primary me-2"></i>Project-Basis Assignments</h6>
+        @if($assignments->isNotEmpty())
+          <div class="nav frl-seg-pills" role="tablist">
+            <button type="button" class="nav-link btn btn-sm border-0 active frl-show-status-tab" data-filter="active" style="padding:4px 10px;font-size:12px;">
+              Active <span class="badge rounded-pill bg-white text-primary ms-1 frl-show-tab-count" data-count-for="active">{{ $showActiveProjCount }}</span>
+            </button>
+            <button type="button" class="nav-link btn btn-sm border-0 frl-show-status-tab" data-filter="completed" style="padding:4px 10px;font-size:12px;">
+              Completed <span class="badge rounded-pill bg-success bg-opacity-10 text-success ms-1 frl-show-tab-count" data-count-for="completed">{{ $showCompletedProjCount }}</span>
+            </button>
+            <button type="button" class="nav-link btn btn-sm border-0 frl-show-status-tab" data-filter="all" style="padding:4px 10px;font-size:12px;">
+              All <span class="badge rounded-pill bg-secondary bg-opacity-10 text-secondary ms-1 frl-show-tab-count" data-count-for="all">{{ $assignments->count() }}</span>
+            </button>
+          </div>
+        @endif
+      </div>
+      <div class="d-flex flex-wrap align-items-center gap-2 fs-11 tabular-nums">
+        <span class="text-muted fw-600 frl-show-sum-meta"></span>
+        <span class="badge-soft badge-soft-primary frl-show-vis-badge">{{ $showActiveProjCount }} Project(s)</span>
+      </div>
     </div>
     <div class="table-responsive">
       <table class="table table-erp mb-0">
@@ -190,8 +212,14 @@
                   $pct = $agreed > 0 ? min(100, round(($paid / $agreed) * 100)) : 0;
                   $payTone = match($a->payment_status) { 'Paid' => 'success', 'Partial' => 'warning', default => 'danger' };
                   $workTone = match($a->work_status) { 'Completed' => 'success', 'In Progress' => 'primary', 'In Review' => 'warning', default => 'secondary' };
+                  $statusGroup = $a->work_status === 'Completed' ? 'completed' : 'active';
                 @endphp
-                <tr>
+                <tr class="frl-show-filter-row"
+                    data-status-group="{{ $statusGroup }}"
+                    data-agreed="{{ $agreed }}"
+                    data-paid="{{ $paid }}"
+                    data-due="{{ $dueAmt }}"
+                    @if($statusGroup === 'completed') style="display:none;" @endif>
                   <td>
                     <div class="fw-600">{{ $a->project_name }}</div>
                     <div class="fs-11 text-muted d-flex align-items-center gap-2">
@@ -230,16 +258,41 @@
               @empty
                 <tr><td colspan="7" class="text-center text-muted py-5">No project-basis assignments yet.</td></tr>
               @endforelse
+              <tr class="frl-show-empty-row" style="display:none;">
+                <td colspan="7" class="text-center text-muted py-4">No projects in this tab.</td>
+              </tr>
         </tbody>
       </table>
     </div>
   </div>
 
   <!-- Section 2: Task Basis -->
-  <div class="card border-0 shadow-sm mb-4">
-    <div class="card-header bg-transparent py-3 d-flex justify-content-between align-items-center">
-      <h6 class="fw-bold mb-0"><i class="bi bi-check2-square text-primary me-2"></i>Task-Basis Assignments</h6>
-      <span class="badge-soft badge-soft-primary">{{ $tasks->count() }} Task(s)</span>
+  @php
+    $showActiveTaskCount = $tasks->where('work_status', '!=', 'Completed')->count();
+    $showCompletedTaskCount = $tasks->where('work_status', 'Completed')->count();
+  @endphp
+  <div class="card border-0 shadow-sm mb-4 frl-show-tab-section" data-frl-show-section="tasks">
+    <div class="card-header bg-transparent py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div class="d-flex flex-wrap align-items-center gap-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-check2-square text-primary me-2"></i>Task-Basis Assignments</h6>
+        @if($tasks->isNotEmpty())
+          <div class="nav frl-seg-pills" role="tablist">
+            <button type="button" class="nav-link btn btn-sm border-0 active frl-show-status-tab" data-filter="active" style="padding:4px 10px;font-size:12px;">
+              Active <span class="badge rounded-pill bg-white text-primary ms-1 frl-show-tab-count" data-count-for="active">{{ $showActiveTaskCount }}</span>
+            </button>
+            <button type="button" class="nav-link btn btn-sm border-0 frl-show-status-tab" data-filter="completed" style="padding:4px 10px;font-size:12px;">
+              Completed <span class="badge rounded-pill bg-success bg-opacity-10 text-success ms-1 frl-show-tab-count" data-count-for="completed">{{ $showCompletedTaskCount }}</span>
+            </button>
+            <button type="button" class="nav-link btn btn-sm border-0 frl-show-status-tab" data-filter="all" style="padding:4px 10px;font-size:12px;">
+              All <span class="badge rounded-pill bg-secondary bg-opacity-10 text-secondary ms-1 frl-show-tab-count" data-count-for="all">{{ $tasks->count() }}</span>
+            </button>
+          </div>
+        @endif
+      </div>
+      <div class="d-flex flex-wrap align-items-center gap-2 fs-11 tabular-nums">
+        <span class="text-muted fw-600 frl-show-sum-meta"></span>
+        <span class="badge-soft badge-soft-primary frl-show-vis-badge">{{ $showActiveTaskCount }} Task(s)</span>
+      </div>
     </div>
     <div class="table-responsive">
       <table class="table table-erp mb-0">
@@ -263,8 +316,14 @@
                   $pct = $agreed > 0 ? min(100, round(($paid / $agreed) * 100)) : 0;
                   $payTone = match($t->payment_status) { 'Paid' => 'success', 'Partial' => 'warning', default => 'danger' };
                   $workTone = match($t->work_status) { 'Completed' => 'success', 'In Progress' => 'primary', 'In Review' => 'warning', default => 'secondary' };
+                  $statusGroup = $t->work_status === 'Completed' ? 'completed' : 'active';
                 @endphp
-                <tr>
+                <tr class="frl-show-filter-row"
+                    data-status-group="{{ $statusGroup }}"
+                    data-agreed="{{ $agreed }}"
+                    data-paid="{{ $paid }}"
+                    data-due="{{ $dueAmt }}"
+                    @if($statusGroup === 'completed') style="display:none;" @endif>
                   <td>
                     <div class="fw-600">{{ $t->task_title }}</div>
                     @if(!empty($t->description))
@@ -306,6 +365,9 @@
               @empty
                 <tr><td colspan="7" class="text-center text-muted py-5">No task-basis assignments yet.</td></tr>
               @endforelse
+              <tr class="frl-show-empty-row" style="display:none;">
+                <td colspan="7" class="text-center text-muted py-4">No tasks in this tab.</td>
+              </tr>
         </tbody>
       </table>
     </div>
@@ -625,7 +687,71 @@
         }
       }
     });
+    const fmtInr = n => '₹' + Math.round(Number(n || 0)).toLocaleString('en-IN');
+
+    function applyShowTabFilter(sectionEl, filter) {
+      if (!sectionEl) return;
+      const rows = sectionEl.querySelectorAll('tbody tr.frl-show-filter-row');
+      const emptyRow = sectionEl.querySelector('tbody tr.frl-show-empty-row');
+      const visBadge = sectionEl.querySelector('.frl-show-vis-badge');
+      const sumMeta = sectionEl.querySelector('.frl-show-sum-meta');
+      const noun = sectionEl.dataset.frlShowSection === 'projects' ? 'Project(s)' : 'Task(s)';
+      let activeCount = 0;
+      let completedCount = 0;
+      let visibleCount = 0;
+      let visAgreed = 0;
+      let visDue = 0;
+
+      rows.forEach(row => {
+        const group = row.dataset.statusGroup;
+        if (group === 'completed') completedCount++;
+        else activeCount++;
+
+        const show = filter === 'all' || group === filter;
+        row.style.display = show ? '' : 'none';
+        if (show) {
+          visibleCount++;
+          visAgreed += parseFloat(row.dataset.agreed || '0') || 0;
+          visDue += parseFloat(row.dataset.due || '0') || 0;
+        }
+      });
+
+      if (emptyRow) emptyRow.style.display = (rows.length > 0 && visibleCount === 0) ? '' : 'none';
+      if (visBadge) visBadge.textContent = `${visibleCount} ${noun}`;
+      if (sumMeta) sumMeta.textContent = visibleCount > 0 ? `Agreed: ${fmtInr(visAgreed)} • Due: ${fmtInr(visDue)}` : '';
+
+      const activeBadge = sectionEl.querySelector('.frl-show-tab-count[data-count-for="active"]');
+      const completedBadge = sectionEl.querySelector('.frl-show-tab-count[data-count-for="completed"]');
+      const allBadge = sectionEl.querySelector('.frl-show-tab-count[data-count-for="all"]');
+      if (activeBadge) activeBadge.textContent = String(activeCount);
+      if (completedBadge) completedBadge.textContent = String(completedCount);
+      if (allBadge) allBadge.textContent = String(rows.length);
+
+      sectionEl.querySelectorAll('.frl-show-status-tab').forEach(btn => {
+        const isActive = btn.dataset.filter === filter;
+        btn.classList.toggle('active', isActive);
+        const badge = btn.querySelector('.frl-show-tab-count');
+        if (badge) {
+          badge.className = isActive
+            ? 'badge rounded-pill bg-white text-primary ms-1 frl-show-tab-count'
+            : (btn.dataset.filter === 'completed'
+              ? 'badge rounded-pill bg-success bg-opacity-10 text-success ms-1 frl-show-tab-count'
+              : 'badge rounded-pill bg-secondary bg-opacity-10 text-secondary ms-1 frl-show-tab-count');
+        }
+      });
+    }
+
+    document.querySelectorAll('.frl-show-tab-section').forEach(sec => {
+      applyShowTabFilter(sec, 'active');
+    });
+
     document.addEventListener('click', function (e) {
+      const tabBtn = e.target.closest('.frl-show-status-tab');
+      if (tabBtn) {
+        applyShowTabFilter(tabBtn.closest('.frl-show-tab-section'), tabBtn.dataset.filter || 'active');
+        return;
+      }
+
       const addBtn = e.target.closest('.frl-add-link-btn');
       if (addBtn) {
         const group = addBtn.closest('.frl-links-group');
@@ -670,6 +796,10 @@
       if (pm) pm.textContent = `Paid ${pct}% of total contract`;
       if (pd) pd.textContent = fmt(s.total_paid);
       if (pn) pn.textContent = fmt(s.total_pending);
+      document.querySelectorAll('.frl-show-tab-section').forEach(sec => {
+        const activeBtn = sec.querySelector('.frl-show-status-tab.active');
+        applyShowTabFilter(sec, activeBtn?.dataset.filter || 'active');
+      });
     });
   })();
 </script>

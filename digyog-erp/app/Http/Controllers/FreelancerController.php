@@ -122,14 +122,93 @@ class FreelancerController extends Controller
 
         $categories = DB::table('freelancer_categories')->orderBy('name')->get();
 
-        $totalAgreed = (float) DB::table('freelancer_projects')->sum('agreed_amount') + (float) DB::table('freelancer_tasks')->sum('agreed_amount');
-        $totalPaid = (float) DB::table('freelancer_projects')->sum('paid_amount') + (float) DB::table('freelancer_tasks')->sum('paid_amount');
-        $totalPending = (float) DB::table('freelancer_projects')->where('work_status', 'Completed')->selectRaw('COALESCE(SUM(GREATEST(0, agreed_amount - paid_amount)), 0) as due')->value('due')
-            + (float) DB::table('freelancer_tasks')->where('work_status', 'Completed')->selectRaw('COALESCE(SUM(GREATEST(0, agreed_amount - paid_amount)), 0) as due')->value('due');
+        $allFreelancers = DB::table('freelancers')
+            ->select('id', 'freelancer_code', 'first_name', 'last_name', 'status')
+            ->orderByDesc('id')
+            ->get();
 
-        $stats = $this->computeStats();
+        $selectedFreelancerId = $request->filled('freelancer_id') ? (int) $request->query('freelancer_id') : null;
+        if ($selectedFreelancerId && !$allFreelancers->contains('id', $selectedFreelancerId)) {
+            $selectedFreelancerId = null;
+        }
 
-        return view('freelancers.index', compact('freelancers', 'assignments', 'tasks', 'categories', 'nextCode', 'nextProjectCode', 'nextTaskCode', 'stats', 'activeSection'));
+        $freelancerStats = $this->computeAllStatsMap($allFreelancers);
+        $stats = ($selectedFreelancerId && isset($freelancerStats[(string) $selectedFreelancerId]))
+            ? $freelancerStats[(string) $selectedFreelancerId]
+            : $freelancerStats['all'];
+
+        return view('freelancers.index', compact(
+            'freelancers',
+            'allFreelancers',
+            'assignments',
+            'tasks',
+            'categories',
+            'nextCode',
+            'nextProjectCode',
+            'nextTaskCode',
+            'stats',
+            'freelancerStats',
+            'selectedFreelancerId',
+            'activeSection'
+        ));
+    }
+
+    private function computeAllStatsMap($allFreelancers): array
+    {
+        $totalFreelancers = $allFreelancers->count();
+        $activeFreelancers = $allFreelancers->where('status', 'Active')->count();
+
+        $projectRows = DB::table('freelancer_projects')
+            ->selectRaw("
+                freelancer_id,
+                COUNT(*) as cnt,
+                COALESCE(SUM(agreed_amount), 0) as agreed,
+                COALESCE(SUM(paid_amount), 0) as paid,
+                COALESCE(SUM(CASE WHEN work_status = 'Completed' THEN GREATEST(0, agreed_amount - paid_amount) ELSE 0 END), 0) as pending
+            ")
+            ->groupBy('freelancer_id')
+            ->get()
+            ->keyBy('freelancer_id');
+
+        $taskRows = DB::table('freelancer_tasks')
+            ->selectRaw("
+                freelancer_id,
+                COUNT(*) as cnt,
+                COALESCE(SUM(agreed_amount), 0) as agreed,
+                COALESCE(SUM(paid_amount), 0) as paid,
+                COALESCE(SUM(CASE WHEN work_status = 'Completed' THEN GREATEST(0, agreed_amount - paid_amount) ELSE 0 END), 0) as pending
+            ")
+            ->groupBy('freelancer_id')
+            ->get()
+            ->keyBy('freelancer_id');
+
+        $map = [
+            'all' => [
+                'total' => $totalFreelancers,
+                'active' => $activeFreelancers,
+                'assigned_projects' => (int) $projectRows->sum('cnt'),
+                'assigned_tasks' => (int) $taskRows->sum('cnt'),
+                'total_agreed' => (float) $projectRows->sum('agreed') + (float) $taskRows->sum('agreed'),
+                'total_paid' => (float) $projectRows->sum('paid') + (float) $taskRows->sum('paid'),
+                'total_pending' => (float) $projectRows->sum('pending') + (float) $taskRows->sum('pending'),
+            ],
+        ];
+
+        foreach ($allFreelancers as $f) {
+            $pr = $projectRows->get($f->id);
+            $tr = $taskRows->get($f->id);
+            $map[(string) $f->id] = [
+                'total' => $totalFreelancers,
+                'active' => $activeFreelancers,
+                'assigned_projects' => (int) ($pr->cnt ?? 0),
+                'assigned_tasks' => (int) ($tr->cnt ?? 0),
+                'total_agreed' => (float) ($pr->agreed ?? 0) + (float) ($tr->agreed ?? 0),
+                'total_paid' => (float) ($pr->paid ?? 0) + (float) ($tr->paid ?? 0),
+                'total_pending' => (float) ($pr->pending ?? 0) + (float) ($tr->pending ?? 0),
+            ];
+        }
+
+        return $map;
     }
 
     private function computeStats(?int $freelancerId = null): array
@@ -504,6 +583,7 @@ class FreelancerController extends Controller
                 'ok' => true,
                 'message' => 'Freelance project assignment removed.',
                 'stats' => $this->computeStats(),
+                'deleted_freelancer_id' => $row ? (int) $row->freelancer_id : null,
                 'freelancer_stats' => $row ? $this->computeStats((int) $row->freelancer_id) : null,
             ]);
         }
@@ -572,6 +652,8 @@ class FreelancerController extends Controller
                 'assignments' => collect(),
                 'tasks' => collect(),
                 'payments' => collect(),
+                'categories' => collect(),
+                'nextTaskCode' => '',
                 'stats' => [
                     'total_projects' => 0,
                     'total_tasks' => 0,
@@ -631,7 +713,96 @@ class FreelancerController extends Controller
             'total_pending' => $totalPending,
         ];
 
-        return view('freelancers.portal', compact('freelancer', 'assignments', 'tasks', 'payments', 'stats'));
+        $categories = DB::table('freelancer_categories')
+            ->where('is_active', true)
+            ->whereIn('category_type', ['Both', 'Task'])
+            ->orderBy('name')
+            ->get();
+        $nextTaskCode = CodeGenerator::next('freelancer_tasks', 'task_code', 'FRT-', 3, 101);
+
+        return view('freelancers.portal', compact('freelancer', 'assignments', 'tasks', 'payments', 'categories', 'nextTaskCode', 'stats'));
+    }
+
+    public function storePortalTask(Request $request)
+    {
+        $freelancer = DB::table('freelancers')->where('user_id', auth()->id())->firstOrFail();
+
+        $data = $request->validate([
+            'freelancer_project_id' => 'nullable|integer|exists:freelancer_projects,id',
+            'freelancer_category_id' => 'nullable|integer|exists:freelancer_categories,id',
+            'task_title' => 'required|string|max:200',
+            'priority' => 'required|in:Low,Medium,High,Critical',
+            'qty' => 'nullable|integer|min:1',
+            'agreed_amount' => 'nullable|numeric|min:0',
+            'work_status' => 'nullable|in:Assigned,In Progress,In Review,Completed,On Hold',
+            'due_date' => 'nullable|date',
+            'description' => 'nullable|string',
+            'drive_links' => 'nullable|array',
+            'drive_links.*' => 'nullable|url|max:500',
+        ]);
+
+        $projectId = null;
+        if (!empty($data['freelancer_project_id'])) {
+            $ownsProject = DB::table('freelancer_projects')
+                ->where('id', (int) $data['freelancer_project_id'])
+                ->where('freelancer_id', $freelancer->id)
+                ->exists();
+            abort_unless($ownsProject, 403, 'Selected project does not belong to your account.');
+            $projectId = (int) $data['freelancer_project_id'];
+        }
+
+        $qty = max(1, (int) ($data['qty'] ?? 1));
+        $categoryId = null;
+        $agreedAmount = round((float) ($data['agreed_amount'] ?? 0), 2);
+
+        if (!empty($data['freelancer_category_id'])) {
+            $category = DB::table('freelancer_categories')
+                ->where('id', (int) $data['freelancer_category_id'])
+                ->where('is_active', true)
+                ->whereIn('category_type', ['Both', 'Task'])
+                ->first();
+            abort_unless($category !== null, 422, 'Selected category is invalid or inactive.');
+            $categoryId = (int) $category->id;
+            if ((float) $category->default_payment > 0) {
+                $agreedAmount = round((float) $category->default_payment * $qty, 2);
+            }
+        }
+
+        $taskCode = CodeGenerator::next('freelancer_tasks', 'task_code', 'FRT-', 3, 101);
+        $links = $this->extractDriveLinks($request);
+        $workStatus = $data['work_status'] ?? 'Assigned';
+
+        DB::table('freelancer_tasks')->insert([
+            'freelancer_id' => $freelancer->id,
+            'freelancer_project_id' => $projectId,
+            'freelancer_category_id' => $categoryId,
+            'assigned_by' => auth()->id(),
+            'task_code' => $taskCode,
+            'task_title' => $data['task_title'],
+            'priority' => $data['priority'],
+            'qty' => $qty,
+            'agreed_amount' => $agreedAmount,
+            'paid_amount' => 0,
+            'payment_status' => $agreedAmount <= 0 ? 'Paid' : 'Pending',
+            'work_status' => $workStatus,
+            'assigned_date' => now()->toDateString(),
+            'due_date' => $data['due_date'] ?? null,
+            'description' => $data['description'] ?? null,
+            'drive_links' => !empty($links) ? json_encode($links) : null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $fName = trim($freelancer->first_name . ' ' . ($freelancer->last_name ?? ''));
+        Notify::admins(
+            'Freelance Task',
+            "New Task Created: {$taskCode} — {$data['task_title']}",
+            "{$fName} added task (₹" . number_format($agreedAmount, 0) . " • Qty: {$qty} • {$workStatus}).",
+            route('freelancers.show', $freelancer->id),
+            (int) auth()->id()
+        );
+
+        return redirect()->route('freelancer.portal')->with('success', "Task {$taskCode} created successfully!");
     }
 
     public function assignTask(Request $request)
@@ -746,6 +917,7 @@ class FreelancerController extends Controller
                 'ok' => true,
                 'message' => 'Freelance task removed.',
                 'stats' => $this->computeStats(),
+                'deleted_freelancer_id' => $row ? (int) $row->freelancer_id : null,
                 'freelancer_stats' => $row ? $this->computeStats((int) $row->freelancer_id) : null,
             ]);
         }

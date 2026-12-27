@@ -2,6 +2,14 @@
 @section('title', 'My Freelance Portal')
 @section('subtitle', $freelancer ? (trim($freelancer->first_name . ' ' . ($freelancer->last_name ?? '')) . ' (' . $freelancer->freelancer_code . ') • Projects, tasks & payout ledger.') : 'View your assigned freelance work and payment history.')
 
+@section('actions')
+  @if($freelancer)
+    <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#createPortalTaskModal">
+      <i class="bi bi-plus-lg me-1"></i>Create Task
+    </button>
+  @endif
+@endsection
+
 @section('content')
   @php
     $paidPct = $stats['total_agreed'] > 0 ? min(100, round(($stats['total_paid'] / $stats['total_agreed']) * 100)) : 0;
@@ -113,38 +121,104 @@
   <div class="row g-3 mb-4">
     <div class="col-xl-3 col-sm-6">
       <div class="kpi-card">
-        <div class="kpi-top"><div><div class="kpi-label">Projects &amp; Tasks</div><div class="kpi-value">{{ $stats['total_projects'] }} / {{ $stats['total_tasks'] }}</div></div><div class="kpi-icon primary"><i class="bi bi-kanban"></i></div></div>
-        <div class="kpi-meta">{{ $stats['active_work'] }} Active • {{ $stats['completed_work'] }} Completed</div>
+        <div class="kpi-top"><div><div class="kpi-label">Projects &amp; Tasks</div><div class="kpi-value" id="portalKpiCount">{{ $stats['total_projects'] }} / {{ $stats['total_tasks'] }}</div></div><div class="kpi-icon primary"><i class="bi bi-kanban"></i></div></div>
+        <div class="kpi-meta" id="portalKpiCountMeta">{{ $stats['active_work'] }} Active • {{ $stats['completed_work'] }} Completed</div>
       </div>
     </div>
     <div class="col-xl-3 col-sm-6">
       <div class="kpi-card">
-        <div class="kpi-top"><div><div class="kpi-label">Total Agreed (₹)</div><div class="kpi-value tabular-nums">₹{{ number_format($stats['total_agreed'], 0) }}</div></div><div class="kpi-icon info"><i class="bi bi-briefcase"></i></div></div>
-        <div class="kpi-meta">Paid {{ $paidPct }}% of total contract</div>
+        <div class="kpi-top"><div><div class="kpi-label">Total Agreed (₹)</div><div class="kpi-value tabular-nums" id="portalKpiAgreed">₹{{ number_format($stats['total_agreed'], 0) }}</div></div><div class="kpi-icon info"><i class="bi bi-briefcase"></i></div></div>
+        <div class="kpi-meta" id="portalKpiAgreedMeta">Paid {{ $paidPct }}% of total contract</div>
       </div>
     </div>
     <div class="col-xl-3 col-sm-6">
       <div class="kpi-card">
-        <div class="kpi-top"><div><div class="kpi-label">Total Received (₹)</div><div class="kpi-value text-success tabular-nums">₹{{ number_format($stats['total_paid'], 0) }}</div></div><div class="kpi-icon success"><i class="bi bi-check-circle"></i></div></div>
+        <div class="kpi-top"><div><div class="kpi-label">Total Received (₹)</div><div class="kpi-value text-success tabular-nums" id="portalKpiPaid">₹{{ number_format($stats['total_paid'], 0) }}</div></div><div class="kpi-icon success"><i class="bi bi-check-circle"></i></div></div>
         <div class="kpi-meta">{{ $payments->count() }} payout(s) received</div>
       </div>
     </div>
     <div class="col-xl-3 col-sm-6">
       <div class="kpi-card">
-        <div class="kpi-top"><div><div class="kpi-label">Pending Balance (₹)</div><div class="kpi-value text-danger tabular-nums">₹{{ number_format($stats['total_pending'], 0) }}</div></div><div class="kpi-icon danger"><i class="bi bi-wallet2"></i></div></div>
+        <div class="kpi-top"><div><div class="kpi-label">Pending Balance (₹)</div><div class="kpi-value text-danger tabular-nums" id="portalKpiPending">₹{{ number_format($stats['total_pending'], 0) }}</div></div><div class="kpi-icon danger"><i class="bi bi-wallet2"></i></div></div>
         <div class="kpi-meta">Completed work receivable</div>
       </div>
     </div>
   </div>
 
+  @php
+    $portalCategories = $assignments->pluck('category_name')
+      ->merge($tasks->pluck('category_name'))
+      ->filter()
+      ->unique()
+      ->sort()
+      ->values();
+    $portalAllCount = $assignments->count() + $tasks->count();
+    $portalActiveCount = $assignments->where('work_status', '!=', 'Completed')->count() + $tasks->where('work_status', '!=', 'Completed')->count();
+    $portalCompletedCount = $assignments->where('work_status', 'Completed')->count() + $tasks->where('work_status', 'Completed')->count();
+  @endphp
+
+  <!-- Portal Filter Toolbar -->
+  @if($portalAllCount > 0)
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3" id="portalFilterBar">
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <div class="nav frl-seg-pills" role="tablist">
+          <button type="button" class="nav-link btn btn-sm border-0 portal-status-tab" data-filter="active">
+            Active <span class="badge rounded-pill bg-primary bg-opacity-10 text-primary ms-1 portal-tab-count" data-count-for="active">{{ $portalActiveCount }}</span>
+          </button>
+          <button type="button" class="nav-link btn btn-sm border-0 portal-status-tab" data-filter="completed">
+            Completed <span class="badge rounded-pill bg-success bg-opacity-10 text-success ms-1 portal-tab-count" data-count-for="completed">{{ $portalCompletedCount }}</span>
+          </button>
+          <button type="button" class="nav-link btn btn-sm border-0 active portal-status-tab" data-filter="all">
+            All <span class="badge rounded-pill bg-white text-primary ms-1 portal-tab-count" data-count-for="all">{{ $portalAllCount }}</span>
+          </button>
+        </div>
+
+        <div class="input-group input-group-sm" style="width:auto;min-width:165px;">
+          <span class="input-group-text bg-white"><i class="bi bi-cash-coin text-success"></i></span>
+          <select class="form-select form-select-sm" id="portalPayFilter" aria-label="Filter by Payment Status">
+            <option value="">All Pay Status</option>
+            <option value="Pending">Pending</option>
+            <option value="Partial">Partial</option>
+            <option value="Paid">Paid</option>
+          </select>
+        </div>
+
+        @if($portalCategories->isNotEmpty())
+          <div class="input-group input-group-sm" style="width:auto;min-width:175px;">
+            <span class="input-group-text bg-white"><i class="bi bi-funnel text-primary"></i></span>
+            <select class="form-select form-select-sm" id="portalCatFilter" aria-label="Filter by Category">
+              <option value="">All Categories</option>
+              @foreach($portalCategories as $catName)
+                <option value="{{ $catName }}">{{ $catName }}</option>
+              @endforeach
+            </select>
+          </div>
+        @endif
+
+        <button type="button" class="btn btn-sm btn-outline-secondary d-none" id="portalFilterReset">
+          <i class="bi bi-x-lg me-1"></i>Reset
+        </button>
+      </div>
+
+      <div class="d-flex flex-wrap align-items-center gap-2 fs-12 tabular-nums" id="portalVisibleSummary">
+        <span class="badge-soft badge-soft-primary">Agreed: <strong class="ms-1 portal-vis-agreed">₹{{ number_format($stats['total_agreed'], 0) }}</strong></span>
+        <span class="badge-soft badge-soft-success">Paid: <strong class="ms-1 portal-vis-paid">₹{{ number_format($stats['total_paid'], 0) }}</strong></span>
+        <span class="badge-soft badge-soft-danger">Due: <strong class="ms-1 portal-vis-due">₹{{ number_format(max(0, $stats['total_agreed'] - $stats['total_paid']), 0) }}</strong></span>
+      </div>
+    </div>
+  @endif
+
   <!-- Section 1: My Assigned Projects -->
   <div class="card border-0 shadow-sm mb-4">
-    <div class="card-header bg-transparent py-3 d-flex justify-content-between align-items-center">
+    <div class="card-header bg-transparent py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
       <h6 class="fw-bold mb-0"><i class="bi bi-kanban text-primary me-2"></i>My Assigned Projects (Project Basis)</h6>
-      <span class="badge-soft badge-soft-primary">{{ $assignments->count() }} Project(s)</span>
+      <div class="d-flex flex-wrap align-items-center gap-2 fs-11 tabular-nums">
+        <span class="badge-soft badge-soft-primary" id="portalProjCountBadge">{{ $assignments->count() }} Project(s)</span>
+        <span class="text-muted fw-600" id="portalProjSumMeta"></span>
+      </div>
     </div>
     <div class="table-responsive">
-          <table class="table table-erp mb-0">
+          <table class="table table-erp mb-0" id="portalProjectsTable">
             <thead>
               <tr>
                 <th>Project</th>
@@ -172,7 +246,14 @@
                     default => 'background-color:rgba(100,116,139,0.12);color:#334155;border-color:#CBD5E1;',
                   };
                 @endphp
-                <tr>
+                <tr class="portal-filter-row"
+                    data-item-type="project"
+                    data-status-group="{{ $a->work_status === 'Completed' ? 'completed' : 'active' }}"
+                    data-pay-status="{{ $a->payment_status }}"
+                    data-category="{{ $a->category_name ?? '' }}"
+                    data-agreed="{{ $agreed }}"
+                    data-paid="{{ $paid }}"
+                    data-due="{{ $dueAmt }}">
                   <td>
                     <div class="fw-600">{{ $a->project_name }}</div>
                     <div class="fs-11 text-muted d-flex flex-wrap align-items-center gap-2 mt-1">
@@ -218,6 +299,9 @@
               @empty
                 <tr><td colspan="7" class="text-center text-muted py-5">No projects assigned to you yet.</td></tr>
               @endforelse
+              <tr class="portal-empty-row" data-empty-for="project" style="display:none;">
+                <td colspan="7" class="text-center text-muted py-4">No projects match the selected filter.</td>
+              </tr>
         </tbody>
       </table>
     </div>
@@ -225,12 +309,20 @@
 
   <!-- Section 2: My Assigned Tasks -->
   <div class="card border-0 shadow-sm mb-4">
-    <div class="card-header bg-transparent py-3 d-flex justify-content-between align-items-center">
+    <div class="card-header bg-transparent py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
       <h6 class="fw-bold mb-0"><i class="bi bi-check2-square text-primary me-2"></i>My Assigned Tasks (Task Basis)</h6>
-      <span class="badge-soft badge-soft-primary">{{ $tasks->count() }} Task(s)</span>
+      <div class="d-flex flex-wrap align-items-center gap-2 fs-11 tabular-nums">
+        <span class="badge-soft badge-soft-primary" id="portalTaskCountBadge">{{ $tasks->count() }} Task(s)</span>
+        <span class="text-muted fw-600" id="portalTaskSumMeta"></span>
+        @if($freelancer)
+          <button type="button" class="btn btn-sm btn-primary py-1 px-2 fs-12" data-bs-toggle="modal" data-bs-target="#createPortalTaskModal">
+            <i class="bi bi-plus-lg me-1"></i>Create Task
+          </button>
+        @endif
+      </div>
     </div>
     <div class="table-responsive">
-          <table class="table table-erp mb-0">
+          <table class="table table-erp mb-0" id="portalTasksTable">
             <thead>
               <tr>
                 <th>Task</th>
@@ -258,7 +350,14 @@
                     default => 'background-color:rgba(100,116,139,0.12);color:#334155;border-color:#CBD5E1;',
                   };
                 @endphp
-                <tr>
+                <tr class="portal-filter-row"
+                    data-item-type="task"
+                    data-status-group="{{ $t->work_status === 'Completed' ? 'completed' : 'active' }}"
+                    data-pay-status="{{ $t->payment_status }}"
+                    data-category="{{ $t->category_name ?? '' }}"
+                    data-agreed="{{ $agreed }}"
+                    data-paid="{{ $paid }}"
+                    data-due="{{ $dueAmt }}">
                   <td>
                     <div class="fw-600">{{ $t->task_title }}</div>
                     @if(!empty($t->description))
@@ -308,6 +407,9 @@
               @empty
                 <tr><td colspan="7" class="text-center text-muted py-5">No tasks assigned to you yet.</td></tr>
               @endforelse
+              <tr class="portal-empty-row" data-empty-for="task" style="display:none;">
+                <td colspan="7" class="text-center text-muted py-4">No tasks match the selected filter.</td>
+              </tr>
         </tbody>
       </table>
     </div>
@@ -450,6 +552,92 @@
       </div>
     </div>
   @endforeach
+  @if($freelancer)
+    <!-- Create Task Modal (Freelancer Portal) -->
+    <div class="modal fade" id="createPortalTaskModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+          <form method="POST" action="{{ route('freelancer.portal.tasks.store') }}">
+            @csrf
+            <div class="modal-header">
+              <h6 class="modal-title fw-bold"><i class="bi bi-plus-circle text-primary me-1"></i>Create New Task</h6>
+              <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body row g-3">
+              <div class="col-md-4">
+                <label class="form-label">Task Code <span class="text-muted fs-11">(Auto)</span></label>
+                <input type="text" class="form-control bg-light" value="{{ $nextTaskCode ?? 'Auto' }}" readonly>
+              </div>
+              <div class="col-md-8">
+                <label class="form-label required">Task Title</label>
+                <input type="text" name="task_title" class="form-control" value="{{ old('task_title') }}" placeholder="e.g. Digiyog Instagram Carousel" required>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Project (Optional)</label>
+                <select name="freelancer_project_id" class="form-select">
+                  <option value="">Standalone Task</option>
+                  @foreach($assignments as $ap)
+                    <option value="{{ $ap->id }}" @selected((int) old('freelancer_project_id') === (int) $ap->id)>
+                      {{ $ap->project_code }} — {{ $ap->project_name }}
+                    </option>
+                  @endforeach
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Category <span class="text-muted fs-11">(Auto-fills rate × qty)</span></label>
+                <select name="freelancer_category_id" class="form-select portal-cat-select">
+                  <option value="">No category</option>
+                  @foreach(($categories ?? collect()) as $cat)
+                    <option value="{{ $cat->id }}" data-payment="{{ (float) $cat->default_payment }}" @selected((int) old('freelancer_category_id') === (int) $cat->id)>
+                      {{ $cat->name }} (₹{{ number_format((float) $cat->default_payment, 0) }})
+                    </option>
+                  @endforeach
+                </select>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label required">Priority</label>
+                <select name="priority" class="form-select" required>
+                  @foreach(['Low', 'Medium', 'High', 'Critical'] as $pr)
+                    <option value="{{ $pr }}" @selected(old('priority', 'Medium') === $pr)>{{ $pr }}</option>
+                  @endforeach
+                </select>
+              </div>
+              <div class="col-md-2">
+                <label class="form-label required">Qty</label>
+                <input type="number" name="qty" class="form-control portal-cat-qty" min="1" value="{{ old('qty', 1) }}" required>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label">Task Amount (₹)</label>
+                <input type="number" step="0.01" min="0" name="agreed_amount" class="form-control portal-cat-payment" value="{{ old('agreed_amount', 0) }}" placeholder="0">
+                <div class="form-text fs-11 portal-rate-hint d-none"></div>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">Work Status</label>
+                <select name="work_status" class="form-select">
+                  @foreach(['Assigned', 'In Progress', 'In Review', 'Completed', 'On Hold'] as $ws)
+                    <option value="{{ $ws }}" @selected(old('work_status', 'Assigned') === $ws)>{{ $ws }}</option>
+                  @endforeach
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">Due Date</label>
+                <input type="date" name="due_date" class="form-control" value="{{ old('due_date') }}">
+              </div>
+              <div class="col-12">
+                <label class="form-label">Description / Notes</label>
+                <textarea name="description" class="form-control" rows="2" placeholder="Details or deliverables for this task...">{{ old('description') }}</textarea>
+              </div>
+              @include('freelancers.partials.drive-links-input')
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+              <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-check2-circle me-1"></i>Create Task</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  @endif
 @endsection
 
 @push('scripts')
@@ -462,7 +650,226 @@
       'On Hold':     { bg: 'rgba(220,38,38,0.10)',  color: '#B91C1C', border: '#FCA5A5' },
       'Assigned':    { bg: 'rgba(100,116,139,0.12)',color: '#334155', border: '#CBD5E1' }
     };
+    const fmtInr = n => '₹' + Math.round(Number(n || 0)).toLocaleString('en-IN');
+
+    function applyPortalFilters(statusFilter) {
+      const bar = document.getElementById('portalFilterBar');
+      if (!bar) return;
+
+      const payVal = document.getElementById('portalPayFilter')?.value || '';
+      const catVal = document.getElementById('portalCatFilter')?.value || '';
+      const resetBtn = document.getElementById('portalFilterReset');
+      const rows = document.querySelectorAll('tr.portal-filter-row');
+
+      let tabActive = 0, tabCompleted = 0, tabAll = 0;
+      let visProj = 0, visTask = 0, visActive = 0, visCompleted = 0;
+      let visAgreed = 0, visPaid = 0, visDue = 0, visCompletedPending = 0;
+      let projAgreed = 0, projDue = 0;
+      let taskAgreed = 0, taskDue = 0;
+
+      rows.forEach(row => {
+        const payMatch = !payVal || row.dataset.payStatus === payVal;
+        const catMatch = !catVal || row.dataset.category === catVal;
+        const matchesMeta = payMatch && catMatch;
+        const group = row.dataset.statusGroup;
+
+        if (matchesMeta) {
+          tabAll++;
+          if (group === 'completed') tabCompleted++;
+          else tabActive++;
+        }
+
+        const show = matchesMeta && (statusFilter === 'all' || group === statusFilter);
+        row.style.display = show ? '' : 'none';
+
+        if (show) {
+          const agreed = parseFloat(row.dataset.agreed || '0') || 0;
+          const paid = parseFloat(row.dataset.paid || '0') || 0;
+          const due = parseFloat(row.dataset.due || '0') || 0;
+          visAgreed += agreed;
+          visPaid += paid;
+          visDue += due;
+          if (group === 'completed') {
+            visCompleted++;
+            visCompletedPending += due;
+          } else {
+            visActive++;
+          }
+          if (row.dataset.itemType === 'project') {
+            visProj++;
+            projAgreed += agreed;
+            projDue += due;
+          } else {
+            visTask++;
+            taskAgreed += agreed;
+            taskDue += due;
+          }
+        }
+      });
+
+      const emptyProj = document.querySelector('tr.portal-empty-row[data-empty-for="project"]');
+      const emptyTask = document.querySelector('tr.portal-empty-row[data-empty-for="task"]');
+      const hasAnyProj = document.querySelectorAll('tr.portal-filter-row[data-item-type="project"]').length > 0;
+      const hasAnyTask = document.querySelectorAll('tr.portal-filter-row[data-item-type="task"]').length > 0;
+      if (emptyProj) emptyProj.style.display = (hasAnyProj && visProj === 0) ? '' : 'none';
+      if (emptyTask) emptyTask.style.display = (hasAnyTask && visTask === 0) ? '' : 'none';
+
+      const activeBadge = bar.querySelector('.portal-tab-count[data-count-for="active"]');
+      const completedBadge = bar.querySelector('.portal-tab-count[data-count-for="completed"]');
+      const allBadge = bar.querySelector('.portal-tab-count[data-count-for="all"]');
+      if (activeBadge) activeBadge.textContent = String(tabActive);
+      if (completedBadge) completedBadge.textContent = String(tabCompleted);
+      if (allBadge) allBadge.textContent = String(tabAll);
+
+      bar.querySelectorAll('.portal-status-tab').forEach(btn => {
+        const isActive = btn.dataset.filter === statusFilter;
+        btn.classList.toggle('active', isActive);
+        const badge = btn.querySelector('.portal-tab-count');
+        if (badge) {
+          badge.className = isActive
+            ? 'badge rounded-pill bg-white text-primary ms-1 portal-tab-count'
+            : (btn.dataset.filter === 'completed'
+              ? 'badge rounded-pill bg-success bg-opacity-10 text-success ms-1 portal-tab-count'
+              : 'badge rounded-pill bg-primary bg-opacity-10 text-primary ms-1 portal-tab-count');
+        }
+      });
+
+      const isFiltered = statusFilter !== 'all' || Boolean(payVal) || Boolean(catVal);
+      if (resetBtn) resetBtn.classList.toggle('d-none', !isFiltered);
+
+      const pct = visAgreed > 0 ? Math.min(100, Math.round((visPaid / visAgreed) * 100)) : 0;
+      const kpiCount = document.getElementById('portalKpiCount');
+      const kpiCountMeta = document.getElementById('portalKpiCountMeta');
+      const kpiAgreed = document.getElementById('portalKpiAgreed');
+      const kpiAgreedMeta = document.getElementById('portalKpiAgreedMeta');
+      const kpiPaid = document.getElementById('portalKpiPaid');
+      const kpiPending = document.getElementById('portalKpiPending');
+
+      if (kpiCount) kpiCount.textContent = `${visProj} / ${visTask}`;
+      if (kpiCountMeta) kpiCountMeta.textContent = `${visActive} Active • ${visCompleted} Completed`;
+      if (kpiAgreed) kpiAgreed.textContent = fmtInr(visAgreed);
+      if (kpiAgreedMeta) kpiAgreedMeta.textContent = isFiltered ? `Paid ${pct}% of filtered work` : `Paid ${pct}% of total contract`;
+      if (kpiPaid) kpiPaid.textContent = fmtInr(visPaid);
+      if (kpiPending) kpiPending.textContent = fmtInr(visCompletedPending);
+
+      const visAgreedEl = document.querySelector('#portalVisibleSummary .portal-vis-agreed');
+      const visPaidEl = document.querySelector('#portalVisibleSummary .portal-vis-paid');
+      const visDueEl = document.querySelector('#portalVisibleSummary .portal-vis-due');
+      if (visAgreedEl) visAgreedEl.textContent = fmtInr(visAgreed);
+      if (visPaidEl) visPaidEl.textContent = fmtInr(visPaid);
+      if (visDueEl) visDueEl.textContent = fmtInr(visDue);
+
+      const projBadge = document.getElementById('portalProjCountBadge');
+      const projSumMeta = document.getElementById('portalProjSumMeta');
+      const taskBadge = document.getElementById('portalTaskCountBadge');
+      const taskSumMeta = document.getElementById('portalTaskSumMeta');
+      if (projBadge) projBadge.textContent = `${visProj} Project(s)`;
+      if (projSumMeta) projSumMeta.textContent = visProj > 0 ? `Agreed: ${fmtInr(projAgreed)} • Due: ${fmtInr(projDue)}` : '';
+      if (taskBadge) taskBadge.textContent = `${visTask} Task(s)`;
+      if (taskSumMeta) taskSumMeta.textContent = visTask > 0 ? `Agreed: ${fmtInr(taskAgreed)} • Due: ${fmtInr(taskDue)}` : '';
+    }
+
+    if (document.getElementById('portalFilterBar')) {
+      applyPortalFilters('all');
+    }
+
+    function formatPortalAmount(val) {
+      const n = Number(val);
+      if (isNaN(n)) return '0';
+      return Number.isInteger(n) ? String(n) : n.toFixed(2);
+    }
+
+    function syncPortalTaskRate(form) {
+      if (!form) return;
+      const catSelect = form.querySelector('.portal-cat-select');
+      const qtyInput = form.querySelector('.portal-cat-qty');
+      const amtInput = form.querySelector('.portal-cat-payment');
+      const hintEl = form.querySelector('.portal-rate-hint');
+      if (!catSelect || !amtInput) return;
+
+      const opt = catSelect.options[catSelect.selectedIndex];
+      const unitRate = opt && opt.value !== '' ? (parseFloat(opt.dataset.payment || '0') || 0) : null;
+      const qty = Math.max(1, parseInt(qtyInput?.value || '1', 10) || 1);
+
+      if (unitRate !== null && unitRate > 0) {
+        const total = unitRate * qty;
+        amtInput.value = formatPortalAmount(total);
+        amtInput.readOnly = true;
+        amtInput.classList.add('bg-light');
+        if (hintEl) {
+          hintEl.textContent = `Auto: ₹${formatPortalAmount(unitRate)} × ${qty} = ₹${formatPortalAmount(total)}`;
+          hintEl.classList.remove('d-none');
+        }
+      } else {
+        amtInput.readOnly = false;
+        amtInput.classList.remove('bg-light');
+        if (hintEl) {
+          hintEl.textContent = '';
+          hintEl.classList.add('d-none');
+        }
+      }
+    }
+
+    const portalCreateForm = document.querySelector('#createPortalTaskModal form');
+    if (portalCreateForm) syncPortalTaskRate(portalCreateForm);
+
+    document.addEventListener('input', function (e) {
+      if (e.target.matches('.portal-cat-qty')) {
+        syncPortalTaskRate(e.target.closest('form'));
+      }
+    });
+
+    document.addEventListener('click', function (e) {
+      const addBtn = e.target.closest('.frl-add-link-btn');
+      if (addBtn) {
+        const group = addBtn.closest('.frl-links-group');
+        const list = group?.querySelector('.frl-links-list');
+        if (!list) return;
+        const row = document.createElement('div');
+        row.className = 'input-group input-group-sm frl-link-row';
+        row.innerHTML = '<span class="input-group-text"><i class="bi bi-folder2-open text-primary"></i></span>'
+          + '<input type="url" name="drive_links[]" class="form-control" placeholder="https://drive.google.com/...">'
+          + '<button type="button" class="btn btn-outline-danger frl-remove-link-btn" title="Remove"><i class="bi bi-x-lg"></i></button>';
+        list.appendChild(row);
+        return;
+      }
+
+      const remBtn = e.target.closest('.frl-remove-link-btn');
+      if (remBtn) {
+        const group = remBtn.closest('.frl-links-group');
+        const rows = group?.querySelectorAll('.frl-link-row');
+        const row = remBtn.closest('.frl-link-row');
+        if (rows && rows.length > 1) {
+          row?.remove();
+        } else if (row) {
+          const inp = row.querySelector('input');
+          if (inp) inp.value = '';
+        }
+        return;
+      }
+
+      const tabBtn = e.target.closest('.portal-status-tab');
+      if (tabBtn) {
+        applyPortalFilters(tabBtn.dataset.filter || 'all');
+        return;
+      }
+      if (e.target.closest('#portalFilterReset')) {
+        const payEl = document.getElementById('portalPayFilter');
+        const catEl = document.getElementById('portalCatFilter');
+        if (payEl) payEl.value = '';
+        if (catEl) catEl.value = '';
+        applyPortalFilters('all');
+      }
+    });
+
     document.addEventListener('change', function (e) {
+      if (e.target.matches('.portal-cat-select')) {
+        syncPortalTaskRate(e.target.closest('form'));
+      }
+      if (e.target.matches('#portalPayFilter, #portalCatFilter')) {
+        const activeTab = document.querySelector('.portal-status-tab.active');
+        applyPortalFilters(activeTab?.dataset.filter || 'all');
+      }
       if (!e.target.matches('.frl-status-select')) return;
       const s = styleMap[e.target.value] || styleMap['Assigned'];
       e.target.style.backgroundColor = s.bg;

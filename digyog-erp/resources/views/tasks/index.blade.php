@@ -16,7 +16,7 @@
     <div class="col-xl-3 col-sm-6">
       <div class="kpi-card task-kpi-filter active" data-filter-status="all" style="cursor:pointer;box-shadow:0 0 0 2px #2563EB;">
         <div class="kpi-top">
-          <div><div class="kpi-label">Total Tasks</div><div class="kpi-value">{{ $stats['total'] }}</div></div>
+          <div><div class="kpi-label">Total Tasks</div><div class="kpi-value" id="taskKpiTotal">{{ $stats['total'] }}</div></div>
           <div class="kpi-icon primary"><i class="bi bi-check2-square"></i></div>
         </div>
         <div class="kpi-meta">Visible in your scope</div>
@@ -25,7 +25,7 @@
     <div class="col-xl-3 col-sm-6">
       <div class="kpi-card task-kpi-filter" data-filter-status="In Progress" style="cursor:pointer;">
         <div class="kpi-top">
-          <div><div class="kpi-label">In Progress</div><div class="kpi-value">{{ $stats['in_progress'] }}</div></div>
+          <div><div class="kpi-label">In Progress</div><div class="kpi-value" id="taskKpiInProgress">{{ $stats['in_progress'] }}</div></div>
           <div class="kpi-icon info"><i class="bi bi-play-circle-fill"></i></div>
         </div>
         <div class="kpi-meta">Active work items</div>
@@ -34,7 +34,7 @@
     <div class="col-xl-3 col-sm-6">
       <div class="kpi-card task-kpi-filter" data-filter-status="Overdue" style="cursor:pointer;">
         <div class="kpi-top">
-          <div><div class="kpi-label">Overdue</div><div class="kpi-value">{{ $stats['overdue'] }}</div></div>
+          <div><div class="kpi-label">Overdue</div><div class="kpi-value" id="taskKpiOverdue">{{ $stats['overdue'] }}</div></div>
           <div class="kpi-icon danger"><i class="bi bi-exclamation-octagon-fill"></i></div>
         </div>
         <div class="kpi-meta">Past deadline</div>
@@ -43,7 +43,7 @@
     <div class="col-xl-3 col-sm-6">
       <div class="kpi-card task-kpi-filter" data-filter-status="Completed" style="cursor:pointer;">
         <div class="kpi-top">
-          <div><div class="kpi-label">Completed</div><div class="kpi-value">{{ $stats['completed'] }}</div></div>
+          <div><div class="kpi-label">Completed</div><div class="kpi-value" id="taskKpiCompleted">{{ $stats['completed'] }}</div></div>
           <div class="kpi-icon success"><i class="bi bi-check-circle-fill"></i></div>
         </div>
         <div class="kpi-meta">Finished tasks</div>
@@ -59,10 +59,26 @@
           <span class="input-group-text bg-transparent"><i class="bi bi-search text-muted"></i></span>
           <input type="search" name="q" value="{{ request('q') }}" class="form-control" placeholder="Search task code, title...">
         </div>
+        @if(!($isEmployee ?? false))
+          <select name="assignee_id" id="taskAssigneeFilter" class="form-select form-select-sm" style="width:auto;min-width:175px;padding-right:2rem;" aria-label="Filter by Employee">
+            <option value="">All Employees</option>
+            @foreach($employees as $emp)
+              <option value="{{ $emp->id }}" @selected((int) ($selectedAssigneeId ?? 0) === (int) $emp->id)>
+                {{ trim($emp->first_name . ' ' . ($emp->last_name ?? '')) }} ({{ $emp->employee_code }})
+              </option>
+            @endforeach
+          </select>
+        @endif
         <select name="project_id" class="form-select form-select-sm" style="width:auto;min-width:155px;padding-right:2rem;">
           <option value="">All Projects</option>
           @foreach($projects as $p)
             <option value="{{ $p->id }}" @selected(request('project_id') == $p->id)>{{ $p->code }} — {{ $p->name }}</option>
+          @endforeach
+        </select>
+        <select name="category_id" id="taskCategoryFilter" class="form-select form-select-sm" style="width:auto;min-width:145px;padding-right:2rem;" aria-label="Filter by Category">
+          <option value="">All Categories</option>
+          @foreach($categories as $cat)
+            <option value="{{ $cat->id }}" @selected((int) ($selectedCategoryId ?? 0) === (int) $cat->id)>{{ $cat->name }}</option>
           @endforeach
         </select>
         <select name="status" class="form-select form-select-sm" style="width:auto;min-width:135px;padding-right:2rem;">
@@ -78,8 +94,10 @@
           @endforeach
         </select>
         <button type="submit" class="btn btn-sm btn-primary">Filter</button>
-        @if(request('q') || request('project_id') || request('status') || request('priority'))
+        @if(request('q') || request('project_id') || request('status') || request('priority') || ($selectedAssigneeId ?? null) || ($selectedCategoryId ?? null))
           <a href="{{ route('tasks.index') }}" class="btn btn-sm btn-outline-secondary">Reset</a>
+        @else
+          <a href="{{ route('tasks.index') }}" class="btn btn-sm btn-outline-secondary d-none" id="taskLiveResetBtn">Reset</a>
         @endif
         <span class="ms-lg-auto badge-soft badge-soft-primary" id="tasksTotalBadge">
           {{ $tasks->count() }} Task(s)
@@ -91,8 +109,11 @@
   <!-- Unified Tasks Table -->
   @if($tasks->isNotEmpty())
     @php
-      $activeTasksCount = $tasks->where('status', '!=', 'Completed')->count();
-      $completedTasksCount = $tasks->where('status', 'Completed')->count();
+      $scopedInitialTasks = $tasks
+        ->when($selectedAssigneeId ?? null, fn ($c, $aid) => $c->where('assignee_id', $aid))
+        ->when($selectedCategoryId ?? null, fn ($c, $cid) => $c->where('category_id', $cid));
+      $activeTasksCount = $scopedInitialTasks->where('status', '!=', 'Completed')->count();
+      $completedTasksCount = $scopedInitialTasks->where('status', 'Completed')->count();
       $defaultTaskTab = request('status') === 'Completed' ? 'completed' : (request('status') ? 'all' : 'active');
     @endphp
     <div id="tasksTabSection">
@@ -105,7 +126,7 @@
             Completed <span class="badge rounded-pill bg-success bg-opacity-10 text-success ms-1 task-tab-count" data-count-for="completed">{{ $completedTasksCount }}</span>
           </button>
           <button type="button" class="nav-link btn btn-sm border-0 task-status-tab {{ $defaultTaskTab === 'all' ? 'active' : '' }}" data-filter="all" style="border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;">
-            All <span class="badge rounded-pill bg-secondary bg-opacity-10 text-secondary ms-1 task-tab-count" data-count-for="all">{{ $tasks->count() }}</span>
+            All <span class="badge rounded-pill bg-secondary bg-opacity-10 text-secondary ms-1 task-tab-count" data-count-for="all">{{ $scopedInitialTasks->count() }}</span>
           </button>
         </div>
       </div>
@@ -168,14 +189,20 @@
                   }
                 }
               @endphp
+              @php
+                $hideInitial = (($selectedAssigneeId ?? null) && (int) $t->assignee_id !== (int) $selectedAssigneeId)
+                  || (($selectedCategoryId ?? null) && (int) $t->category_id !== (int) $selectedCategoryId);
+              @endphp
               <tr class="task-time-row"
                   data-task-status="{{ $t->status }}"
                   data-status-group="{{ $t->status === 'Completed' ? 'completed' : 'active' }}"
+                  data-assignee-id="{{ $t->assignee_id ?? '' }}"
+                  data-category-id="{{ $t->category_id ?? '' }}"
                   data-base-mins="{{ $actualMins }}"
                   data-started="{{ $runningIso ?? '' }}"
                   data-normal="{{ $catNormal }}"
                   data-delay="{{ $catDelay }}"
-                  style="{{ $rowBg }}{{ $rowBorder }}">
+                  style="{{ $rowBg }}{{ $rowBorder }}{{ $hideInitial ? 'display:none;' : '' }}">
                 <td class="text-center text-muted fw-600 tabular-nums task-row-num">{{ $loop->iteration }}</td>
                 <td><span class="code-pill">{{ $t->code }}</span></td>
                 <td>
@@ -249,7 +276,7 @@
               </tr>
             @endforeach
             <tr class="task-empty-filter-row" style="display:none;">
-              <td colspan="10" class="text-center text-muted py-4">No tasks in this tab.</td>
+              <td colspan="10" class="text-center text-muted py-4">No tasks match the selected filter.</td>
             </tr>
           </tbody>
         </table>
@@ -425,14 +452,28 @@
     if (mInput) mInput.value = mins % 60;
   });
 
-  // Clickable KPI Cards & Active/Completed/All Tabs filter tasks instantly
+  // Clickable KPI Cards, Active/Completed/All Tabs, Employee & Category filters update counts instantly
   (function () {
     const cards = document.querySelectorAll('#taskKpiFilterStrip .task-kpi-filter');
     const tabSection = document.getElementById('tasksTabSection');
     const rows = Array.from(document.querySelectorAll('tr.task-time-row'));
     const emptyRow = document.querySelector('tr.task-empty-filter-row');
     const totalBadge = document.getElementById('tasksTotalBadge');
+    const assigneeSelect = document.getElementById('taskAssigneeFilter');
+    const categorySelect = document.getElementById('taskCategoryFilter');
+    const liveResetBtn = document.getElementById('taskLiveResetBtn');
     const tabButtons = tabSection ? Array.from(tabSection.querySelectorAll('.task-status-tab')) : [];
+    const activeCountBadge = tabSection?.querySelector('.task-tab-count[data-count-for="active"]');
+    const completedCountBadge = tabSection?.querySelector('.task-tab-count[data-count-for="completed"]');
+    const allCountBadge = tabSection?.querySelector('.task-tab-count[data-count-for="all"]');
+
+    const kpiTotalEl = document.getElementById('taskKpiTotal');
+    const kpiInProgressEl = document.getElementById('taskKpiInProgress');
+    const kpiOverdueEl = document.getElementById('taskKpiOverdue');
+    const kpiCompletedEl = document.getElementById('taskKpiCompleted');
+
+    let currentMode = tabButtons.find(b => b.classList.contains('active'))?.dataset.filter || 'active';
+    let currentIsExact = false;
 
     function updateTabButtons(activeFilter) {
       tabButtons.forEach(btn => {
@@ -444,12 +485,38 @@
       });
     }
 
-    function applyTaskFilter(filterMode, isExactStatus = false) {
+    function applyTaskFilter(filterMode, isExactStatus = false, syncUrl = false) {
+      currentMode = filterMode;
+      currentIsExact = isExactStatus;
+
+      const assigneeVal = assigneeSelect ? assigneeSelect.value : '';
+      const categoryVal = categorySelect ? categorySelect.value : '';
+
+      let scopedTotal = 0;
+      let scopedActive = 0;
+      let scopedCompleted = 0;
+      let scopedInProgress = 0;
+      let scopedOverdue = 0;
       let visibleTotal = 0;
+
       rows.forEach(row => {
-        const match = isExactStatus
+        const matchesAssignee = !assigneeVal || row.dataset.assigneeId === assigneeVal;
+        const matchesCategory = !categoryVal || row.dataset.categoryId === categoryVal;
+        const matchesScope = matchesAssignee && matchesCategory;
+
+        if (matchesScope) {
+          scopedTotal++;
+          if (row.dataset.taskStatus === 'Completed') scopedCompleted++;
+          else scopedActive++;
+          if (row.dataset.taskStatus === 'In Progress') scopedInProgress++;
+          if (row.dataset.taskStatus === 'Overdue') scopedOverdue++;
+        }
+
+        const matchesStatus = isExactStatus
           ? (filterMode === 'all' || row.dataset.taskStatus === filterMode)
           : (filterMode === 'all' || row.dataset.statusGroup === filterMode);
+
+        const match = matchesScope && matchesStatus;
         row.style.display = match ? '' : 'none';
         if (match) {
           visibleTotal++;
@@ -461,6 +528,28 @@
       if (emptyRow) emptyRow.style.display = visibleTotal === 0 ? '' : 'none';
       if (totalBadge) totalBadge.textContent = visibleTotal + ' Task(s)';
 
+      if (activeCountBadge) activeCountBadge.textContent = String(scopedActive);
+      if (completedCountBadge) completedCountBadge.textContent = String(scopedCompleted);
+      if (allCountBadge) allCountBadge.textContent = String(scopedTotal);
+
+      if (kpiTotalEl) kpiTotalEl.textContent = String(scopedTotal);
+      if (kpiInProgressEl) kpiInProgressEl.textContent = String(scopedInProgress);
+      if (kpiOverdueEl) kpiOverdueEl.textContent = String(scopedOverdue);
+      if (kpiCompletedEl) kpiCompletedEl.textContent = String(scopedCompleted);
+
+      if (liveResetBtn) {
+        liveResetBtn.classList.toggle('d-none', !assigneeVal && !categoryVal);
+      }
+
+      if (syncUrl) {
+        const url = new URL(window.location.href);
+        if (assigneeVal) url.searchParams.set('assignee_id', assigneeVal);
+        else url.searchParams.delete('assignee_id');
+        if (categoryVal) url.searchParams.set('category_id', categoryVal);
+        else url.searchParams.delete('category_id');
+        window.history.replaceState({}, '', url.toString());
+      }
+
       if (!isExactStatus) {
         updateTabButtons(filterMode);
       } else {
@@ -469,8 +558,7 @@
     }
 
     if (tabButtons.length) {
-      const initialBtn = tabButtons.find(b => b.classList.contains('active'));
-      applyTaskFilter(initialBtn?.dataset.filter || 'active', false);
+      applyTaskFilter(currentMode, false, false);
 
       tabButtons.forEach(btn => {
         btn.addEventListener('click', () => {
@@ -478,9 +566,16 @@
             c.classList.remove('active');
             c.style.boxShadow = '';
           });
-          applyTaskFilter(btn.dataset.filter || 'active', false);
+          applyTaskFilter(btn.dataset.filter || 'active', false, false);
         });
       });
+    }
+
+    if (assigneeSelect) {
+      assigneeSelect.addEventListener('change', () => applyTaskFilter(currentMode, currentIsExact, true));
+    }
+    if (categorySelect) {
+      categorySelect.addEventListener('change', () => applyTaskFilter(currentMode, currentIsExact, true));
     }
 
     cards.forEach(card => {
@@ -492,7 +587,7 @@
         });
         card.classList.add('active');
         card.style.boxShadow = '0 0 0 2px #2563EB';
-        applyTaskFilter(targetStatus, true);
+        applyTaskFilter(targetStatus, true, false);
       });
     });
   })();

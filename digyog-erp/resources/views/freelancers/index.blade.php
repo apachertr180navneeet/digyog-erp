@@ -327,22 +327,48 @@
   @if($section === 'tasks')
     <!-- SECTION 3: Task Basis -->
     @php
-      $activeTasksCount = $tasks->where('work_status', '!=', 'Completed')->count();
-      $completedTasksCount = $tasks->where('work_status', 'Completed')->count();
+      $initialFreelancerId = $selectedFreelancerId ?? null;
+      $initialScopedTasks = $initialFreelancerId ? $tasks->where('freelancer_id', $initialFreelancerId) : $tasks;
+      $activeTasksCount = $initialScopedTasks->where('work_status', '!=', 'Completed')->count();
+      $completedTasksCount = $initialScopedTasks->where('work_status', 'Completed')->count();
     @endphp
     <div class="frl-tab-section" data-frl-section="tasks">
       @if($tasks->isNotEmpty())
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-          <div class="nav frl-seg-pills" role="tablist" style="background:rgba(15,23,42,0.05);padding:4px;border-radius:10px;display:inline-flex;flex-wrap:wrap;gap:4px;">
-            <button type="button" class="nav-link btn btn-sm border-0 active frl-status-tab" data-filter="active" style="border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;">
-              Active <span class="badge rounded-pill bg-white text-primary ms-1 frl-tab-count" data-count-for="active">{{ $activeTasksCount }}</span>
-            </button>
-            <button type="button" class="nav-link btn btn-sm border-0 frl-status-tab" data-filter="completed" style="border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;">
-              Completed <span class="badge rounded-pill bg-success bg-opacity-10 text-success ms-1 frl-tab-count" data-count-for="completed">{{ $completedTasksCount }}</span>
-            </button>
-            <button type="button" class="nav-link btn btn-sm border-0 frl-status-tab" data-filter="all" style="border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;">
-              All <span class="badge rounded-pill bg-secondary bg-opacity-10 text-secondary ms-1 frl-tab-count" data-count-for="all">{{ $tasks->count() }}</span>
-            </button>
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <div class="nav frl-seg-pills" role="tablist" style="background:rgba(15,23,42,0.05);padding:4px;border-radius:10px;display:inline-flex;flex-wrap:wrap;gap:4px;">
+              <button type="button" class="nav-link btn btn-sm border-0 active frl-status-tab" data-filter="active" style="border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;">
+                Active <span class="badge rounded-pill bg-white text-primary ms-1 frl-tab-count" data-count-for="active">{{ $activeTasksCount }}</span>
+              </button>
+              <button type="button" class="nav-link btn btn-sm border-0 frl-status-tab" data-filter="completed" style="border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;">
+                Completed <span class="badge rounded-pill bg-success bg-opacity-10 text-success ms-1 frl-tab-count" data-count-for="completed">{{ $completedTasksCount }}</span>
+              </button>
+              <button type="button" class="nav-link btn btn-sm border-0 frl-status-tab" data-filter="all" style="border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;">
+                All <span class="badge rounded-pill bg-secondary bg-opacity-10 text-secondary ms-1 frl-tab-count" data-count-for="all">{{ $initialScopedTasks->count() }}</span>
+              </button>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <div class="input-group input-group-sm" style="width:auto;min-width:225px;">
+                <span class="input-group-text bg-white"><i class="bi bi-funnel text-primary"></i></span>
+                <select class="form-select form-select-sm frl-freelancer-filter" aria-label="Filter by Freelancer">
+                  <option value="">All Freelancers</option>
+                  @foreach(($allFreelancers ?? $freelancers) as $af)
+                    @php $afName = trim($af->first_name . ' ' . ($af->last_name ?? '')); @endphp
+                    <option value="{{ $af->id }}" @selected((int) $initialFreelancerId === (int) $af->id)>
+                      {{ $afName }} ({{ $af->freelancer_code }})
+                    </option>
+                  @endforeach
+                </select>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-secondary frl-freelancer-reset {{ $initialFreelancerId ? '' : 'd-none' }}">
+                <i class="bi bi-x-lg me-1"></i>Reset
+              </button>
+            </div>
+          </div>
+          <div class="d-flex flex-wrap align-items-center gap-2 fs-12 tabular-nums" id="frlVisibleSummary">
+            <span class="badge-soft badge-soft-primary">Agreed: <strong class="ms-1 frl-vis-agreed">₹0</strong></span>
+            <span class="badge-soft badge-soft-success">Paid: <strong class="ms-1 frl-vis-paid">₹0</strong></span>
+            <span class="badge-soft badge-soft-danger">Due: <strong class="ms-1 frl-vis-due">₹0</strong></span>
           </div>
         </div>
         <div class="card border-0 shadow-sm">
@@ -370,8 +396,15 @@
                     $workTone = match($t->work_status) { 'Completed' => 'success', 'In Progress' => 'primary', 'In Review' => 'warning', default => 'secondary' };
                     $prTone = match($t->priority) { 'Critical' => 'danger', 'High' => 'warning', 'Medium' => 'info', default => 'secondary' };
                     $statusGroup = $t->work_status === 'Completed' ? 'completed' : 'active';
+                    $hideInitial = ($statusGroup === 'completed') || ($initialFreelancerId && (int) $t->freelancer_id !== (int) $initialFreelancerId);
                   @endphp
-                  <tr class="frl-filter-row" data-status-group="{{ $statusGroup }}" @if($statusGroup === 'completed') style="display:none;" @endif>
+                  <tr class="frl-filter-row"
+                      data-status-group="{{ $statusGroup }}"
+                      data-freelancer-id="{{ $t->freelancer_id }}"
+                      data-agreed="{{ (float) $t->agreed_amount }}"
+                      data-paid="{{ (float) $t->paid_amount }}"
+                      data-due="{{ $dueAmt }}"
+                      @if($hideInitial) style="display:none;" @endif>
                     <td class="text-center text-muted fw-600 tabular-nums frl-row-num">{{ $loop->iteration }}</td>
                     <td>
                       <div class="fw-600 fs-13">{{ $t->task_title }}</div>
@@ -423,7 +456,7 @@
                   </tr>
                 @endforeach
                 <tr class="frl-empty-filter-row" style="display:none;">
-                  <td colspan="9" class="text-center text-muted py-4">No freelance tasks in this tab.</td>
+                  <td colspan="9" class="text-center text-muted py-4">No freelance tasks match the selected filter.</td>
                 </tr>
               </tbody>
             </table>
@@ -947,25 +980,57 @@
         }
       }
     });
-    function applyFrlTabFilter(sectionEl, filter) {
+    const frlStatsMap = @json($freelancerStats ?? ['all' => $stats]);
+    const fmtInr = n => '₹' + Math.round(Number(n || 0)).toLocaleString('en-IN');
+
+    function renderFrlKpis(s) {
+      if (!s) return;
+      const pt = document.getElementById('frlKpiProjectsTasks');
+      const ptm = document.getElementById('frlKpiProjectsTasksMeta');
+      const ag = document.getElementById('frlKpiAgreed');
+      const pm = document.getElementById('frlKpiPaidMeta');
+      const pn = document.getElementById('frlKpiPending');
+      if (pt) pt.textContent = `${s.assigned_projects} / ${s.assigned_tasks}`;
+      if (ptm) ptm.textContent = `${s.assigned_projects} Project(s) • ${s.assigned_tasks} Task(s)`;
+      if (ag) ag.textContent = fmtInr(s.total_agreed);
+      const pct = s.total_agreed > 0 ? Math.min(100, Math.round((s.total_paid / s.total_agreed) * 100)) : 0;
+      if (pm) pm.textContent = `Paid: ${fmtInr(s.total_paid)} (${pct}%)`;
+      if (pn) pn.textContent = fmtInr(s.total_pending);
+    }
+
+    function applyFrlTabFilter(sectionEl, filter, options = {}) {
       if (!sectionEl) return;
+      const frlSelect = sectionEl.querySelector('.frl-freelancer-filter');
+      const resetBtn = sectionEl.querySelector('.frl-freelancer-reset');
+      const freelancerId = frlSelect ? frlSelect.value : '';
       const rows = sectionEl.querySelectorAll('tbody tr.frl-filter-row');
       const emptyRow = sectionEl.querySelector('tbody tr.frl-empty-filter-row');
       let visibleIndex = 0;
       let activeCount = 0;
       let completedCount = 0;
+      let scopedTotal = 0;
+      let visAgreed = 0;
+      let visPaid = 0;
+      let visDue = 0;
 
       rows.forEach(row => {
+        const matchesFreelancer = !freelancerId || row.dataset.freelancerId === freelancerId;
         const group = row.dataset.statusGroup;
-        if (group === 'completed') completedCount++;
-        else activeCount++;
+        if (matchesFreelancer) {
+          scopedTotal++;
+          if (group === 'completed') completedCount++;
+          else activeCount++;
+        }
 
-        const show = filter === 'all' || group === filter;
+        const show = matchesFreelancer && (filter === 'all' || group === filter);
         row.style.display = show ? '' : 'none';
         if (show) {
           visibleIndex++;
           const numCell = row.querySelector('.frl-row-num');
           if (numCell) numCell.textContent = String(visibleIndex);
+          visAgreed += parseFloat(row.dataset.agreed || '0') || 0;
+          visPaid += parseFloat(row.dataset.paid || '0') || 0;
+          visDue += parseFloat(row.dataset.due || '0') || 0;
         }
       });
 
@@ -978,7 +1043,32 @@
       const allBadge = sectionEl.querySelector('.frl-tab-count[data-count-for="all"]');
       if (activeBadge) activeBadge.textContent = String(activeCount);
       if (completedBadge) completedBadge.textContent = String(completedCount);
-      if (allBadge) allBadge.textContent = String(rows.length);
+      if (allBadge) allBadge.textContent = String(scopedTotal);
+
+      const sumEl = sectionEl.querySelector('#frlVisibleSummary');
+      if (sumEl) {
+        const agEl = sumEl.querySelector('.frl-vis-agreed');
+        const pdEl = sumEl.querySelector('.frl-vis-paid');
+        const duEl = sumEl.querySelector('.frl-vis-due');
+        if (agEl) agEl.textContent = fmtInr(visAgreed);
+        if (pdEl) pdEl.textContent = fmtInr(visPaid);
+        if (duEl) duEl.textContent = fmtInr(visDue);
+      }
+
+      if (resetBtn) {
+        resetBtn.classList.toggle('d-none', !freelancerId);
+      }
+
+      if (frlSelect) {
+        const statsKey = freelancerId || 'all';
+        renderFrlKpis(frlStatsMap[statsKey] || frlStatsMap['all']);
+        if (options.syncUrl) {
+          const url = new URL(window.location.href);
+          if (freelancerId) url.searchParams.set('freelancer_id', freelancerId);
+          else url.searchParams.delete('freelancer_id');
+          window.history.replaceState({}, '', url.toString());
+        }
+      }
 
       sectionEl.querySelectorAll('.frl-status-tab').forEach(btn => {
         const isActive = btn.dataset.filter === filter;
@@ -993,7 +1083,25 @@
       applyFrlTabFilter(sec, 'active');
     });
 
+    document.addEventListener('change', function (e) {
+      if (e.target.matches('.frl-freelancer-filter')) {
+        const sectionEl = e.target.closest('.frl-tab-section');
+        const activeBtn = sectionEl?.querySelector('.frl-status-tab.active');
+        applyFrlTabFilter(sectionEl, activeBtn?.dataset.filter || 'active', { syncUrl: true });
+      }
+    });
+
     document.addEventListener('click', function (e) {
+      const resetBtn = e.target.closest('.frl-freelancer-reset');
+      if (resetBtn) {
+        const sectionEl = resetBtn.closest('.frl-tab-section');
+        const frlSelect = sectionEl?.querySelector('.frl-freelancer-filter');
+        if (frlSelect) frlSelect.value = '';
+        const activeBtn = sectionEl?.querySelector('.frl-status-tab.active');
+        applyFrlTabFilter(sectionEl, activeBtn?.dataset.filter || 'active', { syncUrl: true });
+        return;
+      }
+
       const tabBtn = e.target.closest('.frl-status-tab');
       if (tabBtn) {
         const sectionEl = tabBtn.closest('.frl-tab-section');
@@ -1030,19 +1138,11 @@
     });
     document.addEventListener('erp:ajax-deleted', function (e) {
       const s = e.detail?.stats;
-      if (!s) return;
-      const fmt = n => '₹' + Math.round(Number(n || 0)).toLocaleString('en-IN');
-      const pt = document.getElementById('frlKpiProjectsTasks');
-      const ptm = document.getElementById('frlKpiProjectsTasksMeta');
-      const ag = document.getElementById('frlKpiAgreed');
-      const pm = document.getElementById('frlKpiPaidMeta');
-      const pn = document.getElementById('frlKpiPending');
-      if (pt) pt.textContent = `${s.assigned_projects} / ${s.assigned_tasks}`;
-      if (ptm) ptm.textContent = `${s.assigned_projects} Project(s) • ${s.assigned_tasks} Task(s)`;
-      if (ag) ag.textContent = fmt(s.total_agreed);
-      const pct = s.total_agreed > 0 ? Math.min(100, Math.round((s.total_paid / s.total_agreed) * 100)) : 0;
-      if (pm) pm.textContent = `Paid: ${fmt(s.total_paid)} (${pct}%)`;
-      if (pn) pn.textContent = fmt(s.total_pending);
+      if (s) frlStatsMap['all'] = s;
+      const deletedFid = e.detail?.deleted_freelancer_id;
+      const fs = e.detail?.freelancer_stats;
+      if (deletedFid && fs) frlStatsMap[String(deletedFid)] = fs;
+      if (s) renderFrlKpis(s);
       document.querySelectorAll('.frl-tab-section').forEach(sec => {
         const activeBtn = sec.querySelector('.frl-status-tab.active');
         applyFrlTabFilter(sec, activeBtn?.dataset.filter || 'active');
