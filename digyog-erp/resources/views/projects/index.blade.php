@@ -12,8 +12,27 @@
 
 @section('content')
   @if(auth()->user()->roleSlug() === 'employee')
+    @php
+      $empActivePrjCount = $projects->where('status', '!=', 'Completed')->count();
+      $empCompletedPrjCount = $projects->where('status', 'Completed')->count();
+    @endphp
+    @if($projects->isNotEmpty())
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3" id="empPrjTabSection">
+        <div class="nav prj-seg-pills" role="tablist" style="background:rgba(15,23,42,0.05);padding:4px;border-radius:10px;display:inline-flex;flex-wrap:wrap;gap:4px;">
+          <button type="button" class="nav-link btn btn-sm border-0 active emp-prj-tab" data-filter="active" style="border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;">
+            Active <span class="badge rounded-pill bg-white text-primary ms-1 emp-prj-count" data-count-for="active">{{ $empActivePrjCount }}</span>
+          </button>
+          <button type="button" class="nav-link btn btn-sm border-0 emp-prj-tab" data-filter="completed" style="border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;">
+            Completed <span class="badge rounded-pill bg-success bg-opacity-10 text-success ms-1 emp-prj-count" data-count-for="completed">{{ $empCompletedPrjCount }}</span>
+          </button>
+          <button type="button" class="nav-link btn btn-sm border-0 emp-prj-tab" data-filter="all" style="border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;">
+            All <span class="badge rounded-pill bg-secondary bg-opacity-10 text-secondary ms-1 emp-prj-count" data-count-for="all">{{ $projects->count() }}</span>
+          </button>
+        </div>
+      </div>
+    @endif
     <!-- Clean Employee-Only Progress Cards (No management table / budget / actions) -->
-    <div class="row g-3">
+    <div class="row g-3" id="empPrjGrid">
       @forelse($projects as $p)
         @php
           $stTone = match($p->status) {
@@ -24,8 +43,9 @@
             default => 'secondary',
           };
           $empProjMembers = ($projectMembers ?? collect())->get($p->id, collect());
+          $empPrjGroup = $p->status === 'Completed' ? 'completed' : 'active';
         @endphp
-        <div class="col-xl-4 col-md-6">
+        <div class="col-xl-4 col-md-6 emp-prj-card" data-status-group="{{ $empPrjGroup }}" @if($empPrjGroup === 'completed') style="display:none;" @endif>
           <div class="card h-100 overflow-hidden">
             @if(!empty($p->image_path))
               <div style="height:130px;background:#FFFFFF;border-bottom:1px solid var(--dyg-border);display:flex;align-items:center;justify-content:center;padding:8px 12px;">
@@ -97,6 +117,13 @@
           </div>
         </div>
       @endforelse
+      @if($projects->isNotEmpty())
+        <div class="col-12 emp-prj-empty" style="display:none;">
+          <div class="card">
+            <div class="card-body text-center text-muted py-4">No projects in this tab.</div>
+          </div>
+        </div>
+      @endif
     </div>
   @else
     <!-- Admin / Manager Full Portfolio View -->
@@ -138,6 +165,27 @@
         </div>
       </div>
     </div>
+
+    @php
+      $activePrjCount = $projects->where('status', '!=', 'Completed')->count();
+      $completedPrjCount = $projects->where('status', 'Completed')->count();
+      $defaultPrjTab = request('status') === 'Completed' ? 'completed' : (request('status') ? 'all' : 'active');
+    @endphp
+    @if($projects->isNotEmpty())
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3" id="projectsTabSection">
+        <div class="nav prj-seg-pills" role="tablist" style="background:rgba(15,23,42,0.05);padding:4px;border-radius:10px;display:inline-flex;flex-wrap:wrap;gap:4px;">
+          <button type="button" class="nav-link btn btn-sm border-0 prj-status-tab {{ $defaultPrjTab === 'active' ? 'active' : '' }}" data-filter="active" style="border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;">
+            Active <span class="badge rounded-pill bg-white text-primary ms-1 prj-tab-count" data-count-for="active">{{ $activePrjCount }}</span>
+          </button>
+          <button type="button" class="nav-link btn btn-sm border-0 prj-status-tab {{ $defaultPrjTab === 'completed' ? 'active' : '' }}" data-filter="completed" style="border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;">
+            Completed <span class="badge rounded-pill bg-success bg-opacity-10 text-success ms-1 prj-tab-count" data-count-for="completed">{{ $completedPrjCount }}</span>
+          </button>
+          <button type="button" class="nav-link btn btn-sm border-0 prj-status-tab {{ $defaultPrjTab === 'all' ? 'active' : '' }}" data-filter="all" style="border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;">
+            All <span class="badge rounded-pill bg-secondary bg-opacity-10 text-secondary ms-1 prj-tab-count" data-count-for="all">{{ $projects->count() }}</span>
+          </button>
+        </div>
+      </div>
+    @endif
 
     <div class="card">
       <div class="table-toolbar">
@@ -215,8 +263,12 @@
                   default => 'secondary',
                 };
               @endphp
-              <tr data-prj-status="{{ $p->status }}">
-                <td class="text-center text-muted fw-600 tabular-nums">{{ $idx + 1 }}</td>
+              @php
+                $prjGroup = $p->status === 'Completed' ? 'completed' : 'active';
+                $hidePrjInitial = ($defaultPrjTab !== 'all' && $prjGroup !== $defaultPrjTab);
+              @endphp
+              <tr data-prj-status="{{ $p->status }}" data-status-group="{{ $prjGroup }}" @if($hidePrjInitial) style="display:none;" @endif>
+                <td class="text-center text-muted fw-600 tabular-nums prj-row-num">{{ $idx + 1 }}</td>
                 <td><span class="code-pill">{{ $p->code }}</span></td>
                 <td>
                   <div class="d-flex align-items-center gap-2">
@@ -289,7 +341,7 @@
                 @endif
               </tr>
             @empty
-              <tr data-prj-status="{{ $p->status }}">
+              <tr>
                 <td colspan="10" class="text-center py-5">
                   <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:60px;height:60px;background:var(--dyg-primary-soft);color:var(--dyg-primary);">
                     <i class="bi bi-kanban fs-3"></i>
@@ -302,6 +354,11 @@
                 </td>
               </tr>
             @endforelse
+            @if($projects->isNotEmpty())
+              <tr class="prj-empty-filter-row" style="display:none;">
+                <td colspan="10" class="text-center text-muted py-4">No projects in this tab.</td>
+              </tr>
+            @endif
           </tbody>
         </table>
       </div>
@@ -337,7 +394,11 @@
                 default => 'linear-gradient(135deg, #1E293B 0%, #1E3A8A 55%, #2563EB 100%)',
               };
             @endphp
-            <div class="col-xl-4 col-md-6" data-ajax-item data-prj-status="{{ $p->status }}">
+            @php
+              $cardPrjGroup = $p->status === 'Completed' ? 'completed' : 'active';
+              $hideCardInitial = ($defaultPrjTab !== 'all' && $cardPrjGroup !== $defaultPrjTab);
+            @endphp
+            <div class="col-xl-4 col-md-6" data-ajax-item data-prj-status="{{ $p->status }}" data-status-group="{{ $cardPrjGroup }}" @if($hideCardInitial) style="display:none;" @endif>
               <div class="card h-100 prj-grid-card shadow-sm">
                 <div class="prj-card-top" style="{{ empty($p->image_path) ? 'background:' . $coverGrad . ';border-bottom:none;' : 'background:var(--dyg-surface-alt);' }}">
                   <span class="badge rounded-pill px-2 py-1 fw-600 fs-11" style="background:rgba(255,255,255,0.94);color:#0F172A;border:1px solid var(--dyg-border);">{{ $p->code }}</span>
@@ -430,6 +491,11 @@
               @endif
             </div>
           @endforelse
+          @if($projects->isNotEmpty())
+            <div class="col-12 prj-empty-card-row" style="display:none;">
+              <div class="text-center text-muted py-4">No projects in this tab.</div>
+            </div>
+          @endif
         </div>
       </div>
 
@@ -444,6 +510,42 @@
 @push('scripts')
 <script>
   (function () {
+    // Employee-only Active / Completed / All tabs
+    const empTabSec = document.getElementById('empPrjTabSection');
+    if (empTabSec) {
+      const empCards = Array.from(document.querySelectorAll('#empPrjGrid .emp-prj-card'));
+      const empEmpty = document.querySelector('#empPrjGrid .emp-prj-empty');
+      const empBtns = Array.from(empTabSec.querySelectorAll('.emp-prj-tab'));
+
+      function applyEmpPrjTab(filter) {
+        let visible = 0;
+        empCards.forEach(c => {
+          const ok = filter === 'all' || c.dataset.statusGroup === filter;
+          c.style.display = ok ? '' : 'none';
+          if (ok) visible++;
+        });
+        if (empEmpty) empEmpty.style.display = (empCards.length > 0 && visible === 0) ? '' : 'none';
+        empBtns.forEach(btn => {
+          const isActive = btn.dataset.filter === filter;
+          btn.classList.toggle('active', isActive);
+          btn.style.background = isActive ? '#2563EB' : 'transparent';
+          btn.style.color = isActive ? '#fff' : '#475569';
+          btn.style.boxShadow = isActive ? '0 2px 8px rgba(37, 99, 235, 0.25)' : 'none';
+          const badge = btn.querySelector('.emp-prj-count');
+          if (badge) {
+            badge.className = isActive
+              ? 'badge rounded-pill bg-white text-primary ms-1 emp-prj-count'
+              : (btn.dataset.filter === 'completed'
+                ? 'badge rounded-pill bg-success bg-opacity-10 text-success ms-1 emp-prj-count'
+                : 'badge rounded-pill bg-secondary bg-opacity-10 text-secondary ms-1 emp-prj-count');
+          }
+        });
+      }
+
+      applyEmpPrjTab('active');
+      empBtns.forEach(btn => btn.addEventListener('click', () => applyEmpPrjTab(btn.dataset.filter || 'active')));
+    }
+
     const STORAGE_KEY = 'digyog_projects_view';
     const tableEl = document.getElementById('projectsTableView');
     const cardEl = document.getElementById('projectsCardView');
@@ -461,12 +563,80 @@
     setView(localStorage.getItem(STORAGE_KEY) === 'card' ? 'card' : 'table');
     btns.forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
 
-    // Clickable KPI Cards filter projects in both Table & Cards views
+    // Clickable KPI Cards & Active/Completed/All Tabs filter projects in both Table & Cards views
     const kpiCards = document.querySelectorAll('#prjKpiFilterStrip .prj-kpi-filter');
+    const tabButtons = Array.from(document.querySelectorAll('#projectsTabSection .prj-status-tab'));
     const tableRows = Array.from(document.querySelectorAll('#projectsTableView tbody tr[data-prj-status]'));
     const gridCards = Array.from(document.querySelectorAll('#projectsCardView [data-prj-status]'));
+    const emptyRow = document.querySelector('#projectsTableView tbody tr.prj-empty-filter-row');
+    const emptyCard = document.querySelector('#projectsCardView .prj-empty-card-row');
     const countPill = document.querySelector('.table-toolbar .badge-soft-primary');
     const footerStrong = document.querySelector('.card-footer strong');
+
+    function updatePrjTabButtons(activeFilter) {
+      tabButtons.forEach(btn => {
+        const isActive = btn.dataset.filter === activeFilter;
+        btn.classList.toggle('active', isActive);
+        btn.style.background = isActive ? '#2563EB' : 'transparent';
+        btn.style.color = isActive ? '#fff' : '#475569';
+        btn.style.boxShadow = isActive ? '0 2px 8px rgba(37, 99, 235, 0.25)' : 'none';
+        const badge = btn.querySelector('.prj-tab-count');
+        if (badge) {
+          badge.className = isActive
+            ? 'badge rounded-pill bg-white text-primary ms-1 prj-tab-count'
+            : (btn.dataset.filter === 'completed'
+              ? 'badge rounded-pill bg-success bg-opacity-10 text-success ms-1 prj-tab-count'
+              : 'badge rounded-pill bg-secondary bg-opacity-10 text-secondary ms-1 prj-tab-count');
+        }
+      });
+    }
+
+    function applyPrjFilter(filterMode, isExactStatus = false) {
+      let visible = 0;
+      tableRows.forEach(r => {
+        const ok = isExactStatus
+          ? (filterMode === 'all' || r.dataset.prjStatus === filterMode)
+          : (filterMode === 'all' || r.dataset.statusGroup === filterMode);
+        r.style.display = ok ? '' : 'none';
+        if (ok) {
+          visible++;
+          const numCell = r.querySelector('.prj-row-num');
+          if (numCell) numCell.textContent = String(visible);
+        }
+      });
+      gridCards.forEach(g => {
+        const ok = isExactStatus
+          ? (filterMode === 'all' || g.dataset.prjStatus === filterMode)
+          : (filterMode === 'all' || g.dataset.statusGroup === filterMode);
+        g.style.display = ok ? '' : 'none';
+      });
+
+      if (emptyRow) emptyRow.style.display = (tableRows.length > 0 && visible === 0) ? '' : 'none';
+      if (emptyCard) emptyCard.style.display = (gridCards.length > 0 && visible === 0) ? '' : 'none';
+      if (countPill) countPill.textContent = visible + ' Project(s)';
+      if (footerStrong) footerStrong.textContent = String(visible);
+
+      if (!isExactStatus) {
+        updatePrjTabButtons(filterMode);
+      } else {
+        updatePrjTabButtons(filterMode === 'Completed' ? 'completed' : 'all');
+      }
+    }
+
+    if (tabButtons.length) {
+      const initialBtn = tabButtons.find(b => b.classList.contains('active'));
+      applyPrjFilter(initialBtn?.dataset.filter || 'active', false);
+
+      tabButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          kpiCards.forEach(c => {
+            c.classList.remove('active');
+            c.style.boxShadow = '';
+          });
+          applyPrjFilter(btn.dataset.filter || 'active', false);
+        });
+      });
+    }
 
     kpiCards.forEach(card => {
       card.addEventListener('click', () => {
@@ -477,20 +647,7 @@
         });
         card.classList.add('active');
         card.style.boxShadow = '0 0 0 2px #2563EB';
-
-        let visible = 0;
-        tableRows.forEach(r => {
-          const ok = st === 'all' || r.dataset.prjStatus === st;
-          r.style.display = ok ? '' : 'none';
-          if (ok) visible++;
-        });
-        gridCards.forEach(g => {
-          const ok = st === 'all' || g.dataset.prjStatus === st;
-          g.style.display = ok ? '' : 'none';
-        });
-
-        if (countPill) countPill.textContent = visible + ' Project(s)';
-        if (footerStrong) footerStrong.textContent = visible;
+        applyPrjFilter(st, true);
       });
     });
   })();
