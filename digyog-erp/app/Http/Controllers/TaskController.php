@@ -213,6 +213,161 @@ class TaskController extends Controller
         ));
     }
 
+    public function dailyReport(Request $request)
+    {
+        $user = Auth::user();
+        $ownEmployee = $user->employee();
+        $isEmployee = $user->roleSlug() === 'employee';
+
+        $todayIst = Carbon::today('Asia/Kolkata');
+        $rawDate = (string) $request->query('date', $todayIst->toDateString());
+        try {
+            $selectedCarbon = Carbon::createFromFormat('Y-m-d', $rawDate, 'Asia/Kolkata')->startOfDay();
+        } catch (\Throwable $e) {
+            $selectedCarbon = $todayIst->copy();
+        }
+        $selectedDate = $selectedCarbon->toDateString();
+        $prevDate = $selectedCarbon->copy()->subDay()->toDateString();
+        $nextDate = $selectedCarbon->copy()->addDay()->toDateString();
+        $isToday = $selectedDate === $todayIst->toDateString();
+
+        $dayStartUtc = $selectedCarbon->copy()->setTimezone('UTC')->toDateTimeString();
+        $dayEndUtc = $selectedCarbon->copy()->endOfDay()->setTimezone('UTC')->toDateTimeString();
+
+        $allEmployeesQuery = DB::table('employees')
+            ->where('status', 'Active')
+            ->orderBy('first_name')
+            ->orderBy('last_name');
+        if ($isEmployee) {
+            $ownEmployee ? $allEmployeesQuery->where('id', $ownEmployee->id) : $allEmployeesQuery->whereRaw('1 = 0');
+        }
+        $allEmployees = $allEmployeesQuery->get();
+
+        $selectedEmployeeId = (!$isEmployee && $request->filled('employee_id')) ? (int) $request->query('employee_id') : null;
+        if ($selectedEmployeeId && !$allEmployees->contains('id', $selectedEmployeeId)) {
+            $selectedEmployeeId = null;
+        }
+
+        $scopedEmployees = $selectedEmployeeId
+            ? $allEmployees->where('id', $selectedEmployeeId)->values()
+            : $allEmployees;
+        $scopedEmpIds = $scopedEmployees->pluck('id')->all();
+
+        $completedByEmp = collect();
+        $assignedByEmp = collect();
+        $inProgressCounts = collect();
+        $trackedMinsByEmp = collect();
+
+        if (!empty($scopedEmpIds)) {
+            $completedByEmp = DB::table('tasks')
+                ->join('projects', 'tasks.project_id', '=', 'projects.id')
+                ->leftJoin('task_categories', 'tasks.category_id', '=', 'task_categories.id')
+                ->whereIn('tasks.assignee_id', $scopedEmpIds)
+                ->where('tasks.status', 'Completed')
+                ->whereRaw('COALESCE(tasks.completed_at, tasks.updated_at) BETWEEN ? AND ?', [$dayStartUtc, $dayEndUtc])
+                ->select(
+                    'tasks.id', 'tasks.code', 'tasks.title', 'tasks.assignee_id', 'tasks.priority',
+                    'tasks.start_date', 'tasks.due_date', 'tasks.actual_hours', 'tasks.completed_at',
+                    'tasks.created_at', 'tasks.updated_at',
+                    'projects.code as project_code', 'projects.name as project_name',
+                    'task_categories.name as category_name', 'task_categories.color as category_color'
+                )
+                ->orderByDesc(DB::raw('COALESCE(tasks.completed_at, tasks.updated_at)'))
+                ->get()
+                ->groupBy('assignee_id');
+
+            $assignedByEmp = DB::table('tasks')
+                ->join('projects', 'tasks.project_id', '=', 'projects.id')
+                ->leftJoin('task_categories', 'tasks.category_id', '=', 'task_categories.id')
+                ->whereIn('tasks.assignee_id', $scopedEmpIds)
+                ->where(function ($w) use ($selectedDate, $dayStartUtc, $dayEndUtc) {
+                    $w->whereDate('tasks.start_date', $selectedDate)
+                      ->orWhere(function ($w2) use ($dayStartUtc, $dayEndUtc) {
+                          $w2->whereNull('tasks.start_date')
+                             ->whereBetween('tasks.created_at', [$dayStartUtc, $dayEndUtc]);
+                      });
+                })
+                ->select(
+                    'tasks.id', 'tasks.code', 'tasks.title', 'tasks.assignee_id', 'tasks.priority',
+                    'tasks.status', 'tasks.start_date', 'tasks.due_date', 'tasks.completed_at',
+                    'tasks.created_at', 'tasks.updated_at',
+                    'projects.code as project_code', 'projects.name as project_name',
+                    'task_categories.name as category_name', 'task_categories.color as category_color'
+                )
+                ->orderByDesc('tasks.id')
+                ->get()
+                ->groupBy('assignee_id');
+
+            $inProgressCounts = DB::table('tasks')
+                ->whereIn('assignee_id', $scopedEmpIds)
+                ->whereIn('status', ['In Progress', 'In Review', 'Testing'])
+                ->selectRaw('assignee_id, COUNT(*) as cnt')
+                ->groupBy('assignee_id')
+                ->pluck('cnt', 'assignee_id');
+
+            $trackedMinsByEmp = DB::table('time_entries')
+                ->whereIn('employee_id', $scopedEmpIds)
+                ->whereDate('work_date', $selectedDate)
+                ->selectRaw('employee_id, COALESCE(SUM(duration_minutes), 0) as mins')
+                ->groupBy('employee_id')
+                ->pluck('mins', 'employee_id');
+        }
+
+        $rows = $scopedEmployees->map(function ($emp) use ($completedByEmp, $assignedByEmp, $inProgressCounts, $trackedMinsByEmp) {
+            $completedTasks = $completedByEmp->get($emp->id, collect());
+            $assignedTasks = $assignedByEmp->get($emp->id, collect());
+            $completedCount = $completedTasks->count();
+            $assignedCount = $assignedTasks->count();
+            $activeCount = (int) ($inProgressCounts->get($emp->id, 0));
+            $trackedMins = (int) ($trackedMinsByEmp->get($emp->id, 0));
+            $rate = $assignedCount > 0 ? min(100, (int) round(($completedCount / $assignedCount) * 100)) : ($completedCount > 0 ? 100 : 0);
+
+            return (object) [
+                'employee' => $emp,
+                'full_name' => trim($emp->first_name . ' ' . ($emp->last_name ?? '')),
+                'assigned_count' => $assignedCount,
+                'completed_count' => $completedCount,
+                'active_count' => $activeCount,
+                'tracked_minutes' => $trackedMins,
+                'completion_rate' => $rate,
+                'completed_tasks' => $completedTasks,
+                'assigned_tasks' => $assignedTasks,
+                'worked_today' => ($completedCount > 0 || $trackedMins > 0),
+            ];
+        })->sortBy([
+            ['completed_count', 'desc'],
+            ['tracked_minutes', 'desc'],
+            ['assigned_count', 'desc'],
+            ['full_name', 'asc'],
+        ])->values();
+
+        $totalAssigned = (int) $rows->sum('assigned_count');
+        $totalCompleted = (int) $rows->sum('completed_count');
+        $totalMinutes = (int) $rows->sum('tracked_minutes');
+        $workedEmployees = (int) $rows->where('worked_today', true)->count();
+
+        $stats = [
+            'employees_total' => $rows->count(),
+            'employees_worked' => $workedEmployees,
+            'total_assigned' => $totalAssigned,
+            'total_completed' => $totalCompleted,
+            'total_minutes' => $totalMinutes,
+            'completion_rate' => $totalAssigned > 0 ? min(100, (int) round(($totalCompleted / $totalAssigned) * 100)) : ($totalCompleted > 0 ? 100 : 0),
+        ];
+
+        return view('tasks.daily', compact(
+            'rows',
+            'stats',
+            'allEmployees',
+            'selectedEmployeeId',
+            'selectedDate',
+            'prevDate',
+            'nextDate',
+            'isToday',
+            'isEmployee'
+        ));
+    }
+
     public function store(Request $request)
     {
         $data = $request->validate([

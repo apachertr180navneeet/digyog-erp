@@ -3,11 +3,16 @@
 @section('subtitle', 'Track tasks, automatic deadline status, and carry-forward (original Task ID never duplicated).')
 
 @section('actions')
-  @if(auth()->user()->hasPermission('tasks.manage') || auth()->user()->hasPermission('tasks.view'))
-    <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addTaskModal">
-      <i class="bi bi-plus-lg me-1"></i>Create Task
-    </button>
-  @endif
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ route('tasks.daily') }}" class="btn btn-sm btn-outline-primary">
+      <i class="bi bi-calendar2-check me-1"></i>Daily Work
+    </a>
+    @if(auth()->user()->hasPermission('tasks.manage') || auth()->user()->hasPermission('tasks.view'))
+      <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addTaskModal">
+        <i class="bi bi-plus-lg me-1"></i>Create Task
+      </button>
+    @endif
+  </div>
 @endsection
 
 @section('content')

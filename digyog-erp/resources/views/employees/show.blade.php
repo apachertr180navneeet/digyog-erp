@@ -1,7 +1,16 @@
 @extends('layouts.app')
 @section('title', $employee->first_name . ' ' . $employee->last_name)
 @section('subtitle', $employee->employee_code . ' • ' . ($employee->department_name ?? 'Digyog'))
-@section('actions')<a href="{{ route('employees.index') }}" class="btn btn-sm btn-outline-secondary">Back to Listing</a>@endsection
+@section('actions')
+  <div class="d-flex flex-wrap gap-2">
+    @if(auth()->user()->hasPermission('tasks.view'))
+      <a href="{{ route('tasks.daily', ['employee_id' => $employee->id, 'date' => $dailyWork->date ?? now('Asia/Kolkata')->toDateString()]) }}" class="btn btn-sm btn-outline-primary">
+        <i class="bi bi-calendar2-check me-1"></i>Daily Work
+      </a>
+    @endif
+    <a href="{{ route('employees.index') }}" class="btn btn-sm btn-outline-secondary">Back to Listing</a>
+  </div>
+@endsection
 
 @section('content')
   <div class="card mb-4"><div class="card-body d-flex flex-wrap align-items-center gap-3">
@@ -16,6 +25,130 @@
       <div class="mt-2 d-flex flex-wrap gap-2"><span class="badge-soft badge-soft-success">{{ $employee->status }}</span><span class="badge-soft badge-soft-primary">Monthly Ref: ₹{{ number_format($employee->monthly_salary) }}</span></div>
     </div>
   </div></div>
+
+  @if(isset($dailyWork))
+    @php
+      $fmtEmpMins = function (int $mins): string {
+        if ($mins <= 0) return '0m';
+        $h = intdiv($mins, 60);
+        $m = $mins % 60;
+        if ($h > 0 && $m > 0) return "{$h}h {$m}m";
+        return $h > 0 ? "{$h}h" : "{$m}m";
+      };
+      $dwDisplay = \Carbon\Carbon::createFromFormat('Y-m-d', $dailyWork->date, 'Asia/Kolkata')->format('d M Y');
+    @endphp
+    <!-- Daily Work Summary Card -->
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-transparent py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <h6 class="fw-bold mb-0"><i class="bi bi-calendar2-check text-primary me-2"></i>Daily Work Summary</h6>
+          <span class="badge-soft badge-soft-primary fs-11">{{ $dwDisplay }}</span>
+        </div>
+        <form method="GET" action="{{ route('employees.show', $employee->id) }}" class="d-flex flex-wrap align-items-center gap-2 mb-0">
+          <input type="hidden" name="month" value="{{ $calMonth }}">
+          <input type="hidden" name="year" value="{{ $calYear }}">
+          <div class="btn-group btn-group-sm" role="group" aria-label="Daily work date navigation">
+            <a href="{{ route('employees.show', ['id' => $employee->id, 'work_date' => $dailyWork->prev_date, 'month' => $calMonth, 'year' => $calYear]) }}" class="btn btn-outline-secondary" title="Previous Day">
+              <i class="bi bi-chevron-left"></i>
+            </a>
+            <input type="date" name="work_date" value="{{ $dailyWork->date }}" class="form-control form-control-sm rounded-0 border-start-0 border-end-0" style="width:145px;" onchange="this.form.submit()">
+            <a href="{{ route('employees.show', ['id' => $employee->id, 'work_date' => $dailyWork->next_date, 'month' => $calMonth, 'year' => $calYear]) }}" class="btn btn-outline-secondary" title="Next Day">
+              <i class="bi bi-chevron-right"></i>
+            </a>
+          </div>
+          @if(!$dailyWork->is_today)
+            <a href="{{ route('employees.show', ['id' => $employee->id, 'month' => $calMonth, 'year' => $calYear]) }}" class="btn btn-sm btn-outline-primary">Today</a>
+          @endif
+        </form>
+      </div>
+      <div class="card-body">
+        <div class="row g-3 mb-3">
+          <div class="col-md-3 col-6">
+            <div class="p-3 rounded border bg-light text-center h-100">
+              <div class="fs-11 text-muted text-uppercase fw-600">Assigned</div>
+              <div class="fs-4 fw-bold text-primary tabular-nums mt-1">{{ $dailyWork->assigned_count }}</div>
+            </div>
+          </div>
+          <div class="col-md-3 col-6">
+            <div class="p-3 rounded border bg-light text-center h-100">
+              <div class="fs-11 text-muted text-uppercase fw-600">Completed</div>
+              <div class="fs-4 fw-bold text-success tabular-nums mt-1">{{ $dailyWork->completed_count }}</div>
+            </div>
+          </div>
+          <div class="col-md-3 col-6">
+            <div class="p-3 rounded border bg-light text-center h-100">
+              <div class="fs-11 text-muted text-uppercase fw-600">In Progress</div>
+              <div class="fs-4 fw-bold text-info tabular-nums mt-1">{{ $dailyWork->active_count }}</div>
+            </div>
+          </div>
+          <div class="col-md-3 col-6">
+            <div class="p-3 rounded border bg-light text-center h-100">
+              <div class="fs-11 text-muted text-uppercase fw-600">Time Logged</div>
+              <div class="fs-4 fw-bold tabular-nums mt-1">{{ $fmtEmpMins($dailyWork->tracked_minutes) }}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-2 mb-3">
+          <span class="fs-12 fw-600 text-muted">Day Progress</span>
+          <div class="progress flex-grow-1" style="height:6px;">
+            <div class="progress-bar {{ $dailyWork->completed_count > 0 && $dailyWork->completion_rate >= 100 ? 'bg-success' : 'bg-primary' }}" style="width:{{ $dailyWork->completion_rate }}%"></div>
+          </div>
+          <span class="fs-12 fw-bold tabular-nums">{{ $dailyWork->completion_rate }}%</span>
+        </div>
+
+        <div class="row g-3">
+          <div class="col-lg-6">
+            <div class="fw-bold fs-12 text-success mb-2">
+              <i class="bi bi-check-circle-fill me-1"></i>Completed on {{ \Carbon\Carbon::createFromFormat('Y-m-d', $dailyWork->date, 'Asia/Kolkata')->format('d-m-Y') }} ({{ $dailyWork->completed_count }})
+            </div>
+            @if($dailyWork->completed_tasks->isNotEmpty())
+              <div class="d-flex flex-column gap-2">
+                @foreach($dailyWork->completed_tasks as $ct)
+                  @php $doneTime = \Carbon\Carbon::parse($ct->completed_at ?? $ct->updated_at, 'UTC')->setTimezone('Asia/Kolkata')->format('h:i A'); @endphp
+                  <div class="border rounded p-2 d-flex justify-content-between align-items-start gap-2 fs-12">
+                    <div>
+                      <div class="fw-600"><span class="code-pill me-1" style="font-size:10px;padding:1px 6px;">{{ $ct->code }}</span>{{ $ct->title }}</div>
+                      <div class="fs-11 text-muted mt-1">{{ $ct->project_name }} @if($ct->category_name) • {{ $ct->category_name }} @endif</div>
+                    </div>
+                    <span class="badge-soft badge-soft-success tabular-nums flex-shrink-0">{{ $doneTime }}</span>
+                  </div>
+                @endforeach
+              </div>
+            @else
+              <div class="text-muted fs-12">No tasks completed on this date.</div>
+            @endif
+          </div>
+
+          <div class="col-lg-6">
+            <div class="fw-bold fs-12 text-primary mb-2">
+              <i class="bi bi-list-task me-1"></i>Assigned on {{ \Carbon\Carbon::createFromFormat('Y-m-d', $dailyWork->date, 'Asia/Kolkata')->format('d-m-Y') }} ({{ $dailyWork->assigned_count }})
+            </div>
+            @if($dailyWork->assigned_tasks->isNotEmpty())
+              <div class="d-flex flex-column gap-2">
+                @foreach($dailyWork->assigned_tasks as $at)
+                  @php
+                    $atTone = match($at->status) {
+                      'Completed' => 'success', 'Overdue' => 'danger', 'In Progress' => 'primary', 'In Review' => 'warning', default => 'secondary',
+                    };
+                  @endphp
+                  <div class="border rounded p-2 d-flex justify-content-between align-items-start gap-2 fs-12">
+                    <div>
+                      <div class="fw-600"><span class="code-pill me-1" style="font-size:10px;padding:1px 6px;">{{ $at->code }}</span>{{ $at->title }}</div>
+                      <div class="fs-11 text-muted mt-1">{{ $at->project_name }} @if($at->category_name) • {{ $at->category_name }} @endif</div>
+                    </div>
+                    <span class="badge-soft badge-soft-{{ $atTone }} flex-shrink-0">{{ $at->status }}</span>
+                  </div>
+                @endforeach
+              </div>
+            @else
+              <div class="text-muted fs-12">No tasks assigned on this date.</div>
+            @endif
+          </div>
+        </div>
+      </div>
+    </div>
+  @endif
 
   <div class="row g-3">
     <div class="col-lg-4"><div class="card h-100"><div class="card-header">Leave Balances (2026)</div><div class="table-responsive"><table class="table table-erp"><thead><tr><th>Type</th><th>Used</th><th>Available</th></tr></thead><tbody>@foreach($balances as $b)<tr><td>{{ $b->type_name }}</td><td>{{ $b->used }}</td><td class="fw-600 text-success">{{ $b->available }}</td></tr>@endforeach</tbody></table></div></div></div>

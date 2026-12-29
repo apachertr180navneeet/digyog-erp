@@ -88,7 +88,8 @@
           <li class="sidebar-item"><a href="{{ route('task-categories.index') }}" class="sidebar-link {{ request()->routeIs('task-categories.*') ? 'active' : '' }}"><i class="bi bi-tags-fill nav-icon"></i><span>Task Categories</span></a></li>
           @endif
           @if(auth()->user()->hasPermission('tasks.view'))
-          <li class="sidebar-item"><a href="{{ route('tasks.index') }}" class="sidebar-link {{ request()->routeIs('tasks.*') || request()->routeIs('time-tracking.*') ? 'active' : '' }}"><i class="bi bi-check2-square nav-icon"></i><span>Tasks</span></a></li>
+          <li class="sidebar-item"><a href="{{ route('tasks.index') }}" class="sidebar-link {{ request()->routeIs('tasks.index') || request()->routeIs('time-tracking.*') ? 'active' : '' }}"><i class="bi bi-check2-square nav-icon"></i><span>Tasks</span></a></li>
+          <li class="sidebar-item"><a href="{{ route('tasks.daily') }}" class="sidebar-link {{ request()->routeIs('tasks.daily') ? 'active' : '' }}"><i class="bi bi-calendar2-check-fill nav-icon"></i><span>Daily Work</span></a></li>
           @endif
 
           @if(!auth()->user()->hasRole('freelancer'))

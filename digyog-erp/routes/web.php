@@ -118,6 +118,7 @@ Route::middleware('auth')->group(function () {
 
     // Tasks
     Route::get('/tasks', [TaskController::class, 'index'])->middleware('permission:tasks.view')->name('tasks.index');
+    Route::get('/tasks/daily', [TaskController::class, 'dailyReport'])->middleware('permission:tasks.view')->name('tasks.daily');
     Route::post('/tasks', [TaskController::class, 'store'])->middleware('permission:tasks.manage|tasks.view')->name('tasks.store');
     Route::put('/tasks/{id}', [TaskController::class, 'update'])->middleware('permission:tasks.manage')->name('tasks.update');
     Route::delete('/tasks/{id}', [TaskController::class, 'destroy'])->middleware('permission:tasks.manage')->name('tasks.destroy');

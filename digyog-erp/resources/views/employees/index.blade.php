@@ -3,9 +3,16 @@
 @section('subtitle', 'Manage employee directory, roles, departments, and compensation.')
 
 @section('actions')
-  <a href="{{ route('employees.create') }}" class="btn btn-sm btn-primary">
-    <i class="bi bi-person-plus-fill me-1"></i>Add Employee
-  </a>
+  <div class="d-flex flex-wrap gap-2">
+    @if(auth()->user()->hasPermission('tasks.view'))
+      <a href="{{ route('tasks.daily') }}" class="btn btn-sm btn-outline-primary">
+        <i class="bi bi-calendar2-check me-1"></i>Daily Work
+      </a>
+    @endif
+    <a href="{{ route('employees.create') }}" class="btn btn-sm btn-primary">
+      <i class="bi bi-person-plus-fill me-1"></i>Add Employee
+    </a>
+  </div>
 @endsection
 
 @section('content')
@@ -99,6 +106,7 @@
             <th>Manager</th>
             <th>Joining Date</th>
             <th>Monthly Ref (₹)</th>
+            <th>Today's Work</th>
             <th>Status</th>
             <th class="text-end">Actions</th>
           </tr>
@@ -136,6 +144,26 @@
               <td class="fs-13">{{ $e->manager_name ?: '—' }}</td>
               <td class="fs-13 tabular-nums">{{ \Carbon\Carbon::parse($e->joining_date)->format('d-m-Y') }}</td>
               <td class="fw-600 tabular-nums">₹{{ number_format($e->monthly_salary) }}</td>
+              @php
+                $tw = ($todayWorkByEmp ?? collect())->get($e->id);
+                $twDone = (int) ($tw->completed ?? 0);
+                $twAssigned = (int) ($tw->assigned ?? 0);
+                $twMins = (int) ($tw->minutes ?? 0);
+                $twTime = $twMins > 0
+                  ? ((intdiv($twMins, 60) > 0 ? intdiv($twMins, 60) . 'h ' : '') . ($twMins % 60 > 0 ? ($twMins % 60) . 'm' : ''))
+                  : '';
+              @endphp
+              <td class="fs-12 tabular-nums">
+                @if(auth()->user()->hasPermission('tasks.view'))
+                  <a href="{{ route('tasks.daily', ['employee_id' => $e->id, 'date' => $todayDate ?? now('Asia/Kolkata')->toDateString()]) }}" class="text-decoration-none d-inline-flex flex-column gap-1" title="View Daily Work">
+                    <span class="badge-soft {{ $twDone > 0 ? 'badge-soft-success fw-600' : 'badge-soft-secondary' }}">{{ $twDone }} Done</span>
+                    <span class="fs-11 text-muted">{{ $twAssigned }} Assigned @if($twTime !== '') • {{ trim($twTime) }} @endif</span>
+                  </a>
+                @else
+                  <span class="badge-soft {{ $twDone > 0 ? 'badge-soft-success fw-600' : 'badge-soft-secondary' }}">{{ $twDone }} Done</span>
+                  <div class="fs-11 text-muted">{{ $twAssigned }} Assigned @if($twTime !== '') • {{ trim($twTime) }} @endif</div>
+                @endif
+              </td>
               <td>
                 <form method="POST" action="{{ route('employees.toggle', $e->id) }}" class="mb-0">
                   @csrf
@@ -158,7 +186,7 @@
             </tr>
           @empty
             <tr>
-              <td colspan="8" class="text-center py-5">
+              <td colspan="9" class="text-center py-5">
                 <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:60px;height:60px;background:var(--dyg-primary-soft);color:var(--dyg-primary);">
                   <i class="bi bi-people fs-3"></i>
                 </div>

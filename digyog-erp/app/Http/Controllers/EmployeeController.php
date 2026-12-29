@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\CodeGenerator;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -44,6 +45,54 @@ class EmployeeController extends Controller
         $employees = $q->orderByDesc('employees.id')->get();
         $departments = DB::table('departments')->orderBy('name')->get();
 
+        $todayIst = Carbon::today('Asia/Kolkata');
+        $todayDate = $todayIst->toDateString();
+        $dayStartUtc = $todayIst->copy()->setTimezone('UTC')->toDateTimeString();
+        $dayEndUtc = $todayIst->copy()->endOfDay()->setTimezone('UTC')->toDateTimeString();
+
+        $empIds = $employees->pluck('id')->all();
+        $todayCompletedMap = collect();
+        $todayAssignedMap = collect();
+        $todayMinsMap = collect();
+
+        if (!empty($empIds)) {
+            $todayCompletedMap = DB::table('tasks')
+                ->whereIn('assignee_id', $empIds)
+                ->where('status', 'Completed')
+                ->whereRaw('COALESCE(completed_at, updated_at) BETWEEN ? AND ?', [$dayStartUtc, $dayEndUtc])
+                ->selectRaw('assignee_id, COUNT(*) as cnt')
+                ->groupBy('assignee_id')
+                ->pluck('cnt', 'assignee_id');
+
+            $todayAssignedMap = DB::table('tasks')
+                ->whereIn('assignee_id', $empIds)
+                ->where(function ($w) use ($todayDate, $dayStartUtc, $dayEndUtc) {
+                    $w->whereDate('start_date', $todayDate)
+                      ->orWhere(function ($w2) use ($dayStartUtc, $dayEndUtc) {
+                          $w2->whereNull('start_date')
+                             ->whereBetween('created_at', [$dayStartUtc, $dayEndUtc]);
+                      });
+                })
+                ->selectRaw('assignee_id, COUNT(*) as cnt')
+                ->groupBy('assignee_id')
+                ->pluck('cnt', 'assignee_id');
+
+            $todayMinsMap = DB::table('time_entries')
+                ->whereIn('employee_id', $empIds)
+                ->whereDate('work_date', $todayDate)
+                ->selectRaw('employee_id, COALESCE(SUM(duration_minutes), 0) as mins')
+                ->groupBy('employee_id')
+                ->pluck('mins', 'employee_id');
+        }
+
+        $todayWorkByEmp = $employees->mapWithKeys(fn ($e) => [
+            $e->id => (object) [
+                'completed' => (int) ($todayCompletedMap->get($e->id, 0)),
+                'assigned' => (int) ($todayAssignedMap->get($e->id, 0)),
+                'minutes' => (int) ($todayMinsMap->get($e->id, 0)),
+            ],
+        ]);
+
         $stats = [
             'total' => DB::table('employees')->count(),
             'active' => DB::table('employees')->where('status', 'Active')->count(),
@@ -51,7 +100,7 @@ class EmployeeController extends Controller
             'departments' => DB::table('departments')->count(),
         ];
 
-        return view('employees.index', compact('employees', 'departments', 'stats'));
+        return view('employees.index', compact('employees', 'departments', 'stats', 'todayWorkByEmp', 'todayDate'));
     }
 
     public function create()
@@ -158,7 +207,78 @@ class EmployeeController extends Controller
         $calYear = (int) $request->query('year', now('Asia/Kolkata')->year);
         $calRecords = app(\App\Services\AttendanceService::class)->getCalendarDataForEmployee($id, $calYear, $calMonth);
 
-        return view('employees.show', compact('employee', 'attendance', 'tasks', 'balances', 'calMonth', 'calYear', 'calRecords'));
+        $todayIst = Carbon::today('Asia/Kolkata');
+        $rawWorkDate = (string) $request->query('work_date', $todayIst->toDateString());
+        try {
+            $workCarbon = Carbon::createFromFormat('Y-m-d', $rawWorkDate, 'Asia/Kolkata')->startOfDay();
+        } catch (\Throwable $e) {
+            $workCarbon = $todayIst->copy();
+        }
+        $workDate = $workCarbon->toDateString();
+        $dayStartUtc = $workCarbon->copy()->setTimezone('UTC')->toDateTimeString();
+        $dayEndUtc = $workCarbon->copy()->endOfDay()->setTimezone('UTC')->toDateTimeString();
+
+        $completedToday = DB::table('tasks')
+            ->join('projects', 'tasks.project_id', '=', 'projects.id')
+            ->leftJoin('task_categories', 'tasks.category_id', '=', 'task_categories.id')
+            ->where('tasks.assignee_id', $id)
+            ->where('tasks.status', 'Completed')
+            ->whereRaw('COALESCE(tasks.completed_at, tasks.updated_at) BETWEEN ? AND ?', [$dayStartUtc, $dayEndUtc])
+            ->select(
+                'tasks.id', 'tasks.code', 'tasks.title', 'tasks.priority',
+                'tasks.completed_at', 'tasks.updated_at',
+                'projects.name as project_name',
+                'task_categories.name as category_name', 'task_categories.color as category_color'
+            )
+            ->orderByDesc(DB::raw('COALESCE(tasks.completed_at, tasks.updated_at)'))
+            ->get();
+
+        $assignedToday = DB::table('tasks')
+            ->join('projects', 'tasks.project_id', '=', 'projects.id')
+            ->leftJoin('task_categories', 'tasks.category_id', '=', 'task_categories.id')
+            ->where('tasks.assignee_id', $id)
+            ->where(function ($w) use ($workDate, $dayStartUtc, $dayEndUtc) {
+                $w->whereDate('tasks.start_date', $workDate)
+                  ->orWhere(function ($w2) use ($dayStartUtc, $dayEndUtc) {
+                      $w2->whereNull('tasks.start_date')
+                         ->whereBetween('tasks.created_at', [$dayStartUtc, $dayEndUtc]);
+                  });
+            })
+            ->select(
+                'tasks.id', 'tasks.code', 'tasks.title', 'tasks.status',
+                'projects.name as project_name',
+                'task_categories.name as category_name', 'task_categories.color as category_color'
+            )
+            ->orderByDesc('tasks.id')
+            ->get();
+
+        $activeCount = (int) DB::table('tasks')
+            ->where('assignee_id', $id)
+            ->whereIn('status', ['In Progress', 'In Review', 'Testing'])
+            ->count();
+
+        $trackedMinutes = (int) DB::table('time_entries')
+            ->where('employee_id', $id)
+            ->whereDate('work_date', $workDate)
+            ->sum('duration_minutes');
+
+        $assignedCount = $assignedToday->count();
+        $completedCount = $completedToday->count();
+        $dailyWork = (object) [
+            'date' => $workDate,
+            'prev_date' => $workCarbon->copy()->subDay()->toDateString(),
+            'next_date' => $workCarbon->copy()->addDay()->toDateString(),
+            'is_today' => $workDate === $todayIst->toDateString(),
+            'assigned_count' => $assignedCount,
+            'completed_count' => $completedCount,
+            'active_count' => $activeCount,
+            'tracked_minutes' => $trackedMinutes,
+            'completion_rate' => $assignedCount > 0 ? min(100, (int) round(($completedCount / $assignedCount) * 100)) : ($completedCount > 0 ? 100 : 0),
+            'completed_tasks' => $completedToday,
+            'assigned_tasks' => $assignedToday,
+        ];
+
+        return view('employees.show', compact('employee', 'attendance', 'tasks', 'balances', 'calMonth', 'calYear', 'calRecords', 'dailyWork'));
     }
 
     public function edit(int $id)
