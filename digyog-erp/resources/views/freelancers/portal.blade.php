@@ -419,9 +419,11 @@
                       $ptCompletedLabel = $ptCompletedRaw ? \Carbon\Carbon::parse($ptCompletedRaw, 'UTC')->setTimezone('Asia/Kolkata')->format('d-m-Y, h:i A') : null;
                     @endphp
                     <span class="badge-soft badge-soft-info">{{ $t->priority }}</span>
-                    <div class="text-muted tabular-nums mt-1">{{ $t->due_date ? 'Due: ' . \Carbon\Carbon::parse($t->due_date)->format('d-m-Y') : 'Due: —' }}</div>
+                    @if($t->due_date)
+                      <div class="text-muted tabular-nums mt-1">Due: {{ \Carbon\Carbon::parse($t->due_date)->format('d-m-Y') }}</div>
+                    @endif
                     @if($ptAssignedLabel)
-                      <div class="fs-11 text-muted tabular-nums">Assigned: {{ $ptAssignedLabel }}</div>
+                      <div class="fs-11 text-muted tabular-nums {{ !$t->due_date ? 'mt-1' : '' }}">Assigned: {{ $ptAssignedLabel }}</div>
                     @endif
                     @if($ptCompletedLabel)
                       <div class="fs-11 text-success fw-600 tabular-nums">Completed: {{ $ptCompletedLabel }}</div>

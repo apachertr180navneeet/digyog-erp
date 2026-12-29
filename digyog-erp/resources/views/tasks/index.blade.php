@@ -98,8 +98,23 @@
             <option value="{{ $pr }}" @selected(request('priority') === $pr)>{{ $pr }}</option>
           @endforeach
         </select>
+        @php
+          $taskDateField = in_array(request('date_field'), ['assigned', 'completed', 'due'], true) ? request('date_field') : 'assigned';
+          $taskDateFrom = (string) request('date_from', '');
+          $taskDateTo = (string) request('date_to', '');
+        @endphp
+        <div class="input-group input-group-sm" style="width:auto;">
+          <span class="input-group-text bg-transparent" title="Date Filter Type"><i class="bi bi-calendar3 text-primary"></i></span>
+          <select name="date_field" id="taskDateField" class="form-select form-select-sm" style="width:auto;min-width:118px;padding-right:1.75rem;" aria-label="Filter Date Type">
+            <option value="assigned" @selected($taskDateField === 'assigned')>Assigned</option>
+            <option value="completed" @selected($taskDateField === 'completed')>Completed</option>
+            <option value="due" @selected($taskDateField === 'due')>Due Date</option>
+          </select>
+          <input type="date" name="date_from" id="taskDateFrom" value="{{ $taskDateFrom }}" class="form-control form-control-sm" style="width:136px;" title="From Date" aria-label="From Date">
+          <input type="date" name="date_to" id="taskDateTo" value="{{ $taskDateTo }}" class="form-control form-control-sm" style="width:136px;" title="To Date" aria-label="To Date">
+        </div>
         <button type="submit" class="btn btn-sm btn-primary">Filter</button>
-        @if(request('q') || request('project_id') || request('status') || request('priority') || ($selectedAssigneeId ?? null) || ($selectedCategoryId ?? null))
+        @if(request('q') || request('project_id') || request('status') || request('priority') || ($selectedAssigneeId ?? null) || ($selectedCategoryId ?? null) || $taskDateFrom !== '' || $taskDateTo !== '')
           <a href="{{ route('tasks.index') }}" class="btn btn-sm btn-outline-secondary">Reset</a>
         @else
           <a href="{{ route('tasks.index') }}" class="btn btn-sm btn-outline-secondary d-none" id="taskLiveResetBtn">Reset</a>
@@ -195,6 +210,14 @@
                 }
               @endphp
               @php
+                $tCreatedIstForAttr = !empty($t->created_at) ? \Carbon\Carbon::parse($t->created_at, 'UTC')->setTimezone('Asia/Kolkata') : null;
+                $tAssignedDateYmd = !empty($t->start_date)
+                  ? \Carbon\Carbon::parse($t->start_date)->toDateString()
+                  : ($tCreatedIstForAttr ? $tCreatedIstForAttr->toDateString() : '');
+                $tCompletedDateYmd = ($t->status === 'Completed' && ($t->completed_at ?? $t->updated_at ?? null))
+                  ? \Carbon\Carbon::parse($t->completed_at ?? $t->updated_at, 'UTC')->setTimezone('Asia/Kolkata')->toDateString()
+                  : '';
+                $tDueDateYmd = !empty($t->due_date) ? \Carbon\Carbon::parse($t->due_date)->toDateString() : '';
                 $hideInitial = (($selectedAssigneeId ?? null) && (int) $t->assignee_id !== (int) $selectedAssigneeId)
                   || (($selectedCategoryId ?? null) && (int) $t->category_id !== (int) $selectedCategoryId);
               @endphp
@@ -203,6 +226,9 @@
                   data-status-group="{{ $t->status === 'Completed' ? 'completed' : 'active' }}"
                   data-assignee-id="{{ $t->assignee_id ?? '' }}"
                   data-category-id="{{ $t->category_id ?? '' }}"
+                  data-assigned-date="{{ $tAssignedDateYmd }}"
+                  data-completed-date="{{ $tCompletedDateYmd }}"
+                  data-due-date="{{ $tDueDateYmd }}"
                   data-base-mins="{{ $actualMins }}"
                   data-started="{{ $runningIso ?? '' }}"
                   data-normal="{{ $catNormal }}"
@@ -258,8 +284,6 @@
                   @endphp
                   @if($t->due_date)
                     <div class="fw-600">Due: {{ \Carbon\Carbon::parse($t->due_date)->format('d-m-Y') }}</div>
-                  @else
-                    <div class="text-muted">Due: —</div>
                   @endif
                   @if($tAssignedLabel)
                     <div class="fs-11 text-muted">Assigned: {{ $tAssignedLabel }}</div>
@@ -483,6 +507,9 @@
     const totalBadge = document.getElementById('tasksTotalBadge');
     const assigneeSelect = document.getElementById('taskAssigneeFilter');
     const categorySelect = document.getElementById('taskCategoryFilter');
+    const dateFieldSelect = document.getElementById('taskDateField');
+    const dateFromInput = document.getElementById('taskDateFrom');
+    const dateToInput = document.getElementById('taskDateTo');
     const liveResetBtn = document.getElementById('taskLiveResetBtn');
     const tabButtons = tabSection ? Array.from(tabSection.querySelectorAll('.task-status-tab')) : [];
     const activeCountBadge = tabSection?.querySelector('.task-tab-count[data-count-for="active"]');
@@ -513,6 +540,10 @@
 
       const assigneeVal = assigneeSelect ? assigneeSelect.value : '';
       const categoryVal = categorySelect ? categorySelect.value : '';
+      const dateFieldVal = dateFieldSelect ? dateFieldSelect.value : 'assigned';
+      const dateFromVal = dateFromInput ? dateFromInput.value : '';
+      const dateToVal = dateToInput ? dateToInput.value : '';
+      const hasDateFilter = Boolean(dateFromVal || dateToVal);
 
       let scopedTotal = 0;
       let scopedActive = 0;
@@ -524,7 +555,18 @@
       rows.forEach(row => {
         const matchesAssignee = !assigneeVal || row.dataset.assigneeId === assigneeVal;
         const matchesCategory = !categoryVal || row.dataset.categoryId === categoryVal;
-        const matchesScope = matchesAssignee && matchesCategory;
+        let matchesDate = true;
+        if (hasDateFilter) {
+          const rowDate = dateFieldVal === 'completed'
+            ? (row.dataset.completedDate || '')
+            : (dateFieldVal === 'due' ? (row.dataset.dueDate || '') : (row.dataset.assignedDate || ''));
+          if (!rowDate) matchesDate = false;
+          else {
+            if (dateFromVal && rowDate < dateFromVal) matchesDate = false;
+            if (dateToVal && rowDate > dateToVal) matchesDate = false;
+          }
+        }
+        const matchesScope = matchesAssignee && matchesCategory && matchesDate;
 
         if (matchesScope) {
           scopedTotal++;
@@ -560,7 +602,7 @@
       if (kpiCompletedEl) kpiCompletedEl.textContent = String(scopedCompleted);
 
       if (liveResetBtn) {
-        liveResetBtn.classList.toggle('d-none', !assigneeVal && !categoryVal);
+        liveResetBtn.classList.toggle('d-none', !assigneeVal && !categoryVal && !hasDateFilter);
       }
 
       if (syncUrl) {
@@ -569,6 +611,17 @@
         else url.searchParams.delete('assignee_id');
         if (categoryVal) url.searchParams.set('category_id', categoryVal);
         else url.searchParams.delete('category_id');
+        if (hasDateFilter) {
+          url.searchParams.set('date_field', dateFieldVal);
+          if (dateFromVal) url.searchParams.set('date_from', dateFromVal);
+          else url.searchParams.delete('date_from');
+          if (dateToVal) url.searchParams.set('date_to', dateToVal);
+          else url.searchParams.delete('date_to');
+        } else {
+          url.searchParams.delete('date_field');
+          url.searchParams.delete('date_from');
+          url.searchParams.delete('date_to');
+        }
         window.history.replaceState({}, '', url.toString());
       }
 
@@ -598,6 +651,21 @@
     }
     if (categorySelect) {
       categorySelect.addEventListener('change', () => applyTaskFilter(currentMode, currentIsExact, true));
+    }
+    if (dateFieldSelect) {
+      dateFieldSelect.addEventListener('change', () => {
+        if (dateFieldSelect.value === 'completed' && (dateFromInput?.value || dateToInput?.value)) {
+          applyTaskFilter('completed', false, true);
+        } else {
+          applyTaskFilter(currentMode, currentIsExact, true);
+        }
+      });
+    }
+    if (dateFromInput) {
+      dateFromInput.addEventListener('change', () => applyTaskFilter(currentMode, currentIsExact, true));
+    }
+    if (dateToInput) {
+      dateToInput.addEventListener('change', () => applyTaskFilter(currentMode, currentIsExact, true));
     }
 
     cards.forEach(card => {

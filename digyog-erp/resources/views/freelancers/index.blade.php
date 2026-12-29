@@ -278,7 +278,9 @@
                     </td>
                     <td class="fs-12">
                       <div class="fw-600">{{ $a->role_title ?: 'Freelance Deliverable' }}</div>
-                      <div class="text-muted tabular-nums">{{ $a->due_date ? 'Due: ' . \Carbon\Carbon::parse($a->due_date)->format('d-m-Y') : 'No due date' }}</div>
+                      @if($a->due_date)
+                        <div class="text-muted tabular-nums">Due: {{ \Carbon\Carbon::parse($a->due_date)->format('d-m-Y') }}</div>
+                      @endif
                     </td>
                     <td>
                       <span class="badge-soft badge-soft-info">{{ $a->payment_type }}</span>
@@ -360,7 +362,23 @@
                   @endforeach
                 </select>
               </div>
-              <button type="button" class="btn btn-sm btn-outline-secondary frl-freelancer-reset {{ $initialFreelancerId ? '' : 'd-none' }}">
+              @php
+                $frlDateField = in_array(request('date_field'), ['assigned', 'completed', 'due'], true) ? request('date_field') : 'assigned';
+                $frlDateFrom = (string) request('date_from', '');
+                $frlDateTo = (string) request('date_to', '');
+                $hasFrlInitialFilter = (bool) ($initialFreelancerId || $frlDateFrom !== '' || $frlDateTo !== '');
+              @endphp
+              <div class="input-group input-group-sm" style="width:auto;">
+                <span class="input-group-text bg-white" title="Date Filter Type"><i class="bi bi-calendar3 text-primary"></i></span>
+                <select class="form-select form-select-sm frl-date-field" style="width:auto;min-width:118px;padding-right:1.75rem;" aria-label="Filter Date Type">
+                  <option value="assigned" @selected($frlDateField === 'assigned')>Assigned</option>
+                  <option value="completed" @selected($frlDateField === 'completed')>Completed</option>
+                  <option value="due" @selected($frlDateField === 'due')>Due Date</option>
+                </select>
+                <input type="date" class="form-control form-control-sm frl-date-from" value="{{ $frlDateFrom }}" style="width:136px;" title="From Date" aria-label="From Date">
+                <input type="date" class="form-control form-control-sm frl-date-to" value="{{ $frlDateTo }}" style="width:136px;" title="To Date" aria-label="To Date">
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-secondary frl-freelancer-reset {{ $hasFrlInitialFilter ? '' : 'd-none' }}">
                 <i class="bi bi-x-lg me-1"></i>Reset
               </button>
             </div>
@@ -395,12 +413,23 @@
                     $payTone = match($t->payment_status) { 'Paid' => 'success', 'Partial' => 'warning', default => 'danger' };
                     $workTone = match($t->work_status) { 'Completed' => 'success', 'In Progress' => 'primary', 'In Review' => 'warning', default => 'secondary' };
                     $prTone = match($t->priority) { 'Critical' => 'danger', 'High' => 'warning', 'Medium' => 'info', default => 'secondary' };
+                    $ftCreatedIstAttr = !empty($t->created_at) ? \Carbon\Carbon::parse($t->created_at, 'UTC')->setTimezone('Asia/Kolkata') : null;
+                    $ftAssignedYmd = !empty($t->assigned_date)
+                      ? \Carbon\Carbon::parse($t->assigned_date)->toDateString()
+                      : ($ftCreatedIstAttr ? $ftCreatedIstAttr->toDateString() : '');
+                    $ftCompletedYmd = ($t->work_status === 'Completed' && ($t->completed_at ?? $t->updated_at ?? null))
+                      ? \Carbon\Carbon::parse($t->completed_at ?? $t->updated_at, 'UTC')->setTimezone('Asia/Kolkata')->toDateString()
+                      : '';
+                    $ftDueYmd = !empty($t->due_date) ? \Carbon\Carbon::parse($t->due_date)->toDateString() : '';
                     $statusGroup = $t->work_status === 'Completed' ? 'completed' : 'active';
                     $hideInitial = ($statusGroup === 'completed') || ($initialFreelancerId && (int) $t->freelancer_id !== (int) $initialFreelancerId);
                   @endphp
                   <tr class="frl-filter-row"
                       data-status-group="{{ $statusGroup }}"
                       data-freelancer-id="{{ $t->freelancer_id }}"
+                      data-assigned-date="{{ $ftAssignedYmd }}"
+                      data-completed-date="{{ $ftCompletedYmd }}"
+                      data-due-date="{{ $ftDueYmd }}"
                       data-agreed="{{ (float) $t->agreed_amount }}"
                       data-paid="{{ (float) $t->paid_amount }}"
                       data-due="{{ $dueAmt }}"
@@ -442,9 +471,11 @@
                       @endphp
                       <span class="badge-soft badge-soft-{{ $prTone }}">{{ $t->priority }}</span>
                       @if(($t->qty ?? 1) > 1)<span class="badge-soft badge-soft-secondary ms-1">Qty: {{ $t->qty }}</span>@endif
-                      <div class="text-muted tabular-nums mt-1">{{ $t->due_date ? 'Due: ' . \Carbon\Carbon::parse($t->due_date)->format('d-m-Y') : 'No due date' }}</div>
+                      @if($t->due_date)
+                        <div class="text-muted tabular-nums mt-1">Due: {{ \Carbon\Carbon::parse($t->due_date)->format('d-m-Y') }}</div>
+                      @endif
                       @if($ftAssignedLabel)
-                        <div class="fs-11 text-muted tabular-nums">Assigned: {{ $ftAssignedLabel }}</div>
+                        <div class="fs-11 text-muted tabular-nums {{ !$t->due_date ? 'mt-1' : '' }}">Assigned: {{ $ftAssignedLabel }}</div>
                       @endif
                       @if($ftCompletedLabel)
                         <div class="fs-11 text-success fw-600 tabular-nums">Completed: {{ $ftCompletedLabel }}</div>
@@ -1015,36 +1046,65 @@
     function applyFrlTabFilter(sectionEl, filter, options = {}) {
       if (!sectionEl) return;
       const frlSelect = sectionEl.querySelector('.frl-freelancer-filter');
+      const dateFieldEl = sectionEl.querySelector('.frl-date-field');
+      const dateFromEl = sectionEl.querySelector('.frl-date-from');
+      const dateToEl = sectionEl.querySelector('.frl-date-to');
       const resetBtn = sectionEl.querySelector('.frl-freelancer-reset');
       const freelancerId = frlSelect ? frlSelect.value : '';
+      const dateFieldVal = dateFieldEl ? dateFieldEl.value : 'assigned';
+      const dateFromVal = dateFromEl ? dateFromEl.value : '';
+      const dateToVal = dateToEl ? dateToEl.value : '';
+      const hasDateFilter = Boolean(dateFromVal || dateToVal);
       const rows = sectionEl.querySelectorAll('tbody tr.frl-filter-row');
       const emptyRow = sectionEl.querySelector('tbody tr.frl-empty-filter-row');
       let visibleIndex = 0;
       let activeCount = 0;
       let completedCount = 0;
       let scopedTotal = 0;
+      let scopedAgreed = 0;
+      let scopedPaid = 0;
+      let scopedPending = 0;
       let visAgreed = 0;
       let visPaid = 0;
       let visDue = 0;
 
       rows.forEach(row => {
         const matchesFreelancer = !freelancerId || row.dataset.freelancerId === freelancerId;
+        let matchesDate = true;
+        if (hasDateFilter) {
+          const rowDate = dateFieldVal === 'completed'
+            ? (row.dataset.completedDate || '')
+            : (dateFieldVal === 'due' ? (row.dataset.dueDate || '') : (row.dataset.assignedDate || ''));
+          if (!rowDate) matchesDate = false;
+          else {
+            if (dateFromVal && rowDate < dateFromVal) matchesDate = false;
+            if (dateToVal && rowDate > dateToVal) matchesDate = false;
+          }
+        }
         const group = row.dataset.statusGroup;
-        if (matchesFreelancer) {
+        const agreed = parseFloat(row.dataset.agreed || '0') || 0;
+        const paid = parseFloat(row.dataset.paid || '0') || 0;
+        const due = parseFloat(row.dataset.due || '0') || 0;
+
+        if (matchesFreelancer && matchesDate) {
           scopedTotal++;
-          if (group === 'completed') completedCount++;
-          else activeCount++;
+          scopedAgreed += agreed;
+          scopedPaid += paid;
+          if (group === 'completed') {
+            completedCount++;
+            scopedPending += due;
+          } else activeCount++;
         }
 
-        const show = matchesFreelancer && (filter === 'all' || group === filter);
+        const show = matchesFreelancer && matchesDate && (filter === 'all' || group === filter);
         row.style.display = show ? '' : 'none';
         if (show) {
           visibleIndex++;
           const numCell = row.querySelector('.frl-row-num');
           if (numCell) numCell.textContent = String(visibleIndex);
-          visAgreed += parseFloat(row.dataset.agreed || '0') || 0;
-          visPaid += parseFloat(row.dataset.paid || '0') || 0;
-          visDue += parseFloat(row.dataset.due || '0') || 0;
+          visAgreed += agreed;
+          visPaid += paid;
+          visDue += due;
         }
       });
 
@@ -1070,16 +1130,37 @@
       }
 
       if (resetBtn) {
-        resetBtn.classList.toggle('d-none', !freelancerId);
+        resetBtn.classList.toggle('d-none', !freelancerId && !hasDateFilter);
       }
 
       if (frlSelect) {
-        const statsKey = freelancerId || 'all';
-        renderFrlKpis(frlStatsMap[statsKey] || frlStatsMap['all']);
+        if (hasDateFilter) {
+          renderFrlKpis({
+            assigned_projects: 0,
+            assigned_tasks: scopedTotal,
+            total_agreed: scopedAgreed,
+            total_paid: scopedPaid,
+            total_pending: scopedPending,
+          });
+        } else {
+          const statsKey = freelancerId || 'all';
+          renderFrlKpis(frlStatsMap[statsKey] || frlStatsMap['all']);
+        }
         if (options.syncUrl) {
           const url = new URL(window.location.href);
           if (freelancerId) url.searchParams.set('freelancer_id', freelancerId);
           else url.searchParams.delete('freelancer_id');
+          if (hasDateFilter) {
+            url.searchParams.set('date_field', dateFieldVal);
+            if (dateFromVal) url.searchParams.set('date_from', dateFromVal);
+            else url.searchParams.delete('date_from');
+            if (dateToVal) url.searchParams.set('date_to', dateToVal);
+            else url.searchParams.delete('date_to');
+          } else {
+            url.searchParams.delete('date_field');
+            url.searchParams.delete('date_from');
+            url.searchParams.delete('date_to');
+          }
           window.history.replaceState({}, '', url.toString());
         }
       }
@@ -1098,10 +1179,14 @@
     });
 
     document.addEventListener('change', function (e) {
-      if (e.target.matches('.frl-freelancer-filter')) {
+      if (e.target.matches('.frl-freelancer-filter, .frl-date-field, .frl-date-from, .frl-date-to')) {
         const sectionEl = e.target.closest('.frl-tab-section');
         const activeBtn = sectionEl?.querySelector('.frl-status-tab.active');
-        applyFrlTabFilter(sectionEl, activeBtn?.dataset.filter || 'active', { syncUrl: true });
+        const nextTab = (e.target.matches('.frl-date-field') && e.target.value === 'completed'
+          && (sectionEl?.querySelector('.frl-date-from')?.value || sectionEl?.querySelector('.frl-date-to')?.value))
+          ? 'completed'
+          : (activeBtn?.dataset.filter || 'active');
+        applyFrlTabFilter(sectionEl, nextTab, { syncUrl: true });
       }
     });
 
@@ -1110,7 +1195,13 @@
       if (resetBtn) {
         const sectionEl = resetBtn.closest('.frl-tab-section');
         const frlSelect = sectionEl?.querySelector('.frl-freelancer-filter');
+        const dateFieldEl = sectionEl?.querySelector('.frl-date-field');
+        const dateFromEl = sectionEl?.querySelector('.frl-date-from');
+        const dateToEl = sectionEl?.querySelector('.frl-date-to');
         if (frlSelect) frlSelect.value = '';
+        if (dateFieldEl) dateFieldEl.value = 'assigned';
+        if (dateFromEl) dateFromEl.value = '';
+        if (dateToEl) dateToEl.value = '';
         const activeBtn = sectionEl?.querySelector('.frl-status-tab.active');
         applyFrlTabFilter(sectionEl, activeBtn?.dataset.filter || 'active', { syncUrl: true });
         return;
