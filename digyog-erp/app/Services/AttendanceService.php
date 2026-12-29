@@ -181,6 +181,18 @@ class AttendanceService
 
             $this->syncUnlockedPayrollForMonth($employeeId, $date);
 
+            if (in_array($data['status'], ['Present', 'Late', 'Half Day'], true)) {
+                $this->backfillMissedDaysAsLeave($employeeId, $date);
+            }
+            $dObj = Carbon::parse($date, 'Asia/Kolkata');
+            $this->applySandwichRuleForRange(
+                $employeeId,
+                $dObj->copy()->subDays(2)->toDateString(),
+                $dObj->copy()->addDays(2)->toDateString()
+            );
+
+            \App\Http\Controllers\LeaveController::ensureEmployeeBalancesForYear($employeeId, $dObj->year);
+
             return $day->fresh();
         });
     }
@@ -292,6 +304,15 @@ class AttendanceService
                 'source' => $source,
                 'action_type' => $actionType,
             ]);
+
+            \App\Http\Controllers\LeaveController::ensureEmployeeBalancesForYear((int) $day->employee_id, Carbon::parse($day->attendance_date)->year);
+
+            $dObj = Carbon::parse($day->attendance_date, 'Asia/Kolkata');
+            $this->applySandwichRuleForRange(
+                (int) $day->employee_id,
+                $dObj->copy()->subDays(2)->toDateString(),
+                $dObj->copy()->addDays(2)->toDateString()
+            );
 
             $this->syncUnlockedPayrollForMonth($day->employee_id, $day->attendance_date);
 
@@ -439,7 +460,7 @@ class AttendanceService
     }
 
     /**
-     * Build monthly calendar map keyed by Y-m-d, merging attendance_days with Final Approved leave_requests.
+     * Build monthly calendar map keyed by Y-m-d, merging attendance_days with approved & pending leave_requests.
      */
     public function getCalendarDataForEmployee(int $employeeId, int $year, int $month)
     {
@@ -448,7 +469,7 @@ class AttendanceService
             ->whereYear('attendance_date', $year)
             ->whereMonth('attendance_date', $month)
             ->get()
-            ->keyBy('attendance_date');
+            ->keyBy(fn ($r) => Carbon::parse($r->attendance_date)->toDateString());
 
         $monthStart = Carbon::create($year, $month, 1)->toDateString();
         $monthEnd = Carbon::create($year, $month, 1)->endOfMonth()->toDateString();
@@ -465,23 +486,341 @@ class AttendanceService
         foreach ($approvedLeaves as $lv) {
             $cursor = Carbon::parse($lv->from_date)->max(Carbon::parse($monthStart));
             $end = Carbon::parse($lv->to_date)->min(Carbon::parse($monthEnd));
+            $label = $lv->leave_type_name . ' (' . $lv->leave_code . ')';
+            $lvStatus = $lv->day_part === 'Full Day' ? 'Leave' : 'Half Day';
+
             while ($cursor->lte($end)) {
                 $dStr = $cursor->toDateString();
                 if (!$records->has($dStr)) {
                     $records->put($dStr, (object) [
                         'id' => null,
                         'attendance_date' => $dStr,
-                        'status' => $lv->day_part === 'Full Day' ? 'Leave' : 'Half Day',
+                        'status' => $lvStatus,
                         'net_minutes' => 0,
                         'entry_type' => 'Auto',
-                        'leave_label' => $lv->leave_type_name . ' (' . $lv->leave_code . ')',
+                        'leave_label' => $label,
+                    ]);
+                } else {
+                    $existing = $records->get($dStr);
+                    if (
+                        in_array($existing->status, ['Absent', 'Leave', 'On Leave'], true)
+                        || ((int) $existing->net_minutes === 0 && !in_array($existing->status, ['Present', 'Late', 'Holiday', 'Weekly Off'], true))
+                    ) {
+                        $existing->status = $lvStatus;
+                    }
+                    $existing->leave_label = $label;
+                    $records->put($dStr, $existing);
+                }
+                $cursor->addDay();
+            }
+        }
+
+        $pendingLeaves = DB::table('leave_requests')
+            ->join('leave_types', 'leave_requests.leave_type_id', '=', 'leave_types.id')
+            ->where('leave_requests.employee_id', $employeeId)
+            ->whereIn('leave_requests.stage', ['Manager Pending', 'HR Pending'])
+            ->where('leave_requests.from_date', '<=', $monthEnd)
+            ->where('leave_requests.to_date', '>=', $monthStart)
+            ->select('leave_requests.*', 'leave_types.name as leave_type_name', 'leave_types.code as leave_code')
+            ->get();
+
+        foreach ($pendingLeaves as $lv) {
+            $cursor = Carbon::parse($lv->from_date)->max(Carbon::parse($monthStart));
+            $end = Carbon::parse($lv->to_date)->min(Carbon::parse($monthEnd));
+            $pLabel = $lv->leave_type_name . ' (' . $lv->leave_code . ') • ' . $lv->stage;
+
+            while ($cursor->lte($end)) {
+                $dStr = $cursor->toDateString();
+                if (!$records->has($dStr)) {
+                    $records->put($dStr, (object) [
+                        'id' => null,
+                        'attendance_date' => $dStr,
+                        'status' => 'Pending Leave',
+                        'net_minutes' => 0,
+                        'entry_type' => 'Auto',
+                        'leave_label' => $pLabel,
                     ]);
                 }
                 $cursor->addDay();
             }
         }
 
+        // Annotate / show Sandwich Sundays (Saturday + Monday off => Sunday pay deducted)
+        $cursor = Carbon::create($year, $month, 1, 0, 0, 0, 'Asia/Kolkata');
+        $endOfMonth = $cursor->copy()->endOfMonth();
+        while ($cursor->lte($endOfMonth)) {
+            if ($cursor->isSunday()) {
+                $sunStr = $cursor->toDateString();
+                $satStr = $cursor->copy()->subDay()->toDateString();
+                $monStr = $cursor->copy()->addDay()->toDateString();
+                $existing = $records->get($sunStr);
+                if ($existing && ($existing->source ?? null) === 'Sandwich Rule') {
+                    $existing->leave_label = 'Sandwich (Sat & Mon off)';
+                    $records->put($sunStr, $existing);
+                } elseif (
+                    $this->isDateOffForSandwich($employeeId, $satStr)
+                    && $this->isDateOffForSandwich($employeeId, $monStr)
+                ) {
+                    if (!$existing) {
+                        $records->put($sunStr, (object) [
+                            'id' => null,
+                            'attendance_date' => $sunStr,
+                            'status' => 'Absent',
+                            'net_minutes' => 0,
+                            'entry_type' => 'Auto',
+                            'source' => 'Sandwich Rule',
+                            'leave_label' => 'Sandwich (Sat & Mon off)',
+                        ]);
+                    } elseif (!in_array($existing->status, ['Present', 'Late'], true) && (int) ($existing->net_minutes ?? 0) === 0) {
+                        $existing->status = 'Absent';
+                        $existing->leave_label = 'Sandwich (Sat & Mon off)';
+                        $records->put($sunStr, $existing);
+                    }
+                }
+            }
+            $cursor->addDay();
+        }
+
         return $records;
+    }
+
+    /**
+     * Returns true when the employee is off/absent/on full-day leave on $dateStr.
+     */
+    public function isDateOffForSandwich(int $employeeId, string $dateStr): bool
+    {
+        $day = DB::table('attendance_days')
+            ->where('employee_id', $employeeId)
+            ->where('attendance_date', $dateStr)
+            ->first(['status', 'net_minutes']);
+
+        if ($day) {
+            if (in_array($day->status, ['Absent', 'Leave', 'On Leave'], true)) {
+                return true;
+            }
+            if (in_array($day->status, ['Present', 'Late', 'Half Day', 'Holiday', 'Weekly Off'], true)) {
+                return false;
+            }
+        }
+
+        return DB::table('leave_requests')
+            ->where('employee_id', $employeeId)
+            ->where('stage', 'Final Approved')
+            ->where('day_part', 'Full Day')
+            ->where('from_date', '<=', $dateStr)
+            ->where('to_date', '>=', $dateStr)
+            ->exists();
+    }
+
+    /**
+     * Enforce Sandwich Leave Rule across [$startDate, $endDate]:
+     * If Saturday and Monday are both off/absent/leave, mark the Sunday in between as Absent
+     * (0 payable days -> Sunday pay deducted). Reverses auto-sandwich rows if broken.
+     */
+    public function applySandwichRuleForRange(int $employeeId, string $startDate, string $endDate): array
+    {
+        $cursor = Carbon::parse($startDate, 'Asia/Kolkata')->startOfDay();
+        $end = Carbon::parse($endDate, 'Asia/Kolkata')->startOfDay();
+        $now = now();
+        $changedMonths = [];
+        $touchedSundays = [];
+
+        while ($cursor->lte($end)) {
+            if ($cursor->isSunday()) {
+                $sunStr = $cursor->toDateString();
+                $satStr = $cursor->copy()->subDay()->toDateString();
+                $monStr = $cursor->copy()->addDay()->toDateString();
+
+                $isSandwich = $this->isDateOffForSandwich($employeeId, $satStr)
+                    && $this->isDateOffForSandwich($employeeId, $monStr);
+
+                $existing = DB::table('attendance_days')
+                    ->where('employee_id', $employeeId)
+                    ->where('attendance_date', $sunStr)
+                    ->first();
+
+                if ($isSandwich) {
+                    if (!$existing) {
+                        DB::table('attendance_days')->insert([
+                            'employee_id' => $employeeId,
+                            'attendance_date' => $sunStr,
+                            'status' => 'Absent',
+                            'gross_minutes' => 0,
+                            'break_minutes' => 0,
+                            'net_minutes' => 0,
+                            'is_late' => false,
+                            'is_early_departure' => false,
+                            'missing_checkout' => false,
+                            'crosses_midnight' => false,
+                            'entry_type' => 'Auto',
+                            'source' => 'Sandwich Rule',
+                            'remarks' => "Sunday pay deducted (Sandwich Rule: {$satStr} & {$monStr} off)",
+                            'created_at' => $now,
+                            'updated_at' => $now,
+                        ]);
+                        $changedMonths[$cursor->format('Y-m')] = $sunStr;
+                        $touchedSundays[] = $sunStr;
+                    } elseif (
+                        $existing->status !== 'Absent'
+                        && !in_array($existing->status, ['Present', 'Late'], true)
+                        && (int) $existing->net_minutes === 0
+                    ) {
+                        DB::table('attendance_days')->where('id', $existing->id)->update([
+                            'status' => 'Absent',
+                            'source' => 'Sandwich Rule',
+                            'remarks' => "Sunday pay deducted (Sandwich Rule: {$satStr} & {$monStr} off)",
+                            'updated_at' => $now,
+                        ]);
+                        $changedMonths[$cursor->format('Y-m')] = $sunStr;
+                        $touchedSundays[] = $sunStr;
+                    }
+                } elseif (
+                    $existing
+                    && $existing->source === 'Sandwich Rule'
+                    && (int) $existing->net_minutes === 0
+                    && !DB::table('attendance_sessions')->where('attendance_day_id', $existing->id)->exists()
+                ) {
+                    DB::table('attendance_days')->where('id', $existing->id)->delete();
+                    $changedMonths[$cursor->format('Y-m')] = $sunStr;
+                    $touchedSundays[] = $sunStr;
+                }
+            }
+
+            $cursor->addDay();
+        }
+
+        foreach ($changedMonths as $sampleDate) {
+            $this->syncUnlockedPayrollForMonth($employeeId, $sampleDate);
+        }
+
+        return $touchedSundays;
+    }
+
+    /**
+     * When an employee logs attendance on $newAttendanceDate, automatically mark any skipped
+     * working days since their previous attendance day as Leave (source = 'Auto Leave'),
+     * skipping Sundays, public holidays, existing attendance rows, and pending/approved leaves.
+     * Also evaluates the Sandwich Rule for any affected Sunday and recalculates leave balances.
+     */
+    public function backfillMissedDaysAsLeave(int $employeeId, string $newAttendanceDate): array
+    {
+        $newDate = Carbon::parse($newAttendanceDate, 'Asia/Kolkata')->startOfDay();
+
+        $prevDateStr = DB::table('attendance_days')
+            ->where('employee_id', $employeeId)
+            ->where('attendance_date', '<', $newDate->toDateString())
+            ->orderByDesc('attendance_date')
+            ->value('attendance_date');
+
+        if (!$prevDateStr) {
+            return [];
+        }
+
+        $prevDate = Carbon::parse($prevDateStr, 'Asia/Kolkata')->startOfDay();
+        $minStart = $newDate->copy()->subDays(60);
+        if ($prevDate->lt($minStart)) {
+            $prevDate = $minStart;
+        }
+
+        $joiningDateStr = DB::table('employees')->where('id', $employeeId)->value('joining_date');
+        if ($joiningDateStr) {
+            $joinDate = Carbon::parse($joiningDateStr, 'Asia/Kolkata')->startOfDay();
+            if ($prevDate->lt($joinDate)) {
+                $prevDate = $joinDate->copy()->subDay();
+            }
+        }
+
+        $rangeStart = $prevDate->copy()->addDay();
+        $rangeEnd = $newDate->copy()->subDay();
+        if ($rangeStart->gt($rangeEnd)) {
+            return [];
+        }
+
+        $holidays = DB::table('public_holidays')
+            ->whereBetween('holiday_date', [$rangeStart->toDateString(), $rangeEnd->toDateString()])
+            ->pluck('holiday_date')
+            ->map(fn ($d) => Carbon::parse($d)->toDateString())
+            ->flip()
+            ->all();
+
+        $existingDates = DB::table('attendance_days')
+            ->where('employee_id', $employeeId)
+            ->whereBetween('attendance_date', [$rangeStart->toDateString(), $rangeEnd->toDateString()])
+            ->pluck('attendance_date')
+            ->map(fn ($d) => Carbon::parse($d)->toDateString())
+            ->flip()
+            ->all();
+
+        $leaveRanges = DB::table('leave_requests')
+            ->where('employee_id', $employeeId)
+            ->whereIn('stage', ['Manager Pending', 'HR Pending', 'Final Approved'])
+            ->where('from_date', '<=', $rangeEnd->toDateString())
+            ->where('to_date', '>=', $rangeStart->toDateString())
+            ->get(['from_date', 'to_date']);
+
+        $leaveDateMap = [];
+        foreach ($leaveRanges as $lr) {
+            $lc = Carbon::parse($lr->from_date)->startOfDay()->max($rangeStart);
+            $le = Carbon::parse($lr->to_date)->startOfDay()->min($rangeEnd);
+            while ($lc->lte($le)) {
+                $leaveDateMap[$lc->toDateString()] = true;
+                $lc->addDay();
+            }
+        }
+
+        $now = now();
+        $markedDates = [];
+        $affectedYears = [];
+        $affectedMonths = [];
+
+        $cursor = $rangeStart->copy();
+        while ($cursor->lte($rangeEnd)) {
+            $dStr = $cursor->toDateString();
+            if (
+                !$cursor->isSunday()
+                && !isset($holidays[$dStr])
+                && !isset($existingDates[$dStr])
+                && empty($leaveDateMap[$dStr])
+            ) {
+                DB::table('attendance_days')->insert([
+                    'employee_id' => $employeeId,
+                    'attendance_date' => $dStr,
+                    'status' => 'Leave',
+                    'gross_minutes' => 0,
+                    'break_minutes' => 0,
+                    'net_minutes' => 0,
+                    'is_late' => false,
+                    'is_early_departure' => false,
+                    'missing_checkout' => false,
+                    'crosses_midnight' => false,
+                    'entry_type' => 'Auto',
+                    'source' => 'Auto Leave',
+                    'remarks' => "Auto-marked leave (missed attendance before check-in on {$newDate->format('d-m-Y')})",
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+                $markedDates[] = $dStr;
+                $affectedYears[$cursor->year] = true;
+                $affectedMonths[$cursor->format('Y-m')] = $dStr;
+            }
+            $cursor->addDay();
+        }
+
+        // Evaluate Sandwich Rule across the full gap so Sat+Mon auto/manual leave deducts Sunday
+        $this->applySandwichRuleForRange(
+            $employeeId,
+            $rangeStart->copy()->subDays(2)->toDateString(),
+            $newDate->copy()->addDays(2)->toDateString()
+        );
+
+        foreach (array_keys($affectedYears) as $yr) {
+            \App\Http\Controllers\LeaveController::ensureEmployeeBalancesForYear($employeeId, (int) $yr);
+        }
+        foreach ($affectedMonths as $sampleDate) {
+            $this->syncUnlockedPayrollForMonth($employeeId, $sampleDate);
+        }
+
+        return $markedDates;
     }
 
     /**

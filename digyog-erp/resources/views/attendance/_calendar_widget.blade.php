@@ -141,6 +141,9 @@
             } elseif ($rec->status === 'Half Day') {
               $cellStyle = 'background:rgba(234,88,12,0.14);border-color:rgba(234,88,12,0.38);';
               $pillStyle = 'background:#EA580C;color:#FFFFFF;';
+            } elseif ($rec->status === 'Pending Leave') {
+              $cellStyle = 'background:rgba(59,130,246,0.08);border-style:dashed;border-color:rgba(59,130,246,0.45);';
+              $pillStyle = 'background:rgba(59,130,246,0.15);color:#1D4ED8;';
             } else {
               $cellStyle = 'background:rgba(100,116,139,0.10);border-color:rgba(100,116,139,0.3);';
               $pillStyle = 'background:#64748B;color:#FFFFFF;';

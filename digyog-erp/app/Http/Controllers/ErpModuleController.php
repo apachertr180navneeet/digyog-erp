@@ -190,9 +190,80 @@ class ErpModuleController extends Controller
 
     public function calendar()
     {
+        $user = Auth::user();
+        $isEmployee = $user->roleSlug() === 'employee';
+        $employee = $user->employee();
+
         $events = DB::table('calendar_events')->orderBy('start_date')->get();
         $holidays = DB::table('public_holidays')->orderBy('holiday_date')->get();
-        return view('modules.calendar', compact('events', 'holidays'));
+
+        $leaveQuery = DB::table('leave_requests')
+            ->join('employees', 'leave_requests.employee_id', '=', 'employees.id')
+            ->join('leave_types', 'leave_requests.leave_type_id', '=', 'leave_types.id')
+            ->whereIn('leave_requests.stage', ['Final Approved', 'Manager Pending', 'HR Pending'])
+            ->select(
+                'leave_requests.*',
+                'employees.employee_code',
+                'employees.first_name',
+                'employees.last_name',
+                'leave_types.name as leave_type_name',
+                'leave_types.code as type_code'
+            )
+            ->orderByDesc('leave_requests.from_date');
+
+        if ($isEmployee) {
+            $employee ? $leaveQuery->where('leave_requests.employee_id', $employee->id) : $leaveQuery->whereRaw('1 = 0');
+        }
+        $dbLeaves = $leaveQuery->get();
+
+        // Include manual leaves entered directly in Attendance
+        $approvedMap = \App\Http\Controllers\LeaveController::getApprovedLeaveDateMap($isEmployee ? ($employee?->id ?? 0) : null);
+        $manualLeaveQuery = DB::table('attendance_days')
+            ->join('employees', 'attendance_days.employee_id', '=', 'employees.id')
+            ->where(function ($w) {
+                $w->whereIn('attendance_days.status', ['Leave', 'On Leave'])
+                  ->orWhere(function ($w2) {
+                      $w2->where('attendance_days.status', 'Half Day')
+                         ->whereIn('attendance_days.entry_type', ['MANUAL ENTRY', 'CORRECTED']);
+                  });
+            })
+            ->where(function ($w) {
+                $w->whereNull('attendance_days.source')
+                  ->orWhere('attendance_days.source', '!=', 'Leave Approval');
+            })
+            ->select('attendance_days.*', 'employees.employee_code', 'employees.first_name', 'employees.last_name')
+            ->orderByDesc('attendance_days.attendance_date');
+
+        if ($isEmployee) {
+            $employee ? $manualLeaveQuery->where('attendance_days.employee_id', $employee->id) : $manualLeaveQuery->whereRaw('1 = 0');
+        }
+
+        $manualLeaves = $manualLeaveQuery->get()
+            ->filter(function ($m) use ($approvedMap) {
+                $dStr = Carbon::parse($m->attendance_date)->toDateString();
+                return empty($approvedMap[$m->employee_id][$dStr]);
+            })
+            ->map(function ($m) {
+                $isAutoLeave = ($m->source ?? null) === 'Auto Leave';
+                return (object) [
+                    'request_code' => ($isAutoLeave ? 'AUTO-' : 'MAN-') . $m->id,
+                    'employee_code' => $m->employee_code,
+                    'first_name' => $m->first_name,
+                    'last_name' => $m->last_name,
+                    'leave_type_name' => $isAutoLeave ? 'Auto Leave' : 'Manual Leave',
+                    'type_code' => $isAutoLeave ? 'AUTO' : ($m->entry_type === 'CORRECTED' ? 'CORRECTED' : 'MANUAL'),
+                    'from_date' => Carbon::parse($m->attendance_date)->toDateString(),
+                    'to_date' => Carbon::parse($m->attendance_date)->toDateString(),
+                    'total_days' => $m->status === 'Half Day' ? 0.5 : 1.0,
+                    'day_part' => $m->status === 'Half Day' ? 'Half Day' : 'Full Day',
+                    'stage' => 'Final Approved',
+                ];
+            })
+            ->values();
+
+        $leaves = $dbLeaves->concat($manualLeaves)->sortByDesc('from_date')->values();
+
+        return view('modules.calendar', compact('events', 'holidays', 'leaves'));
     }
 
     public function reports()

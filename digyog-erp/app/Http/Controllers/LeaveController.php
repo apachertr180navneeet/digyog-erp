@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AttendanceService;
+use App\Support\CodeGenerator;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -13,60 +15,219 @@ class LeaveController extends Controller
     // Balance updates ONLY after final HR approval!
     public function index()
     {
-        $requests = DB::table('leave_requests')
+        $user = Auth::user();
+        $employee = $user->employee();
+        $canApprove = $user->hasRole('admin')
+            || $user->hasPermission('leaves.approve_manager')
+            || $user->hasPermission('leaves.approve_hr');
+
+        $year = Carbon::now('Asia/Kolkata')->year;
+        $activeEmployees = DB::table('employees')
+            ->where('status', 'Active')
+            ->orderBy('first_name')
+            ->orderBy('last_name')
+            ->get(['id', 'employee_code', 'first_name', 'last_name']);
+
+        // Automatically ensure & carry forward unused Paid Leave for the current year
+        foreach ($activeEmployees as $emp) {
+            self::ensureEmployeeBalancesForYear((int) $emp->id, $year);
+        }
+
+        $reqQuery = DB::table('leave_requests')
             ->join('employees', 'leave_requests.employee_id', '=', 'employees.id')
             ->join('leave_types', 'leave_requests.leave_type_id', '=', 'leave_types.id')
-            ->select('leave_requests.*', 'employees.employee_code', 'employees.first_name', 'employees.last_name', 'leave_types.name as leave_type_name', 'leave_types.code as type_code')
-            ->orderByDesc('leave_requests.id')->get();
-        $leaveTypes = DB::table('leave_types')->get();
-        $employee = Auth::user()->employee();
-        $year = Carbon::now('Asia/Kolkata')->year;
-        // Automatically ensure & carry forward unused Paid Leave for the current year
-        foreach (DB::table('employees')->where('status', 'Active')->pluck('id') as $empId) {
-            self::ensureEmployeeBalancesForYear((int) $empId, $year);
+            ->select(
+                'leave_requests.*',
+                'employees.employee_code',
+                'employees.first_name',
+                'employees.last_name',
+                'leave_types.name as leave_type_name',
+                'leave_types.code as type_code'
+            );
+
+        if (!$canApprove) {
+            $employee
+                ? $reqQuery->where('leave_requests.employee_id', $employee->id)
+                : $reqQuery->whereRaw('1 = 0');
         }
+        $dbRequests = $reqQuery->orderByDesc('leave_requests.id')->get();
+
+        // Also include manual leaves entered directly in Attendance (Leave / On Leave / manual Half Day)
+        $approvedDatesByEmp = self::getApprovedLeaveDateMap($canApprove ? null : ($employee?->id ?? 0));
+
+        $manualQuery = DB::table('attendance_days')
+            ->join('employees', 'attendance_days.employee_id', '=', 'employees.id')
+            ->where(function ($w) {
+                $w->whereIn('attendance_days.status', ['Leave', 'On Leave'])
+                  ->orWhere(function ($w2) {
+                      $w2->where('attendance_days.status', 'Half Day')
+                         ->whereIn('attendance_days.entry_type', ['MANUAL ENTRY', 'CORRECTED']);
+                  });
+            })
+            ->where(function ($w) {
+                $w->whereNull('attendance_days.source')
+                  ->orWhere('attendance_days.source', '!=', 'Leave Approval');
+            })
+            ->select(
+                'attendance_days.*',
+                'employees.employee_code',
+                'employees.first_name',
+                'employees.last_name'
+            )
+            ->orderByDesc('attendance_days.attendance_date')
+            ->orderByDesc('attendance_days.id');
+
+        if (!$canApprove) {
+            $employee
+                ? $manualQuery->where('attendance_days.employee_id', $employee->id)
+                : $manualQuery->whereRaw('1 = 0');
+        }
+
+        $manualRows = $manualQuery->get()
+            ->filter(function ($m) use ($approvedDatesByEmp) {
+                $dStr = Carbon::parse($m->attendance_date)->toDateString();
+                return empty($approvedDatesByEmp[$m->employee_id][$dStr]);
+            })
+            ->map(function ($m) {
+                $isHalf = $m->status === 'Half Day';
+                $isAutoLeave = ($m->source ?? null) === 'Auto Leave';
+                return (object) [
+                    'id' => null,
+                    'attendance_day_id' => $m->id,
+                    'is_manual' => true,
+                    'request_code' => ($isAutoLeave ? 'AUTO-' : 'MAN-') . $m->id,
+                    'employee_id' => $m->employee_id,
+                    'employee_code' => $m->employee_code,
+                    'first_name' => $m->first_name,
+                    'last_name' => $m->last_name,
+                    'leave_type_name' => $isAutoLeave ? 'Auto Leave' : 'Manual Leave',
+                    'type_code' => $isAutoLeave ? 'AUTO' : ($m->entry_type === 'CORRECTED' ? 'CORRECTED' : 'MANUAL'),
+                    'reason' => $m->remarks ?: ($isAutoLeave ? 'Auto-marked leave (missed attendance)' : 'Manually marked in Attendance'),
+                    'from_date' => Carbon::parse($m->attendance_date)->toDateString(),
+                    'to_date' => Carbon::parse($m->attendance_date)->toDateString(),
+                    'day_part' => $isHalf ? 'Half Day' : 'Full Day',
+                    'total_days' => $isHalf ? 0.5 : 1.0,
+                    'stage' => 'Final Approved',
+                    'balance_deducted' => true,
+                    'entry_type' => $m->entry_type ?? 'MANUAL ENTRY',
+                ];
+            })
+            ->values();
+
+        $requests = $dbRequests
+            ->map(function ($r) {
+                $r->is_manual = false;
+                $r->attendance_day_id = null;
+                return $r;
+            })
+            ->concat($manualRows)
+            ->sortByDesc('from_date')
+            ->values();
+
+        $leaveTypes = DB::table('leave_types')->orderBy('id')->get();
         $balances = $employee
-            ? DB::table('leave_balances')->join('leave_types', 'leave_balances.leave_type_id', '=', 'leave_types.id')
-                ->where('employee_id', $employee->id)->where('year', $year)
-                ->select('leave_balances.*', 'leave_types.name as type_name', 'leave_types.code', 'leave_types.carry_forward')->get()
+            ? DB::table('leave_balances')
+                ->join('leave_types', 'leave_balances.leave_type_id', '=', 'leave_types.id')
+                ->where('employee_id', $employee->id)
+                ->where('year', $year)
+                ->select('leave_balances.*', 'leave_types.name as type_name', 'leave_types.code', 'leave_types.carry_forward')
+                ->get()
             : collect();
 
-        return view('leaves.index', compact('requests', 'leaveTypes', 'balances', 'year'));
+        $allBalances = $canApprove
+            ? DB::table('leave_balances')
+                ->join('employees', 'leave_balances.employee_id', '=', 'employees.id')
+                ->join('leave_types', 'leave_balances.leave_type_id', '=', 'leave_types.id')
+                ->where('employees.status', 'Active')
+                ->where('leave_balances.year', $year)
+                ->select(
+                    'leave_balances.*',
+                    'employees.employee_code',
+                    'employees.first_name',
+                    'employees.last_name',
+                    'leave_types.name as type_name',
+                    'leave_types.code as type_code',
+                    'leave_types.carry_forward'
+                )
+                ->orderBy('employees.first_name')
+                ->orderBy('leave_types.id')
+                ->get()
+            : collect();
+
+        return view('leaves.index', compact(
+            'requests',
+            'leaveTypes',
+            'balances',
+            'allBalances',
+            'activeEmployees',
+            'canApprove',
+            'year'
+        ));
     }
 
     public function store(Request $request)
     {
-        $employee = Auth::user()->employee();
-        if (!$employee) return back()->with('error', 'No employee profile found.');
+        $user = Auth::user();
+        $ownEmployee = $user->employee();
+        $canApplyForOthers = $user->hasRole('admin') || $user->hasPermission('leaves.approve_hr');
 
         $data = $request->validate([
+            'employee_id' => 'nullable|integer|exists:employees,id',
             'leave_type_id' => 'required|exists:leave_types,id',
             'from_date' => 'required|date',
             'to_date' => 'required|date|after_or_equal:from_date',
-            'day_part' => 'required|string',
+            'day_part' => 'required|in:Full Day,First Half,Second Half',
             'reason' => 'required|string|max:500',
         ]);
 
+        $targetEmployeeId = ($canApplyForOthers && !empty($data['employee_id']))
+            ? (int) $data['employee_id']
+            : ($ownEmployee?->id ?? 0);
+
+        if (!$targetEmployeeId) {
+            return back()->with('error', 'No employee profile found.');
+        }
+
+        $from = Carbon::parse($data['from_date'])->toDateString();
+        $to = $data['day_part'] === 'Full Day'
+            ? Carbon::parse($data['to_date'])->toDateString()
+            : $from;
+
         $days = $data['day_part'] === 'Full Day'
-            ? Carbon::parse($data['from_date'])->diffInDays(Carbon::parse($data['to_date'])) + 1
+            ? (Carbon::parse($from)->diffInDays(Carbon::parse($to)) + 1)
             : 0.5;
 
-        $code = 'LV-' . (400 + DB::table('leave_requests')->count() + 1);
+        // Prevent duplicate overlapping leave requests for the same employee
+        $hasOverlap = DB::table('leave_requests')
+            ->where('employee_id', $targetEmployeeId)
+            ->whereIn('stage', ['Manager Pending', 'HR Pending', 'Final Approved'])
+            ->where('from_date', '<=', $to)
+            ->where('to_date', '>=', $from)
+            ->exists();
+
+        if ($hasOverlap) {
+            return back()
+                ->withInput()
+                ->with('error', 'A pending or approved leave request already overlaps these dates.');
+        }
+
+        $code = CodeGenerator::next('leave_requests', 'request_code', 'LV-', 3, 401);
         DB::table('leave_requests')->insert([
             'request_code' => $code,
-            'employee_id' => $employee->id,
+            'employee_id' => $targetEmployeeId,
             'leave_type_id' => $data['leave_type_id'],
-            'from_date' => $data['from_date'],
-            'to_date' => $data['to_date'],
+            'from_date' => $from,
+            'to_date' => $to,
             'day_part' => $data['day_part'],
             'total_days' => $days,
             'reason' => $data['reason'],
             'stage' => 'Manager Pending',
             'balance_deducted' => false,
-            'created_at' => now(), 'updated_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
         ]);
 
-        return back()->with('success', "Leave {$code} submitted! Routed to Manager (Stage 2). Balance will update only after HR final approval.");
+        return back()->with('success', "Leave {$code} ({$days} day(s)) submitted! Routed to Manager. Balance & calendar update after final approval.");
     }
 
     public function managerApprove(int $id)
@@ -93,7 +254,10 @@ class LeaveController extends Controller
 
     private function finalizeLeaveApproval(int $id): void
     {
-        DB::transaction(function () use ($id) {
+        $affectedMonths = [];
+        $employeeId = 0;
+
+        DB::transaction(function () use ($id, &$affectedMonths, &$employeeId) {
             $req = DB::table('leave_requests')
                 ->where('id', $id)
                 ->whereIn('stage', ['Manager Pending', 'HR Pending'])
@@ -101,7 +265,14 @@ class LeaveController extends Controller
                 ->first();
             if (!$req) return;
 
+            $employeeId = (int) $req->employee_id;
             $now = now();
+            $leaveType = DB::table('leave_types')->where('id', $req->leave_type_id)->first();
+            $leaveLabel = $leaveType
+                ? "{$leaveType->name} ({$leaveType->code}) - {$req->request_code}"
+                : "Approved Leave ({$req->request_code})";
+            $targetStatus = $req->day_part === 'Full Day' ? 'Leave' : 'Half Day';
+
             DB::table('leave_requests')->where('id', $id)->update([
                 'stage' => 'Final Approved',
                 'manager_reviewed_by' => $req->manager_reviewed_by ?? Auth::id(),
@@ -112,30 +283,140 @@ class LeaveController extends Controller
                 'updated_at' => $now,
             ]);
 
-            if (!$req->balance_deducted) {
-                $bal = DB::table('leave_balances')
-                    ->where('employee_id', $req->employee_id)
-                    ->where('leave_type_id', $req->leave_type_id)
-                    ->where('year', Carbon::parse($req->from_date)->year)
+            // Sync leave balances accurately for every year spanned by this leave
+            $from = Carbon::parse($req->from_date)->startOfDay();
+            $to = Carbon::parse($req->to_date)->startOfDay();
+            for ($yr = $from->year; $yr <= $to->year; $yr++) {
+                self::ensureEmployeeBalancesForYear($employeeId, $yr);
+            }
+
+            // Upsert Leave / Half Day onto attendance_days so Attendance, Calendar, and Payroll all reflect it
+            $cursor = $from->copy();
+            while ($cursor->lte($to)) {
+                $dStr = $cursor->toDateString();
+                $affectedMonths[$cursor->format('Y-m')] = $dStr;
+
+                $existingDay = DB::table('attendance_days')
+                    ->where('employee_id', $employeeId)
+                    ->where('attendance_date', $dStr)
                     ->first();
-                if ($bal) {
-                    DB::table('leave_balances')->where('id', $bal->id)->update([
-                        'used' => $bal->used + $req->total_days,
-                        'available' => max(0, $bal->available - $req->total_days),
+
+                if (!$existingDay) {
+                    DB::table('attendance_days')->insert([
+                        'employee_id' => $employeeId,
+                        'attendance_date' => $dStr,
+                        'status' => $targetStatus,
+                        'gross_minutes' => 0,
+                        'break_minutes' => 0,
+                        'net_minutes' => 0,
+                        'is_late' => false,
+                        'is_early_departure' => false,
+                        'missing_checkout' => false,
+                        'crosses_midnight' => false,
+                        'entry_type' => 'Auto',
+                        'source' => 'Leave Approval',
+                        'remarks' => $leaveLabel,
+                        'updated_by' => Auth::id(),
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]);
+                } elseif (
+                    in_array($existingDay->status, ['Absent', 'Leave', 'On Leave'], true)
+                    || ((int) $existingDay->net_minutes === 0 && !in_array($existingDay->status, ['Present', 'Late', 'Holiday', 'Weekly Off'], true))
+                ) {
+                    DB::table('attendance_days')->where('id', $existingDay->id)->update([
+                        'status' => $targetStatus,
+                        'source' => 'Leave Approval',
+                        'remarks' => $leaveLabel,
+                        'updated_by' => Auth::id(),
                         'updated_at' => $now,
                     ]);
                 }
+
+                $cursor->addDay();
             }
         });
+
+        if ($employeeId > 0 && !empty($affectedMonths)) {
+            $attService = app(AttendanceService::class);
+            $dates = array_values($affectedMonths);
+            sort($dates);
+            $attService->applySandwichRuleForRange(
+                $employeeId,
+                Carbon::parse(reset($dates))->subDays(2)->toDateString(),
+                Carbon::parse(end($dates))->addDays(2)->toDateString()
+            );
+            foreach ($affectedMonths as $sampleDate) {
+                $attService->syncUnlockedPayrollForMonth($employeeId, $sampleDate);
+            }
+        }
     }
 
     public function reject(int $id)
     {
-        DB::table('leave_requests')->where('id', $id)->update([
-            'stage' => 'Rejected',
-            'updated_at' => now(),
-        ]);
-        return back()->with('success', 'Leave request rejected.');
+        $affectedMonths = [];
+        $employeeId = 0;
+
+        DB::transaction(function () use ($id, &$affectedMonths, &$employeeId) {
+            $req = DB::table('leave_requests')->where('id', $id)->lockForUpdate()->first();
+            if (!$req) return;
+
+            $wasApproved = $req->stage === 'Final Approved';
+            $employeeId = (int) $req->employee_id;
+            $now = now();
+
+            DB::table('leave_requests')->where('id', $id)->update([
+                'stage' => 'Rejected',
+                'balance_deducted' => false,
+                'hr_reviewed_by' => Auth::id(),
+                'hr_reviewed_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            if ($wasApproved) {
+                $from = Carbon::parse($req->from_date)->startOfDay();
+                $to = Carbon::parse($req->to_date)->startOfDay();
+
+                for ($yr = $from->year; $yr <= $to->year; $yr++) {
+                    self::ensureEmployeeBalancesForYear($employeeId, $yr);
+                }
+
+                $cursor = $from->copy();
+                while ($cursor->lte($to)) {
+                    $dStr = $cursor->toDateString();
+                    $affectedMonths[$cursor->format('Y-m')] = $dStr;
+
+                    $day = DB::table('attendance_days')
+                        ->where('employee_id', $employeeId)
+                        ->where('attendance_date', $dStr)
+                        ->first();
+                    if ($day && $day->source === 'Leave Approval' && (int) $day->net_minutes === 0) {
+                        $hasSessions = DB::table('attendance_sessions')->where('attendance_day_id', $day->id)->exists();
+                        if (!$hasSessions) {
+                            DB::table('attendance_days')->where('id', $day->id)->delete();
+                        }
+                    }
+
+                    $cursor->addDay();
+                }
+            }
+        });
+
+        if ($employeeId > 0 && !empty($affectedMonths)) {
+            $attService = app(AttendanceService::class);
+            $dates = array_values($affectedMonths);
+            sort($dates);
+            $attService->applySandwichRuleForRange(
+                $employeeId,
+                Carbon::parse(reset($dates))->subDays(2)->toDateString(),
+                Carbon::parse(end($dates))->addDays(2)->toDateString()
+            );
+            foreach ($affectedMonths as $sampleDate) {
+                $attService->syncUnlockedPayrollForMonth($employeeId, $sampleDate);
+            }
+        }
+
+        return back()->with('success', 'Leave request rejected and balances synced.');
     }
 
     /**
@@ -225,13 +506,13 @@ class LeaveController extends Controller
                 }
             }
 
-            // Actual used days from Final Approved leave requests in $year
-            $actualUsed = (float) DB::table('leave_requests')
-                ->where('employee_id', $employeeId)
-                ->where('leave_type_id', $lt->id)
-                ->where('stage', 'Final Approved')
-                ->whereYear('from_date', $year)
-                ->sum('total_days');
+            // Actual used days from Final Approved leave requests overlapping $year
+            $actualUsed = self::calculateUsedDaysInYear($employeeId, (int) $lt->id, $year);
+
+            // Also deduct manual leaves from Paid Leave (PL) so balances stay accurate
+            if (strtoupper((string) $lt->code) === 'PL') {
+                $actualUsed = round($actualUsed + self::calculateManualLeaveDaysInYear($employeeId, $year), 1);
+            }
 
             $totalAllocated = round($baseAllocated + $carry, 1);
             $available = round(max(0, $totalAllocated - $actualUsed), 1);
@@ -273,5 +554,109 @@ class LeaveController extends Controller
         }
 
         return $updated;
+    }
+
+    /**
+     * Accurately calculate approved leave days falling within a specific calendar year
+     * (handles multi-year date ranges and 0.5 half-day requests).
+     */
+    private static function calculateUsedDaysInYear(int $employeeId, int $leaveTypeId, int $year): float
+    {
+        $yearStart = Carbon::create($year, 1, 1)->startOfDay();
+        $yearEnd = Carbon::create($year, 12, 31)->startOfDay();
+
+        $approved = DB::table('leave_requests')
+            ->where('employee_id', $employeeId)
+            ->where('leave_type_id', $leaveTypeId)
+            ->where('stage', 'Final Approved')
+            ->where('from_date', '<=', $yearEnd->toDateString())
+            ->where('to_date', '>=', $yearStart->toDateString())
+            ->get(['from_date', 'to_date', 'day_part', 'total_days']);
+
+        $used = 0.0;
+        foreach ($approved as $lv) {
+            if ($lv->day_part !== 'Full Day') {
+                $used += (float) ($lv->total_days ?: 0.5);
+            } else {
+                $start = Carbon::parse($lv->from_date)->startOfDay()->max($yearStart);
+                $end = Carbon::parse($lv->to_date)->startOfDay()->min($yearEnd);
+                if ($start->lte($end)) {
+                    $used += (float) ($start->diffInDays($end) + 1);
+                }
+            }
+        }
+
+        return round($used, 1);
+    }
+
+    /**
+     * Build map [employee_id][Y-m-d] => true for all Final Approved leave_requests dates.
+     */
+    public static function getApprovedLeaveDateMap(?int $employeeId = null, ?int $year = null): array
+    {
+        $q = DB::table('leave_requests')
+            ->where('stage', 'Final Approved')
+            ->select('employee_id', 'from_date', 'to_date');
+
+        if ($employeeId !== null) {
+            if ($employeeId <= 0) return [];
+            $q->where('employee_id', $employeeId);
+        }
+        if ($year !== null) {
+            $q->where('from_date', '<=', "{$year}-12-31")
+              ->where('to_date', '>=', "{$year}-01-01");
+        }
+
+        $map = [];
+        foreach ($q->get() as $lv) {
+            $cursor = Carbon::parse($lv->from_date)->startOfDay();
+            $end = Carbon::parse($lv->to_date)->startOfDay();
+            if ($year !== null) {
+                $cursor = $cursor->max(Carbon::create($year, 1, 1)->startOfDay());
+                $end = $end->min(Carbon::create($year, 12, 31)->startOfDay());
+            }
+            while ($cursor->lte($end)) {
+                $map[$lv->employee_id][$cursor->toDateString()] = true;
+                $cursor->addDay();
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * Count manual Leave / On Leave (1.0) and manually entered Half Day (0.5) rows in attendance_days
+     * for $employeeId in $year that aren't already represented by a Final Approved leave_request.
+     */
+    private static function calculateManualLeaveDaysInYear(int $employeeId, int $year): float
+    {
+        $approvedMap = self::getApprovedLeaveDateMap($employeeId, $year);
+
+        $rows = DB::table('attendance_days')
+            ->where('employee_id', $employeeId)
+            ->whereYear('attendance_date', $year)
+            ->where(function ($w) {
+                $w->whereIn('status', ['Leave', 'On Leave'])
+                  ->orWhere(function ($w2) {
+                      $w2->where('status', 'Half Day')
+                         ->whereIn('entry_type', ['MANUAL ENTRY', 'CORRECTED']);
+                  });
+            })
+            ->where(function ($w) {
+                $w->whereNull('source')
+                  ->orWhere('source', '!=', 'Leave Approval');
+            })
+            ->get(['attendance_date', 'status']);
+
+        $total = 0.0;
+        foreach ($rows as $row) {
+            $dStr = Carbon::parse($row->attendance_date)->toDateString();
+            if (!empty($approvedMap[$employeeId][$dStr])) {
+                continue;
+            }
+            $total += $row->status === 'Half Day' ? 0.5 : 1.0;
+        }
+
+        return round($total, 1);
     }
 }

@@ -180,6 +180,9 @@ class AttendanceController extends Controller
             ]);
         });
 
+        // Auto-mark any missed working days since last attendance as Leave & enforce Sandwich Rule
+        app(\App\Services\AttendanceService::class)->backfillMissedDaysAsLeave($employee->id, $todayIst);
+
         $endLabel = Carbon::createFromFormat('H:i', $policy['shift_end'])->format('h:i A');
         $logoutLabel = Carbon::createFromFormat('H:i', $policy['auto_logout_time'])->format('h:i A');
         return back()->with('success', "Checked in at {$nowIst->format('h:i A')} IST ({$status}). Shift ends {$endLabel} • Auto logout {$logoutLabel}.");
