@@ -151,7 +151,54 @@
   @endif
 
   <div class="row g-3">
-    <div class="col-lg-4"><div class="card h-100"><div class="card-header">Leave Balances (2026)</div><div class="table-responsive"><table class="table table-erp"><thead><tr><th>Type</th><th>Used</th><th>Available</th></tr></thead><tbody>@foreach($balances as $b)<tr><td>{{ $b->type_name }}</td><td>{{ $b->used }}</td><td class="fw-600 text-success">{{ $b->available }}</td></tr>@endforeach</tbody></table></div></div></div>
+    <div class="col-lg-4">
+      <div class="card h-100">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <span>Leave Balances ({{ $currentYear ?? now('Asia/Kolkata')->year }})</span>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-erp mb-0">
+            <thead>
+              <tr>
+                <th>Type</th>
+                <th class="text-center">Quota</th>
+                <th class="text-center">Used</th>
+                <th class="text-center">Pending</th>
+                <th class="text-end">Available</th>
+              </tr>
+            </thead>
+            <tbody>
+              @forelse($balances as $b)
+                @php
+                  $bExceeded = (float) ($b->exceeded_days ?? max(0, (float) $b->used - (float) ($b->allocated ?? 0)));
+                  $bPending = (float) ($b->pending_days ?? 0);
+                  $bAvailable = (float) $b->available;
+                @endphp
+                <tr>
+                  <td>
+                    <div class="fw-600">{{ $b->type_name }}</div>
+                    @if(($b->carried_forward ?? 0) > 0)
+                      <div class="fs-10 text-success">+{{ number_format((float) $b->carried_forward, 1) }} CF</div>
+                    @endif
+                  </td>
+                  <td class="text-center tabular-nums">{{ number_format((float) ($b->allocated ?? 0), 1) }}</td>
+                  <td class="text-center tabular-nums {{ (float) $b->used > 0 ? 'fw-600' : 'text-muted' }}">{{ number_format((float) $b->used, 1) }}</td>
+                  <td class="text-center tabular-nums {{ $bPending > 0 ? 'text-warning fw-600' : 'text-muted' }}">{{ number_format($bPending, 1) }}</td>
+                  <td class="text-end tabular-nums">
+                    <div class="fw-bold {{ $bAvailable > 0 ? 'text-success' : 'text-muted' }}">{{ number_format($bAvailable, 1) }}</div>
+                    @if($bExceeded > 0)
+                      <span class="badge-soft badge-soft-danger fs-10 mt-1">LOP: {{ number_format($bExceeded, 1) }}</span>
+                    @endif
+                  </td>
+                </tr>
+              @empty
+                <tr><td colspan="5" class="text-muted text-center py-3">No leave balances configured.</td></tr>
+              @endforelse
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
     @php
       $empActiveTasksCount = $tasks->where('status', '!=', 'Completed')->count();
       $empCompletedTasksCount = $tasks->where('status', 'Completed')->count();

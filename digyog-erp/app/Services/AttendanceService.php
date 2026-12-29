@@ -848,8 +848,15 @@ class AttendanceService
             if (in_array($d->status, ['Present', 'Late', 'Holiday', 'Weekly Off', 'Leave', 'On Leave'], true)) {
                 $payableDays += 1.0;
             } elseif ($d->status === 'Half Day') {
-                $payableDays += 0.5;
+                // 0.5 worked + 0.5 drawn from Paid Leave (PL); any excess beyond PL quota is subtracted below as LOP
+                $payableDays += 1.0;
             }
+        }
+
+        // Deduct any leaves used beyond the employee's Paid Leave quota (LOP / excess leave)
+        $excessLop = \App\Http\Controllers\LeaveController::calculateMonthExcessLeaveDays($employeeId, $dt->year, $dt->month);
+        if ($excessLop > 0) {
+            $payableDays = max(0.0, round($payableDays - $excessLop, 2));
         }
 
         foreach ($runs as $run) {

@@ -201,7 +201,15 @@ class EmployeeController extends Controller
         $tasks = DB::table('tasks')->join('projects', 'tasks.project_id', '=', 'projects.id')->where('tasks.assignee_id', $id)->select('tasks.*', 'projects.code as project_code')->get();
         $currentYear = now('Asia/Kolkata')->year;
         LeaveController::ensureEmployeeBalancesForYear($id, $currentYear);
-        $balances = DB::table('leave_balances')->join('leave_types', 'leave_balances.leave_type_id', '=', 'leave_types.id')->where('employee_id', $id)->where('year', $currentYear)->select('leave_balances.*', 'leave_types.name as type_name', 'leave_types.code')->get();
+        $balances = LeaveController::attachQuotaMetrics(
+            DB::table('leave_balances')
+                ->join('leave_types', 'leave_balances.leave_type_id', '=', 'leave_types.id')
+                ->where('employee_id', $id)
+                ->where('year', $currentYear)
+                ->select('leave_balances.*', 'leave_types.name as type_name', 'leave_types.code', 'leave_types.carry_forward', 'leave_types.annual_quota')
+                ->get(),
+            $currentYear
+        );
 
         $calMonth = (int) $request->query('month', now('Asia/Kolkata')->month);
         $calYear = (int) $request->query('year', now('Asia/Kolkata')->year);
@@ -278,7 +286,7 @@ class EmployeeController extends Controller
             'assigned_tasks' => $assignedToday,
         ];
 
-        return view('employees.show', compact('employee', 'attendance', 'tasks', 'balances', 'calMonth', 'calYear', 'calRecords', 'dailyWork'));
+        return view('employees.show', compact('employee', 'attendance', 'tasks', 'balances', 'currentYear', 'calMonth', 'calYear', 'calRecords', 'dailyWork'));
     }
 
     public function edit(int $id)

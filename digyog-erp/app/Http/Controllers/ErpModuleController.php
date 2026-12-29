@@ -220,13 +220,7 @@ class ErpModuleController extends Controller
         $approvedMap = \App\Http\Controllers\LeaveController::getApprovedLeaveDateMap($isEmployee ? ($employee?->id ?? 0) : null);
         $manualLeaveQuery = DB::table('attendance_days')
             ->join('employees', 'attendance_days.employee_id', '=', 'employees.id')
-            ->where(function ($w) {
-                $w->whereIn('attendance_days.status', ['Leave', 'On Leave'])
-                  ->orWhere(function ($w2) {
-                      $w2->where('attendance_days.status', 'Half Day')
-                         ->whereIn('attendance_days.entry_type', ['MANUAL ENTRY', 'CORRECTED']);
-                  });
-            })
+            ->whereIn('attendance_days.status', ['Leave', 'On Leave', 'Half Day'])
             ->where(function ($w) {
                 $w->whereNull('attendance_days.source')
                   ->orWhere('attendance_days.source', '!=', 'Leave Approval');
@@ -244,18 +238,19 @@ class ErpModuleController extends Controller
                 return empty($approvedMap[$m->employee_id][$dStr]);
             })
             ->map(function ($m) {
-                $isAutoLeave = ($m->source ?? null) === 'Auto Leave';
+                $isHalf = $m->status === 'Half Day';
+                $isAutoLeave = ($m->source ?? null) === 'Auto Leave' || ($isHalf && ($m->entry_type ?? 'Auto') === 'Auto');
                 return (object) [
                     'request_code' => ($isAutoLeave ? 'AUTO-' : 'MAN-') . $m->id,
                     'employee_code' => $m->employee_code,
                     'first_name' => $m->first_name,
                     'last_name' => $m->last_name,
-                    'leave_type_name' => $isAutoLeave ? 'Auto Leave' : 'Manual Leave',
+                    'leave_type_name' => $isHalf ? 'Half Day Leave' : ($isAutoLeave ? 'Auto Leave' : 'Manual Leave'),
                     'type_code' => $isAutoLeave ? 'AUTO' : ($m->entry_type === 'CORRECTED' ? 'CORRECTED' : 'MANUAL'),
                     'from_date' => Carbon::parse($m->attendance_date)->toDateString(),
                     'to_date' => Carbon::parse($m->attendance_date)->toDateString(),
-                    'total_days' => $m->status === 'Half Day' ? 0.5 : 1.0,
-                    'day_part' => $m->status === 'Half Day' ? 'Half Day' : 'Full Day',
+                    'total_days' => $isHalf ? 0.5 : 1.0,
+                    'day_part' => $isHalf ? 'Half Day' : 'Full Day',
                     'stage' => 'Final Approved',
                 ];
             })

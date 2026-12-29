@@ -79,13 +79,21 @@
                     <span class="badge-soft badge-soft-success fs-9">Carry Forward</span>
                   @endif
                 </div>
-                <div class="fs-18 fw-bold tabular-nums text-primary">{{ $b->available }} <span class="fs-12 fw-normal text-muted">days left</span></div>
-                <div class="fs-11 text-muted">
-                  Allocated: {{ $b->allocated }}
-                  @if(($b->carried_forward ?? 0) > 0)
-                    <span class="text-success fw-600">(+{{ $b->carried_forward }} CF)</span>
+                <div class="fs-18 fw-bold tabular-nums {{ (float) $b->available > 0 ? 'text-primary' : 'text-muted' }}">
+                  {{ number_format((float) $b->available, 1) }} <span class="fs-12 fw-normal text-muted">days left</span>
+                  @if(($b->exceeded_days ?? 0) > 0)
+                    <span class="badge-soft badge-soft-danger fs-10 ms-1">LOP: {{ number_format((float) $b->exceeded_days, 1) }}</span>
                   @endif
-                  • Used: {{ $b->used }}
+                </div>
+                <div class="fs-11 text-muted">
+                  Quota: {{ number_format((float) $b->allocated, 1) }}
+                  @if(($b->carried_forward ?? 0) > 0)
+                    <span class="text-success fw-600">(+{{ number_format((float) $b->carried_forward, 1) }} CF)</span>
+                  @endif
+                  • Used: {{ number_format((float) $b->used, 1) }}
+                  @if(($b->pending_days ?? 0) > 0)
+                    • <span class="text-warning fw-600">Pending: {{ number_format((float) $b->pending_days, 1) }}</span>
+                  @endif
                 </div>
               </div>
               <span class="kpi-icon info"><i class="bi bi-calendar2-heart"></i></span>
@@ -241,24 +249,38 @@
             <tr>
               <th>Employee</th>
               <th>Leave Type</th>
-              <th class="text-center">Allocated</th>
+              <th class="text-center">Quota</th>
               <th class="text-center">Carry Forward</th>
               <th class="text-center">Used</th>
+              <th class="text-center">Pending</th>
               <th class="text-center">Available</th>
+              <th class="text-center">LOP (Excess)</th>
             </tr>
           </thead>
           <tbody>
             @foreach($allBalances as $ab)
+              @php
+                $abExceeded = (float) ($ab->exceeded_days ?? max(0, (float) $ab->used - (float) $ab->allocated));
+                $abPending = (float) ($ab->pending_days ?? 0);
+              @endphp
               <tr>
                 <td>
                   <a href="{{ route('employees.show', $ab->employee_id) }}" class="fw-600 text-decoration-none">{{ $ab->first_name }} {{ $ab->last_name }}</a>
                   <span class="fs-11 text-muted ms-1">({{ $ab->employee_code }})</span>
                 </td>
                 <td>{{ $ab->type_name }} <span class="badge-soft badge-soft-secondary fs-10">{{ $ab->type_code }}</span></td>
-                <td class="text-center tabular-nums">{{ $ab->allocated }}</td>
-                <td class="text-center tabular-nums {{ ($ab->carried_forward ?? 0) > 0 ? 'text-success fw-600' : 'text-muted' }}">{{ $ab->carried_forward ?? 0 }}</td>
-                <td class="text-center tabular-nums {{ (float) $ab->used > 0 ? 'text-danger fw-600' : 'text-muted' }}">{{ $ab->used }}</td>
-                <td class="text-center tabular-nums fw-bold text-primary">{{ $ab->available }}</td>
+                <td class="text-center tabular-nums">{{ number_format((float) $ab->allocated, 1) }}</td>
+                <td class="text-center tabular-nums {{ ($ab->carried_forward ?? 0) > 0 ? 'text-success fw-600' : 'text-muted' }}">{{ number_format((float) ($ab->carried_forward ?? 0), 1) }}</td>
+                <td class="text-center tabular-nums {{ (float) $ab->used > 0 ? 'fw-600' : 'text-muted' }}">{{ number_format((float) $ab->used, 1) }}</td>
+                <td class="text-center tabular-nums {{ $abPending > 0 ? 'text-warning fw-600' : 'text-muted' }}">{{ number_format($abPending, 1) }}</td>
+                <td class="text-center tabular-nums fw-bold {{ (float) $ab->available > 0 ? 'text-success' : 'text-muted' }}">{{ number_format((float) $ab->available, 1) }}</td>
+                <td class="text-center tabular-nums">
+                  @if($abExceeded > 0)
+                    <span class="badge-soft badge-soft-danger fw-bold">{{ number_format($abExceeded, 1) }}</span>
+                  @else
+                    <span class="text-muted">0.0</span>
+                  @endif
+                </td>
               </tr>
             @endforeach
           </tbody>

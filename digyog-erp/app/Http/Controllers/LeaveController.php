@@ -57,13 +57,7 @@ class LeaveController extends Controller
 
         $manualQuery = DB::table('attendance_days')
             ->join('employees', 'attendance_days.employee_id', '=', 'employees.id')
-            ->where(function ($w) {
-                $w->whereIn('attendance_days.status', ['Leave', 'On Leave'])
-                  ->orWhere(function ($w2) {
-                      $w2->where('attendance_days.status', 'Half Day')
-                         ->whereIn('attendance_days.entry_type', ['MANUAL ENTRY', 'CORRECTED']);
-                  });
-            })
+            ->whereIn('attendance_days.status', ['Leave', 'On Leave', 'Half Day'])
             ->where(function ($w) {
                 $w->whereNull('attendance_days.source')
                   ->orWhere('attendance_days.source', '!=', 'Leave Approval');
@@ -90,7 +84,7 @@ class LeaveController extends Controller
             })
             ->map(function ($m) {
                 $isHalf = $m->status === 'Half Day';
-                $isAutoLeave = ($m->source ?? null) === 'Auto Leave';
+                $isAutoLeave = ($m->source ?? null) === 'Auto Leave' || ($isHalf && ($m->entry_type ?? 'Auto') === 'Auto');
                 return (object) [
                     'id' => null,
                     'attendance_day_id' => $m->id,
@@ -100,9 +94,9 @@ class LeaveController extends Controller
                     'employee_code' => $m->employee_code,
                     'first_name' => $m->first_name,
                     'last_name' => $m->last_name,
-                    'leave_type_name' => $isAutoLeave ? 'Auto Leave' : 'Manual Leave',
+                    'leave_type_name' => $isHalf ? 'Half Day Leave' : ($isAutoLeave ? 'Auto Leave' : 'Manual Leave'),
                     'type_code' => $isAutoLeave ? 'AUTO' : ($m->entry_type === 'CORRECTED' ? 'CORRECTED' : 'MANUAL'),
-                    'reason' => $m->remarks ?: ($isAutoLeave ? 'Auto-marked leave (missed attendance)' : 'Manually marked in Attendance'),
+                    'reason' => $m->remarks ?: ($isHalf ? 'Half day attendance (0.5 PL deducted)' : ($isAutoLeave ? 'Auto-marked leave (missed attendance)' : 'Manually marked in Attendance')),
                     'from_date' => Carbon::parse($m->attendance_date)->toDateString(),
                     'to_date' => Carbon::parse($m->attendance_date)->toDateString(),
                     'day_part' => $isHalf ? 'Half Day' : 'Full Day',
@@ -126,32 +120,39 @@ class LeaveController extends Controller
 
         $leaveTypes = DB::table('leave_types')->orderBy('id')->get();
         $balances = $employee
-            ? DB::table('leave_balances')
-                ->join('leave_types', 'leave_balances.leave_type_id', '=', 'leave_types.id')
-                ->where('employee_id', $employee->id)
-                ->where('year', $year)
-                ->select('leave_balances.*', 'leave_types.name as type_name', 'leave_types.code', 'leave_types.carry_forward')
-                ->get()
+            ? self::attachQuotaMetrics(
+                DB::table('leave_balances')
+                    ->join('leave_types', 'leave_balances.leave_type_id', '=', 'leave_types.id')
+                    ->where('employee_id', $employee->id)
+                    ->where('year', $year)
+                    ->select('leave_balances.*', 'leave_types.name as type_name', 'leave_types.code', 'leave_types.carry_forward', 'leave_types.annual_quota')
+                    ->get(),
+                $year
+            )
             : collect();
 
         $allBalances = $canApprove
-            ? DB::table('leave_balances')
-                ->join('employees', 'leave_balances.employee_id', '=', 'employees.id')
-                ->join('leave_types', 'leave_balances.leave_type_id', '=', 'leave_types.id')
-                ->where('employees.status', 'Active')
-                ->where('leave_balances.year', $year)
-                ->select(
-                    'leave_balances.*',
-                    'employees.employee_code',
-                    'employees.first_name',
-                    'employees.last_name',
-                    'leave_types.name as type_name',
-                    'leave_types.code as type_code',
-                    'leave_types.carry_forward'
-                )
-                ->orderBy('employees.first_name')
-                ->orderBy('leave_types.id')
-                ->get()
+            ? self::attachQuotaMetrics(
+                DB::table('leave_balances')
+                    ->join('employees', 'leave_balances.employee_id', '=', 'employees.id')
+                    ->join('leave_types', 'leave_balances.leave_type_id', '=', 'leave_types.id')
+                    ->where('employees.status', 'Active')
+                    ->where('leave_balances.year', $year)
+                    ->select(
+                        'leave_balances.*',
+                        'employees.employee_code',
+                        'employees.first_name',
+                        'employees.last_name',
+                        'leave_types.name as type_name',
+                        'leave_types.code as type_code',
+                        'leave_types.carry_forward',
+                        'leave_types.annual_quota'
+                    )
+                    ->orderBy('employees.first_name')
+                    ->orderBy('leave_types.id')
+                    ->get(),
+                $year
+            )
             : collect();
 
         return view('leaves.index', compact(
@@ -506,16 +507,16 @@ class LeaveController extends Controller
                 }
             }
 
-            // Actual used days from Final Approved leave requests overlapping $year
-            $actualUsed = self::calculateUsedDaysInYear($employeeId, (int) $lt->id, $year);
-
-            // Also deduct manual leaves from Paid Leave (PL) so balances stay accurate
+            // Actual total leave days taken in $year (approved + manual/auto/half-day for PL)
+            $rawUsed = self::calculateUsedDaysInYear($employeeId, (int) $lt->id, $year);
             if (strtoupper((string) $lt->code) === 'PL') {
-                $actualUsed = round($actualUsed + self::calculateManualLeaveDaysInYear($employeeId, $year), 1);
+                $rawUsed = round($rawUsed + self::calculateManualLeaveDaysInYear($employeeId, $year), 1);
             }
 
             $totalAllocated = round($baseAllocated + $carry, 1);
-            $available = round(max(0, $totalAllocated - $actualUsed), 1);
+            // Cap Paid Leave "used" at the available quota; excess is tracked separately as LOP
+            $cappedUsed = round(min($totalAllocated, $rawUsed), 1);
+            $available = round(max(0, $totalAllocated - $rawUsed), 1);
 
             $existing = DB::table('leave_balances')
                 ->where('employee_id', $employeeId)
@@ -530,7 +531,7 @@ class LeaveController extends Controller
                     'year' => $year,
                     'allocated' => $totalAllocated,
                     'carried_forward' => $carry,
-                    'used' => $actualUsed,
+                    'used' => $cappedUsed,
                     'available' => $available,
                     'created_at' => $now,
                     'updated_at' => $now,
@@ -539,13 +540,13 @@ class LeaveController extends Controller
             } elseif (
                 round((float) $existing->allocated, 1) !== $totalAllocated
                 || round((float) ($existing->carried_forward ?? 0), 1) !== round($carry, 1)
-                || round((float) $existing->used, 1) !== round($actualUsed, 1)
+                || round((float) $existing->used, 1) !== $cappedUsed
                 || round((float) $existing->available, 1) !== $available
             ) {
                 DB::table('leave_balances')->where('id', $existing->id)->update([
                     'allocated' => $totalAllocated,
                     'carried_forward' => $carry,
-                    'used' => $actualUsed,
+                    'used' => $cappedUsed,
                     'available' => $available,
                     'updated_at' => $now,
                 ]);
@@ -625,6 +626,146 @@ class LeaveController extends Controller
     }
 
     /**
+     * Attach pending_days (Manager/HR Pending in $year), exceeded_days (LOP beyond quota),
+     * and net_pending_available (available after pending requests) to leave balance rows.
+     */
+    public static function attachQuotaMetrics($balances, int $year)
+    {
+        if (!$balances || $balances->isEmpty()) {
+            return $balances;
+        }
+
+        $empIds = $balances->pluck('employee_id')->unique()->values()->all();
+        $yearStart = Carbon::create($year, 1, 1)->startOfDay();
+        $yearEnd = Carbon::create($year, 12, 31)->startOfDay();
+
+        $pendingRows = DB::table('leave_requests')
+            ->whereIn('employee_id', $empIds)
+            ->whereIn('stage', ['Manager Pending', 'HR Pending'])
+            ->where('from_date', '<=', $yearEnd->toDateString())
+            ->where('to_date', '>=', $yearStart->toDateString())
+            ->get(['employee_id', 'leave_type_id', 'from_date', 'to_date', 'day_part', 'total_days']);
+
+        $pendingMap = [];
+        foreach ($pendingRows as $pr) {
+            if ($pr->day_part !== 'Full Day') {
+                $days = (float) ($pr->total_days ?: 0.5);
+            } else {
+                $s = Carbon::parse($pr->from_date)->startOfDay()->max($yearStart);
+                $e = Carbon::parse($pr->to_date)->startOfDay()->min($yearEnd);
+                $days = $s->lte($e) ? (float) ($s->diffInDays($e) + 1) : 0.0;
+            }
+            $key = $pr->employee_id . ':' . $pr->leave_type_id;
+            $pendingMap[$key] = round(($pendingMap[$key] ?? 0.0) + $days, 1);
+        }
+
+        return $balances->map(function ($b) use ($pendingMap, $year) {
+            $key = $b->employee_id . ':' . $b->leave_type_id;
+            $allocated = (float) ($b->allocated ?? 0);
+            $ltCode = strtoupper((string) ($b->code ?? $b->type_code ?? ''));
+            $rawUsed = self::calculateUsedDaysInYear((int) $b->employee_id, (int) $b->leave_type_id, $year);
+            if ($ltCode === 'PL') {
+                $rawUsed = round($rawUsed + self::calculateManualLeaveDaysInYear((int) $b->employee_id, $year), 1);
+            }
+            $pending = (float) ($pendingMap[$key] ?? 0);
+            $cappedUsed = round(min($allocated, $rawUsed), 1);
+            $available = round(max(0, $allocated - $rawUsed), 1);
+            $exceeded = round(max(0, $rawUsed - $allocated), 1);
+
+            $b->raw_used = $rawUsed;
+            $b->used = $cappedUsed;
+            $b->available = $available;
+            $b->pending_days = round($pending, 1);
+            $b->exceeded_days = $exceeded;
+            $b->net_available = round(max(0, $available - $pending), 1);
+            return $b;
+        });
+    }
+
+    /**
+     * Calculate excess Paid Leave (LOP) days incurred strictly within ($year, $month)
+     * when total PL used (approved + manual/auto leaves) exceeds that year's allocated quota.
+     */
+    public static function calculateMonthExcessLeaveDays(int $employeeId, int $year, int $month): float
+    {
+        $pl = DB::table('leave_types')->where('code', 'PL')->first(['id']);
+        if (!$pl) {
+            return 0.0;
+        }
+
+        self::ensureEmployeeBalancesForYear($employeeId, $year);
+        $bal = DB::table('leave_balances')
+            ->where('employee_id', $employeeId)
+            ->where('leave_type_id', $pl->id)
+            ->where('year', $year)
+            ->first(['allocated']);
+
+        $allocated = (float) ($bal->allocated ?? 0);
+        $yearStart = Carbon::create($year, 1, 1)->startOfDay();
+        $monthEnd = Carbon::create($year, $month, 1)->endOfMonth()->startOfDay();
+        $prevMonthEnd = $month > 1 ? Carbon::create($year, $month - 1, 1)->endOfMonth()->startOfDay() : null;
+
+        $usedUpToMonth = self::calculateCombinedPlUsedUpTo($employeeId, (int) $pl->id, $yearStart, $monthEnd);
+        $usedBeforeMonth = $prevMonthEnd
+            ? self::calculateCombinedPlUsedUpTo($employeeId, (int) $pl->id, $yearStart, $prevMonthEnd)
+            : 0.0;
+
+        $excessUpToMonth = max(0.0, $usedUpToMonth - $allocated);
+        $excessBeforeMonth = max(0.0, $usedBeforeMonth - $allocated);
+
+        return round(max(0.0, $excessUpToMonth - $excessBeforeMonth), 1);
+    }
+
+    private static function calculateCombinedPlUsedUpTo(int $employeeId, int $plTypeId, Carbon $rangeStart, Carbon $rangeEnd): float
+    {
+        $approved = DB::table('leave_requests')
+            ->where('employee_id', $employeeId)
+            ->where('leave_type_id', $plTypeId)
+            ->where('stage', 'Final Approved')
+            ->where('from_date', '<=', $rangeEnd->toDateString())
+            ->where('to_date', '>=', $rangeStart->toDateString())
+            ->get(['from_date', 'to_date', 'day_part', 'total_days']);
+
+        $approvedDates = [];
+        $total = 0.0;
+        foreach ($approved as $lv) {
+            if ($lv->day_part !== 'Full Day') {
+                $dStr = Carbon::parse($lv->from_date)->toDateString();
+                $approvedDates[$dStr] = true;
+                $total += (float) ($lv->total_days ?: 0.5);
+            } else {
+                $c = Carbon::parse($lv->from_date)->startOfDay()->max($rangeStart);
+                $e = Carbon::parse($lv->to_date)->startOfDay()->min($rangeEnd);
+                while ($c->lte($e)) {
+                    $approvedDates[$c->toDateString()] = true;
+                    $total += 1.0;
+                    $c->addDay();
+                }
+            }
+        }
+
+        $manualRows = DB::table('attendance_days')
+            ->where('employee_id', $employeeId)
+            ->whereBetween('attendance_date', [$rangeStart->toDateString(), $rangeEnd->toDateString()])
+            ->whereIn('status', ['Leave', 'On Leave', 'Half Day'])
+            ->where(function ($w) {
+                $w->whereNull('source')
+                  ->orWhere('source', '!=', 'Leave Approval');
+            })
+            ->get(['attendance_date', 'status']);
+
+        foreach ($manualRows as $row) {
+            $dStr = Carbon::parse($row->attendance_date)->toDateString();
+            if (!empty($approvedDates[$dStr])) {
+                continue;
+            }
+            $total += $row->status === 'Half Day' ? 0.5 : 1.0;
+        }
+
+        return round($total, 1);
+    }
+
+    /**
      * Count manual Leave / On Leave (1.0) and manually entered Half Day (0.5) rows in attendance_days
      * for $employeeId in $year that aren't already represented by a Final Approved leave_request.
      */
@@ -635,13 +776,7 @@ class LeaveController extends Controller
         $rows = DB::table('attendance_days')
             ->where('employee_id', $employeeId)
             ->whereYear('attendance_date', $year)
-            ->where(function ($w) {
-                $w->whereIn('status', ['Leave', 'On Leave'])
-                  ->orWhere(function ($w2) {
-                      $w2->where('status', 'Half Day')
-                         ->whereIn('entry_type', ['MANUAL ENTRY', 'CORRECTED']);
-                  });
-            })
+            ->whereIn('status', ['Leave', 'On Leave', 'Half Day'])
             ->where(function ($w) {
                 $w->whereNull('source')
                   ->orWhere('source', '!=', 'Leave Approval');

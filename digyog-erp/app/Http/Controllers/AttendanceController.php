@@ -181,7 +181,12 @@ class AttendanceController extends Controller
         });
 
         // Auto-mark any missed working days since last attendance as Leave & enforce Sandwich Rule
-        app(\App\Services\AttendanceService::class)->backfillMissedDaysAsLeave($employee->id, $todayIst);
+        $attService = app(\App\Services\AttendanceService::class);
+        $attService->backfillMissedDaysAsLeave($employee->id, $todayIst);
+        if ($status === 'Half Day') {
+            LeaveController::ensureEmployeeBalancesForYear($employee->id, $nowIst->year);
+            $attService->syncUnlockedPayrollForMonth($employee->id, $todayIst);
+        }
 
         $endLabel = Carbon::createFromFormat('H:i', $policy['shift_end'])->format('h:i A');
         $logoutLabel = Carbon::createFromFormat('H:i', $policy['auto_logout_time'])->format('h:i A');
@@ -282,6 +287,14 @@ class AttendanceController extends Controller
         }
 
         DB::table('attendance_days')->where('id', $dayId)->update($update);
+        if ($onCheckout) {
+            $dayRow = DB::table('attendance_days')->where('id', $dayId)->first(['employee_id', 'attendance_date']);
+            if ($dayRow) {
+                $dCarbon = Carbon::parse($dayRow->attendance_date);
+                LeaveController::ensureEmployeeBalancesForYear((int) $dayRow->employee_id, $dCarbon->year);
+                app(\App\Services\AttendanceService::class)->syncUnlockedPayrollForMonth((int) $dayRow->employee_id, $dCarbon->toDateString());
+            }
+        }
         return $net;
     }
 }
