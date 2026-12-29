@@ -43,7 +43,7 @@
         </div>
         <div class="table-responsive">
           <table class="table table-erp mb-0">
-            <thead><tr><th>Code</th><th>Task</th><th>Status</th></tr></thead>
+            <thead><tr><th>Code</th><th>Task</th><th>Dates</th><th>Status</th></tr></thead>
             <tbody>
               @forelse($tasks as $t)
                 @php
@@ -56,17 +56,28 @@
                     default => 'secondary',
                   };
                   $tGroup = $t->status === 'Completed' ? 'completed' : 'active';
+                  $tCreatedIst = !empty($t->created_at) ? \Carbon\Carbon::parse($t->created_at, 'UTC')->setTimezone('Asia/Kolkata') : null;
+                  $tAssignedLabel = (!empty($t->start_date) && $tCreatedIst && $tCreatedIst->toDateString() === \Carbon\Carbon::parse($t->start_date)->toDateString())
+                    ? $tCreatedIst->format('d-m-Y, h:i A')
+                    : (!empty($t->start_date) ? \Carbon\Carbon::parse($t->start_date)->format('d-m-Y') : ($tCreatedIst ? $tCreatedIst->format('d-m-Y, h:i A') : null));
+                  $tCompletedRaw = $t->status === 'Completed' ? ($t->completed_at ?? $t->updated_at ?? null) : null;
+                  $tCompletedLabel = $tCompletedRaw ? \Carbon\Carbon::parse($tCompletedRaw, 'UTC')->setTimezone('Asia/Kolkata')->format('d-m-Y, h:i A') : null;
                 @endphp
                 <tr class="emp-task-row" data-status-group="{{ $tGroup }}" @if($tGroup === 'completed') style="display:none;" @endif>
                   <td>{{ $t->code }}</td>
                   <td>{{ $t->title }}</td>
+                  <td class="fs-11 tabular-nums">
+                    @if($tAssignedLabel)<div class="text-muted">Assigned: {{ $tAssignedLabel }}</div>@endif
+                    @if($tCompletedLabel)<div class="text-success fw-600">Completed: {{ $tCompletedLabel }}</div>@endif
+                    @if(!$tAssignedLabel && !$tCompletedLabel)<span class="text-muted">—</span>@endif
+                  </td>
                   <td><span class="badge-soft badge-soft-{{ $tTone }}">{{ $t->status }}</span></td>
                 </tr>
               @empty
-                <tr><td colspan="3" class="text-muted text-center">No tasks assigned.</td></tr>
+                <tr><td colspan="4" class="text-muted text-center">No tasks assigned.</td></tr>
               @endforelse
               <tr class="emp-task-empty-row" style="display:none;">
-                <td colspan="3" class="text-muted text-center py-3">No tasks in this tab.</td>
+                <td colspan="4" class="text-muted text-center py-3">No tasks in this tab.</td>
               </tr>
             </tbody>
           </table>

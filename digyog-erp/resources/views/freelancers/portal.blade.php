@@ -162,14 +162,14 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3" id="portalFilterBar">
       <div class="d-flex flex-wrap align-items-center gap-2">
         <div class="nav frl-seg-pills" role="tablist">
-          <button type="button" class="nav-link btn btn-sm border-0 portal-status-tab" data-filter="active">
-            Active <span class="badge rounded-pill bg-primary bg-opacity-10 text-primary ms-1 portal-tab-count" data-count-for="active">{{ $portalActiveCount }}</span>
+          <button type="button" class="nav-link btn btn-sm border-0 active portal-status-tab" data-filter="active">
+            Active <span class="badge rounded-pill bg-white text-primary ms-1 portal-tab-count" data-count-for="active">{{ $portalActiveCount }}</span>
           </button>
           <button type="button" class="nav-link btn btn-sm border-0 portal-status-tab" data-filter="completed">
             Completed <span class="badge rounded-pill bg-success bg-opacity-10 text-success ms-1 portal-tab-count" data-count-for="completed">{{ $portalCompletedCount }}</span>
           </button>
-          <button type="button" class="nav-link btn btn-sm border-0 active portal-status-tab" data-filter="all">
-            All <span class="badge rounded-pill bg-white text-primary ms-1 portal-tab-count" data-count-for="all">{{ $portalAllCount }}</span>
+          <button type="button" class="nav-link btn btn-sm border-0 portal-status-tab" data-filter="all">
+            All <span class="badge rounded-pill bg-secondary bg-opacity-10 text-secondary ms-1 portal-tab-count" data-count-for="all">{{ $portalAllCount }}</span>
           </button>
         </div>
 
@@ -246,14 +246,16 @@
                     default => 'background-color:rgba(100,116,139,0.12);color:#334155;border-color:#CBD5E1;',
                   };
                 @endphp
+                @php $projStatusGroup = $a->work_status === 'Completed' ? 'completed' : 'active'; @endphp
                 <tr class="portal-filter-row"
                     data-item-type="project"
-                    data-status-group="{{ $a->work_status === 'Completed' ? 'completed' : 'active' }}"
+                    data-status-group="{{ $projStatusGroup }}"
                     data-pay-status="{{ $a->payment_status }}"
                     data-category="{{ $a->category_name ?? '' }}"
                     data-agreed="{{ $agreed }}"
                     data-paid="{{ $paid }}"
-                    data-due="{{ $dueAmt }}">
+                    data-due="{{ $dueAmt }}"
+                    @if($projStatusGroup === 'completed') style="display:none;" @endif>
                   <td>
                     <div class="fw-600">{{ $a->project_name }}</div>
                     <div class="fs-11 text-muted d-flex flex-wrap align-items-center gap-2 mt-1">
@@ -308,9 +310,37 @@
   </div>
 
   <!-- Section 2: My Assigned Tasks -->
+  @php
+    $portalTaskProjects = $tasks
+      ->map(fn ($t) => !empty($t->freelancer_project_id) ? [
+        'id' => (string) $t->freelancer_project_id,
+        'label' => trim(($t->project_code ? $t->project_code . ' — ' : '') . ($t->project_name ?: 'Project #' . $t->freelancer_project_id)),
+      ] : null)
+      ->filter()
+      ->unique('id')
+      ->sortBy('label')
+      ->values();
+    $portalHasStandaloneTasks = $tasks->contains(fn ($t) => empty($t->freelancer_project_id));
+  @endphp
   <div class="card border-0 shadow-sm mb-4">
     <div class="card-header bg-transparent py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-      <h6 class="fw-bold mb-0"><i class="bi bi-check2-square text-primary me-2"></i>My Assigned Tasks (Task Basis)</h6>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <h6 class="fw-bold mb-0"><i class="bi bi-check2-square text-primary me-2"></i>My Assigned Tasks (Task Basis)</h6>
+        @if($tasks->isNotEmpty() && ($portalTaskProjects->isNotEmpty() || $portalHasStandaloneTasks))
+          <div class="input-group input-group-sm" style="width:auto;min-width:190px;">
+            <span class="input-group-text bg-white"><i class="bi bi-kanban text-primary"></i></span>
+            <select class="form-select form-select-sm" id="portalTaskProjectFilter" aria-label="Filter Tasks by Project">
+              <option value="">All Projects</option>
+              @if($portalHasStandaloneTasks)
+                <option value="standalone">Standalone Task</option>
+              @endif
+              @foreach($portalTaskProjects as $tp)
+                <option value="{{ $tp['id'] }}">{{ $tp['label'] }}</option>
+              @endforeach
+            </select>
+          </div>
+        @endif
+      </div>
       <div class="d-flex flex-wrap align-items-center gap-2 fs-11 tabular-nums">
         <span class="badge-soft badge-soft-primary" id="portalTaskCountBadge">{{ $tasks->count() }} Task(s)</span>
         <span class="text-muted fw-600" id="portalTaskSumMeta"></span>
@@ -350,14 +380,20 @@
                     default => 'background-color:rgba(100,116,139,0.12);color:#334155;border-color:#CBD5E1;',
                   };
                 @endphp
+                @php
+                  $taskStatusGroup = $t->work_status === 'Completed' ? 'completed' : 'active';
+                  $taskProjectKey = !empty($t->freelancer_project_id) ? (string) $t->freelancer_project_id : 'standalone';
+                @endphp
                 <tr class="portal-filter-row"
                     data-item-type="task"
-                    data-status-group="{{ $t->work_status === 'Completed' ? 'completed' : 'active' }}"
+                    data-status-group="{{ $taskStatusGroup }}"
+                    data-project-key="{{ $taskProjectKey }}"
                     data-pay-status="{{ $t->payment_status }}"
                     data-category="{{ $t->category_name ?? '' }}"
                     data-agreed="{{ $agreed }}"
                     data-paid="{{ $paid }}"
-                    data-due="{{ $dueAmt }}">
+                    data-due="{{ $dueAmt }}"
+                    @if($taskStatusGroup === 'completed') style="display:none;" @endif>
                   <td>
                     <div class="fw-600">{{ $t->task_title }}</div>
                     @if(!empty($t->description))
@@ -374,8 +410,22 @@
                   </td>
                   <td class="fs-12">{{ $t->project_name ?: 'Standalone Task' }}</td>
                   <td class="fs-12">
+                    @php
+                      $ptCreatedIst = !empty($t->created_at) ? \Carbon\Carbon::parse($t->created_at, 'UTC')->setTimezone('Asia/Kolkata') : null;
+                      $ptAssignedLabel = (!empty($t->assigned_date) && $ptCreatedIst && $ptCreatedIst->toDateString() === \Carbon\Carbon::parse($t->assigned_date)->toDateString())
+                        ? $ptCreatedIst->format('d-m-Y, h:i A')
+                        : (!empty($t->assigned_date) ? \Carbon\Carbon::parse($t->assigned_date)->format('d-m-Y') : ($ptCreatedIst ? $ptCreatedIst->format('d-m-Y, h:i A') : null));
+                      $ptCompletedRaw = $t->work_status === 'Completed' ? ($t->completed_at ?? $t->updated_at ?? null) : null;
+                      $ptCompletedLabel = $ptCompletedRaw ? \Carbon\Carbon::parse($ptCompletedRaw, 'UTC')->setTimezone('Asia/Kolkata')->format('d-m-Y, h:i A') : null;
+                    @endphp
                     <span class="badge-soft badge-soft-info">{{ $t->priority }}</span>
-                    <div class="text-muted tabular-nums mt-1">{{ $t->due_date ? \Carbon\Carbon::parse($t->due_date)->format('d-m-Y') : '—' }}</div>
+                    <div class="text-muted tabular-nums mt-1">{{ $t->due_date ? 'Due: ' . \Carbon\Carbon::parse($t->due_date)->format('d-m-Y') : 'Due: —' }}</div>
+                    @if($ptAssignedLabel)
+                      <div class="fs-11 text-muted tabular-nums">Assigned: {{ $ptAssignedLabel }}</div>
+                    @endif
+                    @if($ptCompletedLabel)
+                      <div class="fs-11 text-success fw-600 tabular-nums">Completed: {{ $ptCompletedLabel }}</div>
+                    @endif
                   </td>
                   <td style="min-width:185px;">
                     <div class="d-flex justify-content-between fs-11 tabular-nums mb-1">
@@ -658,43 +708,49 @@
 
       const payVal = document.getElementById('portalPayFilter')?.value || '';
       const catVal = document.getElementById('portalCatFilter')?.value || '';
+      const taskProjVal = document.getElementById('portalTaskProjectFilter')?.value || '';
       const resetBtn = document.getElementById('portalFilterReset');
       const rows = document.querySelectorAll('tr.portal-filter-row');
 
       let tabActive = 0, tabCompleted = 0, tabAll = 0;
-      let visProj = 0, visTask = 0, visActive = 0, visCompleted = 0;
-      let visAgreed = 0, visPaid = 0, visDue = 0, visCompletedPending = 0;
+      let scopeProj = 0, scopeTask = 0, scopeAgreed = 0, scopePaid = 0, scopeCompletedPending = 0;
+      let visProj = 0, visTask = 0;
+      let visAgreed = 0, visPaid = 0, visDue = 0;
       let projAgreed = 0, projDue = 0;
       let taskAgreed = 0, taskDue = 0;
 
       rows.forEach(row => {
         const payMatch = !payVal || row.dataset.payStatus === payVal;
         const catMatch = !catVal || row.dataset.category === catVal;
+        const taskProjMatch = row.dataset.itemType !== 'task' || !taskProjVal || row.dataset.projectKey === taskProjVal;
         const matchesMeta = payMatch && catMatch;
+        const matchesRowFilters = matchesMeta && taskProjMatch;
         const group = row.dataset.statusGroup;
+        const agreed = parseFloat(row.dataset.agreed || '0') || 0;
+        const paid = parseFloat(row.dataset.paid || '0') || 0;
+        const due = parseFloat(row.dataset.due || '0') || 0;
 
-        if (matchesMeta) {
+        if (matchesRowFilters) {
           tabAll++;
-          if (group === 'completed') tabCompleted++;
-          else tabActive++;
+          scopeAgreed += agreed;
+          scopePaid += paid;
+          if (row.dataset.itemType === 'project') scopeProj++;
+          else scopeTask++;
+          if (group === 'completed') {
+            tabCompleted++;
+            scopeCompletedPending += due;
+          } else {
+            tabActive++;
+          }
         }
 
-        const show = matchesMeta && (statusFilter === 'all' || group === statusFilter);
+        const show = matchesRowFilters && (statusFilter === 'all' || group === statusFilter);
         row.style.display = show ? '' : 'none';
 
         if (show) {
-          const agreed = parseFloat(row.dataset.agreed || '0') || 0;
-          const paid = parseFloat(row.dataset.paid || '0') || 0;
-          const due = parseFloat(row.dataset.due || '0') || 0;
           visAgreed += agreed;
           visPaid += paid;
           visDue += due;
-          if (group === 'completed') {
-            visCompleted++;
-            visCompletedPending += due;
-          } else {
-            visActive++;
-          }
           if (row.dataset.itemType === 'project') {
             visProj++;
             projAgreed += agreed;
@@ -730,14 +786,16 @@
             ? 'badge rounded-pill bg-white text-primary ms-1 portal-tab-count'
             : (btn.dataset.filter === 'completed'
               ? 'badge rounded-pill bg-success bg-opacity-10 text-success ms-1 portal-tab-count'
-              : 'badge rounded-pill bg-primary bg-opacity-10 text-primary ms-1 portal-tab-count');
+              : 'badge rounded-pill bg-secondary bg-opacity-10 text-secondary ms-1 portal-tab-count');
         }
       });
 
-      const isFiltered = statusFilter !== 'all' || Boolean(payVal) || Boolean(catVal);
-      if (resetBtn) resetBtn.classList.toggle('d-none', !isFiltered);
+      const isMetaFiltered = Boolean(payVal) || Boolean(catVal) || Boolean(taskProjVal);
+      if (resetBtn) resetBtn.classList.toggle('d-none', !isMetaFiltered && statusFilter === 'active');
 
-      const pct = visAgreed > 0 ? Math.min(100, Math.round((visPaid / visAgreed) * 100)) : 0;
+      // Keep top KPI strip aligned with the Pay Status + Category scope (overall totals when unfiltered,
+      // matching Admin detail pages so Pending Balance always reflects completed work receivable).
+      const pct = scopeAgreed > 0 ? Math.min(100, Math.round((scopePaid / scopeAgreed) * 100)) : 0;
       const kpiCount = document.getElementById('portalKpiCount');
       const kpiCountMeta = document.getElementById('portalKpiCountMeta');
       const kpiAgreed = document.getElementById('portalKpiAgreed');
@@ -745,12 +803,12 @@
       const kpiPaid = document.getElementById('portalKpiPaid');
       const kpiPending = document.getElementById('portalKpiPending');
 
-      if (kpiCount) kpiCount.textContent = `${visProj} / ${visTask}`;
-      if (kpiCountMeta) kpiCountMeta.textContent = `${visActive} Active • ${visCompleted} Completed`;
-      if (kpiAgreed) kpiAgreed.textContent = fmtInr(visAgreed);
-      if (kpiAgreedMeta) kpiAgreedMeta.textContent = isFiltered ? `Paid ${pct}% of filtered work` : `Paid ${pct}% of total contract`;
-      if (kpiPaid) kpiPaid.textContent = fmtInr(visPaid);
-      if (kpiPending) kpiPending.textContent = fmtInr(visCompletedPending);
+      if (kpiCount) kpiCount.textContent = `${scopeProj} / ${scopeTask}`;
+      if (kpiCountMeta) kpiCountMeta.textContent = `${tabActive} Active • ${tabCompleted} Completed`;
+      if (kpiAgreed) kpiAgreed.textContent = fmtInr(scopeAgreed);
+      if (kpiAgreedMeta) kpiAgreedMeta.textContent = isMetaFiltered ? `Paid ${pct}% of filtered work` : `Paid ${pct}% of total contract`;
+      if (kpiPaid) kpiPaid.textContent = fmtInr(scopePaid);
+      if (kpiPending) kpiPending.textContent = fmtInr(scopeCompletedPending);
 
       const visAgreedEl = document.querySelector('#portalVisibleSummary .portal-vis-agreed');
       const visPaidEl = document.querySelector('#portalVisibleSummary .portal-vis-paid');
@@ -770,7 +828,7 @@
     }
 
     if (document.getElementById('portalFilterBar')) {
-      applyPortalFilters('all');
+      applyPortalFilters('active');
     }
 
     function formatPortalAmount(val) {
@@ -856,9 +914,11 @@
       if (e.target.closest('#portalFilterReset')) {
         const payEl = document.getElementById('portalPayFilter');
         const catEl = document.getElementById('portalCatFilter');
+        const projEl = document.getElementById('portalTaskProjectFilter');
         if (payEl) payEl.value = '';
         if (catEl) catEl.value = '';
-        applyPortalFilters('all');
+        if (projEl) projEl.value = '';
+        applyPortalFilters('active');
       }
     });
 
@@ -866,9 +926,9 @@
       if (e.target.matches('.portal-cat-select')) {
         syncPortalTaskRate(e.target.closest('form'));
       }
-      if (e.target.matches('#portalPayFilter, #portalCatFilter')) {
+      if (e.target.matches('#portalPayFilter, #portalCatFilter, #portalTaskProjectFilter')) {
         const activeTab = document.querySelector('.portal-status-tab.active');
-        applyPortalFilters(activeTab?.dataset.filter || 'all');
+        applyPortalFilters(activeTab?.dataset.filter || 'active');
       }
       if (!e.target.matches('.frl-status-select')) return;
       const s = styleMap[e.target.value] || styleMap['Assigned'];

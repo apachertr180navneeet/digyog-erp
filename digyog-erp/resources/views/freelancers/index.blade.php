@@ -432,9 +432,23 @@
                       @endif
                     </td>
                     <td class="fs-12">
+                      @php
+                        $ftCreatedIst = !empty($t->created_at) ? \Carbon\Carbon::parse($t->created_at, 'UTC')->setTimezone('Asia/Kolkata') : null;
+                        $ftAssignedLabel = (!empty($t->assigned_date) && $ftCreatedIst && $ftCreatedIst->toDateString() === \Carbon\Carbon::parse($t->assigned_date)->toDateString())
+                          ? $ftCreatedIst->format('d-m-Y, h:i A')
+                          : (!empty($t->assigned_date) ? \Carbon\Carbon::parse($t->assigned_date)->format('d-m-Y') : ($ftCreatedIst ? $ftCreatedIst->format('d-m-Y, h:i A') : null));
+                        $ftCompletedRaw = $t->work_status === 'Completed' ? ($t->completed_at ?? $t->updated_at ?? null) : null;
+                        $ftCompletedLabel = $ftCompletedRaw ? \Carbon\Carbon::parse($ftCompletedRaw, 'UTC')->setTimezone('Asia/Kolkata')->format('d-m-Y, h:i A') : null;
+                      @endphp
                       <span class="badge-soft badge-soft-{{ $prTone }}">{{ $t->priority }}</span>
                       @if(($t->qty ?? 1) > 1)<span class="badge-soft badge-soft-secondary ms-1">Qty: {{ $t->qty }}</span>@endif
                       <div class="text-muted tabular-nums mt-1">{{ $t->due_date ? 'Due: ' . \Carbon\Carbon::parse($t->due_date)->format('d-m-Y') : 'No due date' }}</div>
+                      @if($ftAssignedLabel)
+                        <div class="fs-11 text-muted tabular-nums">Assigned: {{ $ftAssignedLabel }}</div>
+                      @endif
+                      @if($ftCompletedLabel)
+                        <div class="fs-11 text-success fw-600 tabular-nums">Completed: {{ $ftCompletedLabel }}</div>
+                      @endif
                     </td>
                     <td class="tabular-nums fs-12">
                       <div class="fw-600">₹{{ number_format((float) $t->agreed_amount, 0) }}</div>

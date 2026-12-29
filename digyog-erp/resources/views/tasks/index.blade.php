@@ -141,7 +141,7 @@
               <th>Task &amp; Category</th>
               <th>Assignee</th>
               <th>Priority</th>
-              <th>Due Date</th>
+              <th>Timeline</th>
               <th>CF</th>
               <th>Status</th>
               <th class="text-end" style="width:140px;">Actions</th>
@@ -236,14 +236,31 @@
                   @endif
                 </td>
                 <td><span class="badge-soft badge-soft-{{ $prTone }}">{{ $t->priority }}</span></td>
-                <td class="fs-13 tabular-nums">
+                <td class="fs-12 tabular-nums">
+                  @php
+                    $tAssignedRaw = $t->start_date ?: null;
+                    $tCreatedIst = !empty($t->created_at) ? \Carbon\Carbon::parse($t->created_at, 'UTC')->setTimezone('Asia/Kolkata') : null;
+                    $tAssignedLabel = null;
+                    if ($tAssignedRaw && $tCreatedIst && $tCreatedIst->toDateString() === \Carbon\Carbon::parse($tAssignedRaw)->toDateString()) {
+                      $tAssignedLabel = $tCreatedIst->format('d-m-Y, h:i A');
+                    } elseif ($tAssignedRaw) {
+                      $tAssignedLabel = \Carbon\Carbon::parse($tAssignedRaw)->format('d-m-Y');
+                    } elseif ($tCreatedIst) {
+                      $tAssignedLabel = $tCreatedIst->format('d-m-Y, h:i A');
+                    }
+                    $tCompletedRaw = $t->status === 'Completed' ? ($t->completed_at ?? $t->updated_at ?? null) : null;
+                    $tCompletedLabel = $tCompletedRaw ? \Carbon\Carbon::parse($tCompletedRaw, 'UTC')->setTimezone('Asia/Kolkata')->format('d-m-Y, h:i A') : null;
+                  @endphp
                   @if($t->due_date)
-                    <div>{{ \Carbon\Carbon::parse($t->due_date)->format('d-m-Y') }}</div>
+                    <div class="fw-600">Due: {{ \Carbon\Carbon::parse($t->due_date)->format('d-m-Y') }}</div>
                   @else
-                    <span class="text-muted">—</span>
+                    <div class="text-muted">Due: —</div>
                   @endif
-                  @if($t->start_date)
-                    <div class="fs-11 text-muted">Assign: {{ \Carbon\Carbon::parse($t->start_date)->format('d-m-Y') }}</div>
+                  @if($tAssignedLabel)
+                    <div class="fs-11 text-muted">Assigned: {{ $tAssignedLabel }}</div>
+                  @endif
+                  @if($tCompletedLabel)
+                    <div class="fs-11 text-success fw-600">Completed: {{ $tCompletedLabel }}</div>
                   @endif
                 </td>
                 <td><span class="tbl-count-chip">{{ $t->carry_forward_count }}x</span></td>

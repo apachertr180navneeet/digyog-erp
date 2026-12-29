@@ -787,6 +787,7 @@ class FreelancerController extends Controller
             'work_status' => $workStatus,
             'assigned_date' => now()->toDateString(),
             'due_date' => $data['due_date'] ?? null,
+            'completed_at' => $workStatus === 'Completed' ? now() : null,
             'description' => $data['description'] ?? null,
             'drive_links' => !empty($links) ? json_encode($links) : null,
             'created_at' => now(),
@@ -828,6 +829,7 @@ class FreelancerController extends Controller
 
         $links = $this->extractDriveLinks($request);
 
+        $workStatus = $data['work_status'] ?? 'Assigned';
         DB::table('freelancer_tasks')->insert([
             'freelancer_id' => $data['freelancer_id'],
             'freelancer_project_id' => $data['freelancer_project_id'] ?: null,
@@ -840,9 +842,10 @@ class FreelancerController extends Controller
             'agreed_amount' => $data['agreed_amount'],
             'paid_amount' => 0,
             'payment_status' => ((float) $data['agreed_amount'] <= 0) ? 'Paid' : 'Pending',
-            'work_status' => $data['work_status'] ?? 'Assigned',
+            'work_status' => $workStatus,
             'assigned_date' => $data['assigned_date'] ?? now()->toDateString(),
             'due_date' => $data['due_date'] ?? null,
+            'completed_at' => $workStatus === 'Completed' ? now() : null,
             'description' => $data['description'] ?? null,
             'drive_links' => !empty($links) ? json_encode($links) : null,
             'created_at' => now(),
@@ -886,6 +889,10 @@ class FreelancerController extends Controller
         $agreed = (float) $data['agreed_amount'];
         $payStatus = $paid >= $agreed && $agreed > 0 ? 'Paid' : ($paid > 0 ? 'Partial' : 'Pending');
 
+        $completedAt = $data['work_status'] === 'Completed'
+            ? (($task->work_status === 'Completed' && !empty($task->completed_at)) ? $task->completed_at : now())
+            : null;
+
         DB::table('freelancer_tasks')->where('id', $id)->update([
             'freelancer_project_id' => $data['freelancer_project_id'] ?: null,
             'freelancer_category_id' => $data['freelancer_category_id'] ?: null,
@@ -897,6 +904,7 @@ class FreelancerController extends Controller
             'payment_status' => $payStatus,
             'work_status' => $data['work_status'],
             'due_date' => $data['due_date'] ?? null,
+            'completed_at' => $completedAt,
             'description' => $data['description'] ?? null,
             'drive_links' => !empty($links) ? json_encode($links) : null,
             'updated_at' => now(),
@@ -984,8 +992,13 @@ class FreelancerController extends Controller
             'work_status' => 'required|in:Assigned,In Progress,In Review,Completed,On Hold',
         ]);
 
+        $completedAt = $data['work_status'] === 'Completed'
+            ? (($task->work_status === 'Completed' && !empty($task->completed_at)) ? $task->completed_at : now())
+            : null;
+
         DB::table('freelancer_tasks')->where('id', $task->id)->update([
             'work_status' => $data['work_status'],
+            'completed_at' => $completedAt,
             'updated_at' => now(),
         ]);
 

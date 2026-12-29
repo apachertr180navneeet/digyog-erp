@@ -239,6 +239,7 @@ class TaskController extends Controller
         $data['start_date'] = $data['start_date'] ?? now()->toDateString();
         $data['task_type'] = $data['task_type'] ?? 'Feature';
         $data['estimated_hours'] = $data['estimated_hours'] ?? 0;
+        $data['completed_at'] = $data['status'] === 'Completed' ? now() : null;
         $data['created_by'] = Auth::id();
         $data['created_at'] = now();
         $data['updated_at'] = now();
@@ -282,6 +283,13 @@ class TaskController extends Controller
         ]);
         $data['estimated_hours'] = $this->resolveEstimatedHours($data);
         unset($data['est_hours'], $data['est_mins']);
+        if ($data['status'] === 'Completed') {
+            $data['completed_at'] = ($oldTask->status === 'Completed' && !empty($oldTask->completed_at))
+                ? $oldTask->completed_at
+                : now();
+        } else {
+            $data['completed_at'] = null;
+        }
         $data['updated_at'] = now();
 
         DB::table('tasks')->where('id', $id)->update($data);
@@ -323,7 +331,15 @@ class TaskController extends Controller
         $status = $request->validate(['status' => 'required|string|max:40'])['status'];
         $task = DB::table('tasks')->where('id', $id)->firstOrFail();
 
-        DB::table('tasks')->where('id', $id)->update(['status' => $status, 'updated_at' => now()]);
+        $completedAt = $status === 'Completed'
+            ? (($task->status === 'Completed' && !empty($task->completed_at)) ? $task->completed_at : now())
+            : null;
+
+        DB::table('tasks')->where('id', $id)->update([
+            'status' => $status,
+            'completed_at' => $completedAt,
+            'updated_at' => now(),
+        ]);
         self::syncProjectProgress((int) $task->project_id);
 
         $actorName = Auth::user()->name ?? 'User';

@@ -329,12 +329,22 @@
                     @if(!empty($t->description))
                       <div class="fs-11 text-muted mt-1">{{ $t->description }}</div>
                     @endif
-                    <div class="fs-11 text-muted d-flex align-items-center gap-1 mt-1">
+                    <div class="fs-11 text-muted d-flex flex-wrap align-items-center gap-1 mt-1 tabular-nums">
+                      @php
+                        $stCreatedIst = !empty($t->created_at) ? \Carbon\Carbon::parse($t->created_at, 'UTC')->setTimezone('Asia/Kolkata') : null;
+                        $stAssignedLabel = (!empty($t->assigned_date) && $stCreatedIst && $stCreatedIst->toDateString() === \Carbon\Carbon::parse($t->assigned_date)->toDateString())
+                          ? $stCreatedIst->format('d-m-Y, h:i A')
+                          : (!empty($t->assigned_date) ? \Carbon\Carbon::parse($t->assigned_date)->format('d-m-Y') : ($stCreatedIst ? $stCreatedIst->format('d-m-Y, h:i A') : null));
+                        $stCompletedRaw = $t->work_status === 'Completed' ? ($t->completed_at ?? $t->updated_at ?? null) : null;
+                        $stCompletedLabel = $stCompletedRaw ? \Carbon\Carbon::parse($stCompletedRaw, 'UTC')->setTimezone('Asia/Kolkata')->format('d-m-Y, h:i A') : null;
+                      @endphp
                       <span class="code-pill" style="font-size:10px;padding:1px 6px;">{{ $t->task_code }}</span>
                       @if(!empty($t->category_name))
                         <span class="badge rounded-pill" style="background:{{ $t->category_color ?? '#2563EB' }};color:#fff;font-size:10px;padding:2px 7px;">{{ $t->category_name }}</span>
                       @endif
                       @if($t->due_date)<span>• Due {{ \Carbon\Carbon::parse($t->due_date)->format('d-m-Y') }}</span>@endif
+                      @if($stAssignedLabel)<span>• Assigned: {{ $stAssignedLabel }}</span>@endif
+                      @if($stCompletedLabel)<span class="text-success fw-600">• Completed: {{ $stCompletedLabel }}</span>@endif
                       @include('freelancers.partials.drive-links-badges', ['item' => $t])
                     </div>
                   </td>
