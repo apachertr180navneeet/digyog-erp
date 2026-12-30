@@ -60,6 +60,53 @@ class ProjectController extends Controller
             ->select('project_members.project_id', 'employees.id as employee_id', 'employees.first_name', 'employees.last_name', 'employees.avatar_color')
             ->get()
             ->groupBy('project_id');
+
+        $projectIds = $projects->pluck('id')->all();
+        $projectTasksByProject = collect();
+        $projectCategoryCounts = collect();
+
+        if (!empty($projectIds)) {
+            $allProjectTasks = DB::table('tasks')
+                ->leftJoin('task_categories', 'tasks.category_id', '=', 'task_categories.id')
+                ->leftJoin('employees', 'tasks.assignee_id', '=', 'employees.id')
+                ->whereIn('tasks.project_id', $projectIds)
+                ->select(
+                    'tasks.id',
+                    'tasks.project_id',
+                    'tasks.category_id',
+                    'tasks.code',
+                    'tasks.title',
+                    'tasks.priority',
+                    'tasks.status',
+                    'tasks.start_date',
+                    'tasks.due_date',
+                    'tasks.completed_at',
+                    'tasks.created_at',
+                    'tasks.updated_at',
+                    'task_categories.name as category_name',
+                    'task_categories.color as category_color',
+                    DB::raw("TRIM(CONCAT(COALESCE(employees.first_name,''),' ',COALESCE(employees.last_name,''))) as assignee_name")
+                )
+                ->orderByDesc('tasks.id')
+                ->get();
+
+            $projectTasksByProject = $allProjectTasks->groupBy('project_id');
+            $projectCategoryCounts = $projectTasksByProject->map(function ($tasks) {
+                return $tasks->groupBy(fn ($t) => $t->category_name ?: 'Uncategorized')
+                    ->map(function ($group, $catName) {
+                        $first = $group->first();
+                        return (object) [
+                            'name' => $catName,
+                            'color' => $first->category_color ?: '#64748B',
+                            'total' => $group->count(),
+                            'completed' => $group->where('status', 'Completed')->count(),
+                        ];
+                    })
+                    ->sortByDesc('total')
+                    ->values();
+            });
+        }
+
         $stats = [
             'total' => $isAdmin ? DB::table('projects')->count() : $projects->count(),
             'in_progress' => $isAdmin ? DB::table('projects')->where('status', 'In Progress')->count() : $projects->where('status', 'In Progress')->count(),
@@ -67,7 +114,7 @@ class ProjectController extends Controller
             'budget' => $isAdmin ? DB::table('projects')->sum('budget') : $projects->sum('budget'),
         ];
 
-        return view('projects.index', compact('projects', 'projectMembers', 'stats'));
+        return view('projects.index', compact('projects', 'projectMembers', 'projectTasksByProject', 'projectCategoryCounts', 'stats'));
     }
 
     public function create()

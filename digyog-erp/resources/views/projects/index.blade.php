@@ -72,6 +72,22 @@
                   <div class="progress" style="height:10px;">
                     <div class="progress-bar bg-{{ $p->progress_percent == 100 ? 'success' : 'primary' }}" style="width:{{ $p->progress_percent }}%"></div>
                   </div>
+                  @php $empCats = ($projectCategoryCounts ?? collect())->get($p->id, collect()); @endphp
+                  @if($empCats->isNotEmpty())
+                    <div class="d-flex flex-wrap gap-1 mt-2">
+                      @foreach($empCats as $cat)
+                        <button type="button"
+                                class="btn btn-sm border-0 rounded-pill py-0 px-2 fs-11 fw-600 prj-cat-trigger"
+                                style="background:{{ $cat->color }}1A;color:{{ $cat->color }};border:1px solid {{ $cat->color }}40 !important;"
+                                data-bs-toggle="modal"
+                                data-bs-target="#projectTasksModal{{ $p->id }}"
+                                data-open-category="{{ $cat->name }}"
+                                title="View {{ $cat->name }} tasks ({{ $cat->completed }}/{{ $cat->total }} completed)">
+                          <span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:{{ $cat->color }};margin-right:3px;"></span>{{ $cat->name }}: {{ $cat->total }}
+                        </button>
+                      @endforeach
+                    </div>
+                  @endif
                 </div>
 
                 @if($empProjMembers->isNotEmpty())
@@ -87,9 +103,13 @@
               </div>
 
               <div class="d-flex justify-content-between align-items-center pt-2 border-top fs-12 text-muted">
-                <a href="{{ route('tasks.index', ['project_id' => $p->id]) }}" class="text-primary fw-600 text-decoration-none">
+                <button type="button"
+                        class="btn btn-link btn-sm p-0 text-primary fw-600 text-decoration-none prj-cat-trigger"
+                        data-bs-toggle="modal"
+                        data-bs-target="#projectTasksModal{{ $p->id }}"
+                        data-open-category="all">
                   <i class="bi bi-check2-square me-1"></i>{{ $p->tasks_count }} task(s) <i class="bi bi-arrow-right ms-1"></i>
-                </a>
+                </button>
                 <div class="d-flex align-items-center gap-2">
                   @if(!empty($p->drive_link))
                     <a href="{{ $p->drive_link }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2 fs-11 fw-600">
@@ -318,12 +338,34 @@
                   <div>{{ \Carbon\Carbon::parse($p->start_date)->format('d-m-Y') }}</div>
                   <div class="text-muted">{{ $p->end_date ? '→ ' . \Carbon\Carbon::parse($p->end_date)->format('d-m-Y') : 'No deadline' }}</div>
                 </td>
-                <td style="min-width:130px;">
+                <td style="min-width:170px;">
                   <div class="d-flex align-items-center gap-2 mb-1">
                     <div class="progress flex-grow-1" style="height:6px;"><div class="progress-bar bg-{{ $p->progress_percent == 100 ? 'success' : 'primary' }}" style="width:{{ $p->progress_percent }}%"></div></div>
                     <span class="fs-12 fw-600 tabular-nums">{{ $p->progress_percent }}%</span>
                   </div>
-                  <span class="fs-11 text-muted">{{ $p->tasks_count }} task(s)</span>
+                  <button type="button"
+                          class="btn btn-link btn-sm p-0 fs-11 text-primary fw-600 text-decoration-none prj-cat-trigger"
+                          data-bs-toggle="modal"
+                          data-bs-target="#projectTasksModal{{ $p->id }}"
+                          data-open-category="all">
+                    {{ $p->tasks_count }} task(s)
+                  </button>
+                  @php $tblCats = ($projectCategoryCounts ?? collect())->get($p->id, collect()); @endphp
+                  @if($tblCats->isNotEmpty())
+                    <div class="d-flex flex-wrap gap-1 mt-1">
+                      @foreach($tblCats as $cat)
+                        <button type="button"
+                                class="btn btn-sm border-0 rounded-pill py-0 px-2 fs-10 fw-600 prj-cat-trigger"
+                                style="background:{{ $cat->color }}1A;color:{{ $cat->color }};border:1px solid {{ $cat->color }}40 !important;"
+                                data-bs-toggle="modal"
+                                data-bs-target="#projectTasksModal{{ $p->id }}"
+                                data-open-category="{{ $cat->name }}"
+                                title="View {{ $cat->name }} tasks ({{ $cat->completed }}/{{ $cat->total }} completed)">
+                          <span style="display:inline-block;width:5px;height:5px;border-radius:50%;background:{{ $cat->color }};margin-right:3px;"></span>{{ $cat->name }}: {{ $cat->total }}
+                        </button>
+                      @endforeach
+                    </div>
+                  @endif
                 </td>
                 <td class="fw-600 tabular-nums">₹{{ number_format($p->budget) }}</td>
                 <td><span class="badge-soft badge-soft-{{ $prTone }}">{{ $p->priority }}</span></td>
@@ -430,12 +472,36 @@
                     @endif
 
                     <div class="d-flex justify-content-between align-items-center fs-12 mb-1">
-                      <span class="text-muted"><i class="bi bi-check2-square me-1"></i>Progress ({{ $p->tasks_count }} tasks)</span>
+                      <button type="button"
+                              class="btn btn-link btn-sm p-0 text-muted text-decoration-none prj-cat-trigger"
+                              data-bs-toggle="modal"
+                              data-bs-target="#projectTasksModal{{ $p->id }}"
+                              data-open-category="all">
+                        <i class="bi bi-check2-square me-1"></i>Progress (<span class="text-primary fw-600">{{ $p->tasks_count }} tasks</span>)
+                      </button>
                       <span class="fw-bold tabular-nums">{{ $p->progress_percent }}%</span>
                     </div>
-                    <div class="progress mb-3" style="height:7px;border-radius:99px;">
+                    <div class="progress mb-2" style="height:7px;border-radius:99px;">
                       <div class="progress-bar bg-{{ $p->progress_percent == 100 ? 'success' : 'primary' }}" style="width:{{ $p->progress_percent }}%;border-radius:99px;"></div>
                     </div>
+                    @php $cardCats = ($projectCategoryCounts ?? collect())->get($p->id, collect()); @endphp
+                    @if($cardCats->isNotEmpty())
+                      <div class="d-flex flex-wrap gap-1 mb-3">
+                        @foreach($cardCats as $cat)
+                          <button type="button"
+                                  class="btn btn-sm border-0 rounded-pill py-0 px-2 fs-10 fw-600 prj-cat-trigger"
+                                  style="background:{{ $cat->color }}1A;color:{{ $cat->color }};border:1px solid {{ $cat->color }}40 !important;"
+                                  data-bs-toggle="modal"
+                                  data-bs-target="#projectTasksModal{{ $p->id }}"
+                                  data-open-category="{{ $cat->name }}"
+                                  title="View {{ $cat->name }} tasks ({{ $cat->completed }}/{{ $cat->total }} completed)">
+                            <span style="display:inline-block;width:5px;height:5px;border-radius:50%;background:{{ $cat->color }};margin-right:3px;"></span>{{ $cat->name }}: {{ $cat->total }}
+                          </button>
+                        @endforeach
+                      </div>
+                    @else
+                      <div class="mb-2"></div>
+                    @endif
 
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
                       <span class="d-inline-flex align-items-center gap-2 fs-12">
@@ -505,6 +571,140 @@
       </div>
     </div>
   @endif
+
+  <!-- Project Task Category Breakdown & Task List Modals -->
+  @foreach($projects as $p)
+    @php
+      $modalTasks = ($projectTasksByProject ?? collect())->get($p->id, collect());
+      $modalCats = ($projectCategoryCounts ?? collect())->get($p->id, collect());
+      $modalDoneCount = $modalTasks->where('status', 'Completed')->count();
+      $modalActiveCount = $modalTasks->count() - $modalDoneCount;
+    @endphp
+    <div class="modal fade prj-tasks-modal" id="projectTasksModal{{ $p->id }}" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+          <div class="modal-header">
+            <div>
+              <h6 class="modal-title fw-bold mb-1">
+                <span class="code-pill me-2">{{ $p->code }}</span>{{ $p->name }}
+              </h6>
+              <div class="fs-12 text-muted d-flex flex-wrap gap-2">
+                <span>Total: <strong>{{ $modalTasks->count() }}</strong></span>
+                <span>• Active: <strong class="text-primary">{{ $modalActiveCount }}</strong></span>
+                <span>• Completed: <strong class="text-success">{{ $modalDoneCount }}</strong></span>
+              </div>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+
+          <div class="modal-body">
+            @if($modalTasks->isNotEmpty())
+              <!-- Category-wise Count Filter Pills -->
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div class="d-flex flex-wrap align-items-center gap-1 prj-modal-cat-bar">
+                  <button type="button" class="btn btn-sm btn-primary rounded-pill py-1 px-3 fs-12 fw-600 prj-modal-cat-btn active" data-cat="all">
+                    All Categories <span class="badge rounded-pill bg-white text-primary ms-1">{{ $modalTasks->count() }}</span>
+                  </button>
+                  @foreach($modalCats as $mc)
+                    <button type="button"
+                            class="btn btn-sm rounded-pill py-1 px-3 fs-12 fw-600 prj-modal-cat-btn"
+                            style="background:{{ $mc->color }}1A;color:{{ $mc->color }};border:1px solid {{ $mc->color }}50;"
+                            data-cat="{{ $mc->name }}"
+                            data-cat-color="{{ $mc->color }}">
+                      <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:{{ $mc->color }};margin-right:4px;"></span>
+                      {{ $mc->name }}
+                      <span class="badge rounded-pill ms-1" style="background:{{ $mc->color }};color:#fff;">{{ $mc->total }}</span>
+                    </button>
+                  @endforeach
+                </div>
+
+                <div class="nav prj-modal-status-bar" style="background:rgba(15,23,42,0.05);padding:3px;border-radius:8px;display:inline-flex;gap:2px;">
+                  <button type="button" class="nav-link btn btn-sm border-0 active prj-modal-status-btn" data-status="all" style="border-radius:6px;padding:4px 10px;font-size:12px;font-weight:600;background:#2563EB;color:#fff;">All</button>
+                  <button type="button" class="nav-link btn btn-sm border-0 prj-modal-status-btn" data-status="active" style="border-radius:6px;padding:4px 10px;font-size:12px;font-weight:600;color:#475569;">Active</button>
+                  <button type="button" class="nav-link btn btn-sm border-0 prj-modal-status-btn" data-status="completed" style="border-radius:6px;padding:4px 10px;font-size:12px;font-weight:600;color:#475569;">Completed</button>
+                </div>
+              </div>
+
+              <div class="d-flex justify-content-between align-items-center mb-2 fs-12 text-muted">
+                <span>Showing <strong class="text-body prj-modal-vis-count">{{ $modalTasks->count() }}</strong> task(s)</span>
+              </div>
+
+              <div class="table-responsive border rounded">
+                <table class="table table-erp mb-0">
+                  <thead>
+                    <tr>
+                      <th style="width:42px;" class="text-center">#</th>
+                      <th style="width:92px;">Code</th>
+                      <th>Task</th>
+                      <th>Category</th>
+                      <th>Assignee</th>
+                      <th>Priority</th>
+                      <th>Timeline</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @foreach($modalTasks as $mt)
+                      @php
+                        $mtCatName = $mt->category_name ?: 'Uncategorized';
+                        $mtCatColor = $mt->category_color ?: '#64748B';
+                        $mtGroup = $mt->status === 'Completed' ? 'completed' : 'active';
+                        $mtStTone = match($mt->status) {
+                          'Completed' => 'success', 'Overdue' => 'danger', 'In Progress' => 'primary',
+                          'In Review' => 'warning', 'Testing' => 'info', default => 'secondary',
+                        };
+                        $mtPrTone = match($mt->priority) {
+                          'Critical' => 'danger', 'High' => 'warning', 'Medium' => 'info', default => 'secondary',
+                        };
+                        $mtCreatedIst = !empty($mt->created_at) ? \Carbon\Carbon::parse($mt->created_at, 'UTC')->setTimezone('Asia/Kolkata') : null;
+                        $mtAssignedLabel = (!empty($mt->start_date) && $mtCreatedIst && $mtCreatedIst->toDateString() === \Carbon\Carbon::parse($mt->start_date)->toDateString())
+                          ? $mtCreatedIst->format('d-m-Y, h:i A')
+                          : (!empty($mt->start_date) ? \Carbon\Carbon::parse($mt->start_date)->format('d-m-Y') : ($mtCreatedIst ? $mtCreatedIst->format('d-m-Y, h:i A') : null));
+                        $mtCompletedRaw = $mt->status === 'Completed' ? ($mt->completed_at ?? $mt->updated_at ?? null) : null;
+                        $mtCompletedLabel = $mtCompletedRaw ? \Carbon\Carbon::parse($mtCompletedRaw, 'UTC')->setTimezone('Asia/Kolkata')->format('d-m-Y, h:i A') : null;
+                      @endphp
+                      <tr class="prj-modal-task-row" data-cat="{{ $mtCatName }}" data-status-group="{{ $mtGroup }}">
+                        <td class="text-center text-muted tabular-nums prj-modal-row-num">{{ $loop->iteration }}</td>
+                        <td><span class="code-pill">{{ $mt->code }}</span></td>
+                        <td class="fw-600 fs-13">{{ $mt->title }}</td>
+                        <td>
+                          <span class="badge rounded-pill" style="background:{{ $mtCatColor }};color:#fff;font-size:11px;padding:3px 9px;">{{ $mtCatName }}</span>
+                        </td>
+                        <td class="fs-12">{{ $mt->assignee_name ?: 'Unassigned' }}</td>
+                        <td><span class="badge-soft badge-soft-{{ $mtPrTone }}">{{ $mt->priority }}</span></td>
+                        <td class="fs-11 tabular-nums">
+                          @if($mt->due_date)<div class="fw-600">Due: {{ \Carbon\Carbon::parse($mt->due_date)->format('d-m-Y') }}</div>@endif
+                          @if($mtAssignedLabel)<div class="text-muted">Assigned: {{ $mtAssignedLabel }}</div>@endif
+                          @if($mtCompletedLabel)<div class="text-success fw-600">Completed: {{ $mtCompletedLabel }}</div>@endif
+                          @if(!$mt->due_date && !$mtAssignedLabel && !$mtCompletedLabel)<span class="text-muted">—</span>@endif
+                        </td>
+                        <td><span class="badge-soft badge-soft-{{ $mtStTone }}">{{ $mt->status }}</span></td>
+                      </tr>
+                    @endforeach
+                    <tr class="prj-modal-empty-row" style="display:none;">
+                      <td colspan="8" class="text-center text-muted py-4">No tasks match the selected category and status.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            @else
+              <div class="text-center text-muted py-5">
+                <i class="bi bi-check2-square fs-1 d-block mb-2 opacity-50"></i>
+                No tasks have been added to this project yet.
+              </div>
+            @endif
+          </div>
+
+          <div class="modal-footer d-flex justify-content-between">
+            <a href="{{ route('tasks.index', ['project_id' => $p->id]) }}" class="btn btn-sm btn-outline-primary">
+              <i class="bi bi-box-arrow-up-right me-1"></i>Open in Tasks Page
+            </a>
+            <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  @endforeach
 @endsection
 
 @push('scripts')
@@ -649,6 +849,85 @@
         card.style.boxShadow = '0 0 0 2px #2563EB';
         applyPrjFilter(st, true);
       });
+    });
+  })();
+
+  // Project Task Category Modal: category-wise & status filtering + preselect clicked category chip
+  (function () {
+    function applyModalFilter(modalEl, catVal, statusVal) {
+      if (!modalEl) return;
+      const rows = modalEl.querySelectorAll('tbody tr.prj-modal-task-row');
+      const emptyRow = modalEl.querySelector('tbody tr.prj-modal-empty-row');
+      const countEl = modalEl.querySelector('.prj-modal-vis-count');
+      let visible = 0;
+
+      rows.forEach(row => {
+        const matchCat = catVal === 'all' || row.dataset.cat === catVal;
+        const matchStatus = statusVal === 'all' || row.dataset.statusGroup === statusVal;
+        const show = matchCat && matchStatus;
+        row.style.display = show ? '' : 'none';
+        if (show) {
+          visible++;
+          const numCell = row.querySelector('.prj-modal-row-num');
+          if (numCell) numCell.textContent = String(visible);
+        }
+      });
+
+      if (emptyRow) emptyRow.style.display = (rows.length > 0 && visible === 0) ? '' : 'none';
+      if (countEl) countEl.textContent = String(visible);
+
+      modalEl.dataset.activeCat = catVal;
+      modalEl.dataset.activeStatus = statusVal;
+
+      modalEl.querySelectorAll('.prj-modal-cat-btn').forEach(btn => {
+        const isActive = btn.dataset.cat === catVal;
+        btn.classList.toggle('active', isActive);
+        if (btn.dataset.cat === 'all') {
+          btn.classList.toggle('btn-primary', isActive);
+          btn.classList.toggle('btn-outline-secondary', !isActive);
+        } else {
+          const c = btn.dataset.catColor || '#2563EB';
+          btn.style.background = isActive ? c : c + '1A';
+          btn.style.color = isActive ? '#FFFFFF' : c;
+          const badge = btn.querySelector('.badge');
+          if (badge) {
+            badge.style.background = isActive ? 'rgba(255,255,255,0.28)' : c;
+            badge.style.color = '#FFFFFF';
+          }
+        }
+      });
+
+      modalEl.querySelectorAll('.prj-modal-status-btn').forEach(btn => {
+        const isActive = btn.dataset.status === statusVal;
+        btn.classList.toggle('active', isActive);
+        btn.style.background = isActive ? '#2563EB' : 'transparent';
+        btn.style.color = isActive ? '#FFFFFF' : '#475569';
+      });
+    }
+
+    document.addEventListener('click', function (e) {
+      const trigger = e.target.closest('.prj-cat-trigger');
+      if (trigger) {
+        const targetSel = trigger.getAttribute('data-bs-target');
+        const modalEl = targetSel ? document.querySelector(targetSel) : null;
+        if (modalEl) {
+          applyModalFilter(modalEl, trigger.dataset.openCategory || 'all', 'all');
+        }
+        return;
+      }
+
+      const catBtn = e.target.closest('.prj-modal-cat-btn');
+      if (catBtn) {
+        const modalEl = catBtn.closest('.prj-tasks-modal');
+        applyModalFilter(modalEl, catBtn.dataset.cat || 'all', modalEl?.dataset.activeStatus || 'all');
+        return;
+      }
+
+      const stBtn = e.target.closest('.prj-modal-status-btn');
+      if (stBtn) {
+        const modalEl = stBtn.closest('.prj-tasks-modal');
+        applyModalFilter(modalEl, modalEl?.dataset.activeCat || 'all', stBtn.dataset.status || 'all');
+      }
     });
   })();
 </script>
