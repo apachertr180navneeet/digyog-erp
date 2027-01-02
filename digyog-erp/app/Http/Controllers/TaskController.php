@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\TaskDetailService;
 use App\Support\CodeGenerator;
 use App\Support\Notify;
 use Carbon\Carbon;
@@ -180,6 +181,7 @@ class TaskController extends Controller
         }
 
         $tasks = $q->orderByDesc('tasks.id')->get();
+        TaskDetailService::attachDriveLinks('employee', $tasks);
         if ($isEmployee && $employee) {
             $assignedProjIds = DB::table('project_members')->where('employee_id', $employee->id)->pluck('project_id')
                 ->merge(DB::table('projects')->where('manager_id', $employee->id)->pluck('id'))
@@ -377,6 +379,8 @@ class TaskController extends Controller
             'category_id' => 'nullable|exists:task_categories,id',
             'assignee_id' => 'nullable|exists:employees,id',
             'description' => 'nullable|string',
+            'instructions' => 'nullable|string',
+            'notes' => 'nullable|string',
             'task_type' => 'nullable|string|max:30',
             'priority' => 'required|string|max:20',
             'status' => 'required|string|max:30',
@@ -385,7 +389,13 @@ class TaskController extends Controller
             'estimated_hours' => 'nullable|numeric|min:0',
             'est_hours' => 'nullable|integer|min:0|max:999',
             'est_mins' => 'nullable|integer|min:0|max:59',
+            'drive_links' => 'nullable|array',
+            'drive_links.*' => 'nullable|url:http,https|max:500',
+        ], [
+            'drive_links.*.url' => 'Each Drive / Reference Link must be a valid http:// or https:// URL.',
         ]);
+        $driveLinks = TaskDetailService::extractDriveLinks($request);
+        unset($data['drive_links']);
         $data['estimated_hours'] = $this->resolveEstimatedHours($data);
         unset($data['est_hours'], $data['est_mins']);
         if (!Auth::user()->hasPermission('tasks.manage')) {
@@ -400,7 +410,11 @@ class TaskController extends Controller
         $data['updated_at'] = now();
 
         $taskId = DB::table('tasks')->insertGetId($data);
+        if (!empty($driveLinks)) {
+            TaskDetailService::syncTaskDriveLinks('employee', (int) $taskId, (int) $data['project_id'], $driveLinks, Auth::id(), false);
+        }
         self::syncProjectProgress((int) $data['project_id']);
+        TaskDetailService::logActivity('employee', (int) $taskId, Auth::id(), 'Task Created', "Created task {$data['code']} — {$data['title']} ({$data['status']})");
 
         if (!empty($data['assignee_id'])) {
             $empUid = DB::table('employees')->where('id', $data['assignee_id'])->value('user_id');
@@ -435,7 +449,14 @@ class TaskController extends Controller
             'estimated_hours' => 'nullable|numeric|min:0',
             'est_hours' => 'nullable|integer|min:0|max:999',
             'est_mins' => 'nullable|integer|min:0|max:59',
+            'drive_links' => 'nullable|array',
+            'drive_links.*' => 'nullable|url:http,https|max:500',
+        ], [
+            'drive_links.*.url' => 'Each Drive / Reference Link must be a valid http:// or https:// URL.',
         ]);
+        $hasDriveLinksField = $request->has('drive_links') || $request->has('drive_link');
+        $driveLinks = TaskDetailService::extractDriveLinks($request);
+        unset($data['drive_links']);
         $data['estimated_hours'] = $this->resolveEstimatedHours($data);
         unset($data['est_hours'], $data['est_mins']);
         if ($data['status'] === 'Completed') {
@@ -448,10 +469,22 @@ class TaskController extends Controller
         $data['updated_at'] = now();
 
         DB::table('tasks')->where('id', $id)->update($data);
+        if ($hasDriveLinksField) {
+            TaskDetailService::syncTaskDriveLinks('employee', $id, (int) $data['project_id'], $driveLinks, Auth::id(), true);
+        } elseif ((int) $data['project_id'] !== (int) $oldTask->project_id && \Illuminate\Support\Facades\Schema::hasTable('task_resource_links')) {
+            DB::table('task_resource_links')
+                ->where('task_scope', 'employee')
+                ->where('task_id', $id)
+                ->update(['project_id' => (int) $data['project_id'], 'updated_at' => now()]);
+        }
         self::syncProjectProgress((int) $oldTask->project_id);
         if ((int) $data['project_id'] !== (int) $oldTask->project_id) {
             self::syncProjectProgress((int) $data['project_id']);
         }
+        $actDesc = $oldTask->status !== $data['status']
+            ? "Updated task and changed status from {$oldTask->status} → {$data['status']}"
+            : 'Updated task details.';
+        TaskDetailService::logActivity('employee', $id, Auth::id(), 'Task Updated', $actDesc);
 
         if (!empty($data['assignee_id']) && (int) $data['assignee_id'] !== (int) $oldTask->assignee_id) {
             $empUid = DB::table('employees')->where('id', $data['assignee_id'])->value('user_id');
@@ -496,6 +529,7 @@ class TaskController extends Controller
             'updated_at' => now(),
         ]);
         self::syncProjectProgress((int) $task->project_id);
+        TaskDetailService::logActivity('employee', $id, Auth::id(), 'Status Changed', "Changed status from {$task->status} → {$status}");
 
         $actorName = Auth::user()->name ?? 'User';
         Notify::admins(

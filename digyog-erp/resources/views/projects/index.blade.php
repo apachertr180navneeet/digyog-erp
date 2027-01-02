@@ -665,8 +665,15 @@
                       @endphp
                       <tr class="prj-modal-task-row" data-cat="{{ $mtCatName }}" data-status-group="{{ $mtGroup }}">
                         <td class="text-center text-muted tabular-nums prj-modal-row-num">{{ $loop->iteration }}</td>
-                        <td><span class="code-pill">{{ $mt->code }}</span></td>
-                        <td class="fw-600 fs-13">{{ $mt->title }}</td>
+                        <td><a href="{{ route('tasks.show', $mt->id) }}" class="code-pill text-decoration-none">{{ $mt->code }}</a></td>
+                        <td class="fw-600 fs-13">
+                          <a href="{{ route('tasks.show', $mt->id) }}" class="text-body text-decoration-none">{{ $mt->title }}</a>
+                          @if(!empty($mt->drive_links))
+                            <div class="d-flex flex-wrap gap-1 mt-1">
+                              @include('freelancers.partials.drive-links-badges', ['item' => $mt])
+                            </div>
+                          @endif
+                        </td>
                         <td>
                           <span class="badge rounded-pill" style="background:{{ $mtCatColor }};color:#fff;font-size:11px;padding:3px 9px;">{{ $mtCatName }}</span>
                         </td>

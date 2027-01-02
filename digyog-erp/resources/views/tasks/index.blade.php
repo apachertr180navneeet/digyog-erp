@@ -235,7 +235,7 @@
                   data-delay="{{ $catDelay }}"
                   style="{{ $rowBg }}{{ $rowBorder }}{{ $hideInitial ? 'display:none;' : '' }}">
                 <td class="text-center text-muted fw-600 tabular-nums task-row-num">{{ $loop->iteration }}</td>
-                <td><span class="code-pill">{{ $t->code }}</span></td>
+                <td><a href="{{ route('tasks.show', $t->id) }}" class="code-pill text-decoration-none">{{ $t->code }}</a></td>
                 <td>
                   <div class="fw-600 fs-13" style="line-height:1.25;">{{ $t->project_name }}</div>
                   <div class="fs-11 text-muted">{{ $t->project_code }}</div>
@@ -244,7 +244,7 @@
                   <div class="d-flex align-items-center gap-2">
                     <span class="tbl-entity-icon"><i class="bi bi-check2-square"></i></span>
                     <div>
-                      <div class="fw-600" style="line-height:1.25;">{{ $t->title }}</div>
+                      <a href="{{ route('tasks.show', $t->id) }}" class="fw-600 text-body text-decoration-none d-inline-block" style="line-height:1.25;">{{ $t->title }}</a>
                       <div class="fs-11 text-muted d-flex flex-wrap align-items-center gap-1 mt-1">
                         @if($t->category_name)
                           <span class="badge rounded-pill" style="background:{{ $t->category_color ?? '#2563EB' }};color:#fff;font-size:10px;padding:2px 7px;">{{ $t->category_name }}</span>
@@ -252,6 +252,7 @@
                         @if($delayBadge)
                           <span class="badge rounded-pill task-tier-badge" style="{{ $delayBadge['style'] }}font-size:10px;padding:2px 7px;">{{ $delayBadge['text'] }}</span>
                         @endif
+                        @include('freelancers.partials.drive-links-badges', ['item' => $t])
                       </div>
                     </div>
                   </div>
@@ -305,6 +306,7 @@
                 </td>
                 <td class="text-end">
                   <div class="d-inline-flex gap-1">
+                    <a href="{{ route('tasks.show', $t->id) }}" class="tbl-action-btn view" title="View Full Task Details"><i class="bi bi-eye"></i></a>
                     @if(auth()->user()->hasPermission('tasks.manage'))
                       @if($t->status !== 'Completed')
                         <button type="button" class="tbl-action-btn view" data-bs-toggle="modal" data-bs-target="#cfModal{{ $t->id }}" title="Carry Forward (Keep Task ID)"><i class="bi bi-arrow-repeat"></i></button>
@@ -314,8 +316,6 @@
                         @csrf @method('DELETE')
                         <button type="submit" class="tbl-action-btn delete" title="Delete Task"><i class="bi bi-trash"></i></button>
                       </form>
-                    @else
-                      <span class="badge-soft badge-soft-{{ $tone }}">{{ $t->status }}</span>
                     @endif
                   </div>
                 </td>
@@ -397,6 +397,9 @@
                     </div>
                   </div>
                   <div class="col-12"><label class="form-label">Description</label><textarea name="description" class="form-control" rows="2">{{ $t->description }}</textarea></div>
+                  @include('freelancers.partials.drive-links-input', [
+                    'links' => is_array($t->drive_links ?? null) ? $t->drive_links : (!empty($t->drive_links) ? json_decode($t->drive_links, true) : []),
+                  ])
                 </div>
                 <div class="modal-footer">
                   <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -471,6 +474,7 @@
               </div>
             </div>
             <div class="col-12"><label class="form-label">Description</label><textarea name="description" class="form-control" rows="2" placeholder="Task scope and acceptance criteria..."></textarea></div>
+            @include('freelancers.partials.drive-links-input')
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -496,6 +500,36 @@
     const mInput = form.querySelector('.est-mins-input');
     if (hInput) hInput.value = Math.floor(mins / 60);
     if (mInput) mInput.value = mins % 60;
+  });
+
+  // Multiple Drive / Reference Links add/remove (matches Freelancer modal behavior)
+  document.addEventListener('click', function (e) {
+    const addBtn = e.target.closest('.frl-add-link-btn');
+    if (addBtn) {
+      const group = addBtn.closest('.frl-links-group');
+      const list = group?.querySelector('.frl-links-list');
+      if (!list) return;
+      const row = document.createElement('div');
+      row.className = 'input-group input-group-sm frl-link-row';
+      row.innerHTML = '<span class="input-group-text"><i class="bi bi-folder2-open text-primary"></i></span>'
+        + '<input type="url" name="drive_links[]" class="form-control" placeholder="https://drive.google.com/...">'
+        + '<button type="button" class="btn btn-outline-danger frl-remove-link-btn" title="Remove"><i class="bi bi-x-lg"></i></button>';
+      list.appendChild(row);
+      return;
+    }
+
+    const remBtn = e.target.closest('.frl-remove-link-btn');
+    if (remBtn) {
+      const group = remBtn.closest('.frl-links-group');
+      const rows = group?.querySelectorAll('.frl-link-row');
+      const row = remBtn.closest('.frl-link-row');
+      if (rows && rows.length > 1) {
+        row?.remove();
+      } else if (row) {
+        const inp = row.querySelector('input');
+        if (inp) inp.value = '';
+      }
+    }
   });
 
   // Clickable KPI Cards, Active/Completed/All Tabs, Employee & Category filters update counts instantly

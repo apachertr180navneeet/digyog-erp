@@ -244,8 +244,15 @@
                   $tCompletedLabel = $tCompletedRaw ? \Carbon\Carbon::parse($tCompletedRaw, 'UTC')->setTimezone('Asia/Kolkata')->format('d-m-Y, h:i A') : null;
                 @endphp
                 <tr class="emp-task-row" data-status-group="{{ $tGroup }}" @if($tGroup === 'completed') style="display:none;" @endif>
-                  <td>{{ $t->code }}</td>
-                  <td>{{ $t->title }}</td>
+                  <td><a href="{{ route('tasks.show', $t->id) }}" class="code-pill text-decoration-none">{{ $t->code }}</a></td>
+                  <td>
+                    <a href="{{ route('tasks.show', $t->id) }}" class="text-body text-decoration-none fw-500">{{ $t->title }}</a>
+                    @if(!empty($t->drive_links))
+                      <div class="d-flex flex-wrap gap-1 mt-1">
+                        @include('freelancers.partials.drive-links-badges', ['item' => $t])
+                      </div>
+                    @endif
+                  </td>
                   <td class="fs-11 tabular-nums">
                     @if($tAssignedLabel)<div class="text-muted">Assigned: {{ $tAssignedLabel }}</div>@endif
                     @if($tCompletedLabel)<div class="text-success fw-600">Completed: {{ $tCompletedLabel }}</div>@endif

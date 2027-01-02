@@ -15,6 +15,7 @@ use App\Http\Controllers\PayrollController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\TaskController;
+use App\Http\Controllers\TaskDetailController;
 use App\Http\Controllers\TodoController;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
@@ -119,11 +120,26 @@ Route::middleware('auth')->group(function () {
     // Tasks
     Route::get('/tasks', [TaskController::class, 'index'])->middleware('permission:tasks.view')->name('tasks.index');
     Route::get('/tasks/daily', [TaskController::class, 'dailyReport'])->middleware('permission:tasks.view')->name('tasks.daily');
+    Route::get('/tasks/{id}', [TaskDetailController::class, 'showEmployeeTask'])->whereNumber('id')->middleware('permission:tasks.view')->name('tasks.show');
     Route::post('/tasks', [TaskController::class, 'store'])->middleware('permission:tasks.manage|tasks.view')->name('tasks.store');
     Route::put('/tasks/{id}', [TaskController::class, 'update'])->middleware('permission:tasks.manage')->name('tasks.update');
     Route::delete('/tasks/{id}', [TaskController::class, 'destroy'])->middleware('permission:tasks.manage')->name('tasks.destroy');
     Route::post('/tasks/{id}/status', [TaskController::class, 'updateStatus'])->middleware('permission:tasks.manage|tasks.view')->name('tasks.status');
     Route::post('/tasks/{id}/carry-forward', [TaskController::class, 'carryForward'])->middleware('permission:tasks.manage')->name('tasks.carry-forward');
+
+    // Unified Task Details: Resource Links, Attachments, Subtasks, Comments & Reports (Auth enforced inside controller)
+    Route::post('/task-resources/{scope}/{id}/links', [TaskDetailController::class, 'storeLink'])->whereIn('scope', ['employee', 'freelancer'])->whereNumber('id')->name('task-details.links.store');
+    Route::put('/task-resources/links/{linkId}', [TaskDetailController::class, 'updateLink'])->whereNumber('linkId')->name('task-details.links.update');
+    Route::delete('/task-resources/links/{linkId}', [TaskDetailController::class, 'destroyLink'])->whereNumber('linkId')->name('task-details.links.destroy');
+    Route::post('/task-resources/{scope}/{id}/attachments', [TaskDetailController::class, 'storeAttachment'])->whereIn('scope', ['employee', 'freelancer'])->whereNumber('id')->name('task-details.attachments.store');
+    Route::get('/task-resources/attachments/{attachmentId}/download', [TaskDetailController::class, 'downloadAttachment'])->whereNumber('attachmentId')->name('task-details.attachments.download');
+    Route::delete('/task-resources/attachments/{attachmentId}', [TaskDetailController::class, 'destroyAttachment'])->whereNumber('attachmentId')->name('task-details.attachments.destroy');
+    Route::post('/task-resources/{scope}/{id}/subtasks', [TaskDetailController::class, 'storeSubtask'])->whereIn('scope', ['employee', 'freelancer'])->whereNumber('id')->name('task-details.subtasks.store');
+    Route::post('/task-resources/subtasks/{subtaskId}/toggle', [TaskDetailController::class, 'toggleSubtask'])->whereNumber('subtaskId')->name('task-details.subtasks.toggle');
+    Route::delete('/task-resources/subtasks/{subtaskId}', [TaskDetailController::class, 'destroySubtask'])->whereNumber('subtaskId')->name('task-details.subtasks.destroy');
+    Route::post('/task-resources/{scope}/{id}/comments', [TaskDetailController::class, 'storeComment'])->whereIn('scope', ['employee', 'freelancer'])->whereNumber('id')->name('task-details.comments.store');
+    Route::post('/task-resources/{scope}/{id}/completion-report', [TaskDetailController::class, 'submitCompletionReport'])->whereIn('scope', ['employee', 'freelancer'])->whereNumber('id')->name('task-details.completion-report');
+    Route::put('/task-resources/{scope}/{id}/notes', [TaskDetailController::class, 'updateNotes'])->whereIn('scope', ['employee', 'freelancer'])->whereNumber('id')->name('task-details.notes.update');
 
     // Time Tracking
     Route::middleware('permission:time_tracking.view')->group(function () {
@@ -210,6 +226,7 @@ Route::middleware('auth')->group(function () {
         Route::delete('/freelancer-assignments/{id}', [FreelancerController::class, 'destroyAssignment'])->name('freelancers.assignments.destroy');
         Route::post('/freelancer-assignments/{id}/payments', [FreelancerController::class, 'recordPayment'])->name('freelancers.payments.store');
         Route::post('/freelancers/assign-task', [FreelancerController::class, 'assignTask'])->name('freelancers.tasks.store');
+        Route::get('/freelancer-tasks/{id}', [TaskDetailController::class, 'showFreelancerTask'])->whereNumber('id')->name('freelancers.tasks.show');
         Route::put('/freelancer-tasks/{id}', [FreelancerController::class, 'updateTask'])->name('freelancers.tasks.update');
         Route::delete('/freelancer-tasks/{id}', [FreelancerController::class, 'destroyTask'])->name('freelancers.tasks.destroy');
         Route::post('/freelancer-tasks/{id}/payments', [FreelancerController::class, 'recordTaskPayment'])->name('freelancers.tasks.payments.store');
@@ -222,6 +239,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('permission:freelancer.portal')->group(function () {
         Route::get('/freelancer-portal', [FreelancerController::class, 'portal'])->name('freelancer.portal');
         Route::post('/freelancer-portal/tasks', [FreelancerController::class, 'storePortalTask'])->name('freelancer.portal.tasks.store');
+        Route::get('/freelancer-portal/tasks/{id}', [TaskDetailController::class, 'showFreelancerTask'])->whereNumber('id')->name('freelancer.portal.tasks.show');
         Route::post('/freelancer-portal/assignments/{id}/status', [FreelancerController::class, 'updatePortalWorkStatus'])->name('freelancer.portal.status');
         Route::post('/freelancer-portal/tasks/{id}/status', [FreelancerController::class, 'updatePortalTaskStatus'])->name('freelancer.portal.task-status');
     });

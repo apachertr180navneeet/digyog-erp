@@ -90,6 +90,7 @@ class ProjectController extends Controller
                 ->orderByDesc('tasks.id')
                 ->get();
 
+            \App\Services\TaskDetailService::attachDriveLinks('employee', $allProjectTasks);
             $projectTasksByProject = $allProjectTasks->groupBy('project_id');
             $projectCategoryCounts = $projectTasksByProject->map(function ($tasks) {
                 return $tasks->groupBy(fn ($t) => $t->category_name ?: 'Uncategorized')

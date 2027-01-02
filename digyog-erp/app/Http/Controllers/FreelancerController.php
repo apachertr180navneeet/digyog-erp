@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\TaskDetailService;
 use App\Support\CodeGenerator;
 use App\Support\Notify;
 use Illuminate\Http\Request;
@@ -17,15 +18,7 @@ class FreelancerController extends Controller
 
     private function extractDriveLinks(Request $request): array
     {
-        $raw = $request->input('drive_links', []);
-        if (!is_array($raw)) {
-            $raw = [];
-        }
-        $links = array_values(array_filter(array_map(fn ($v) => trim((string) $v), $raw), fn ($v) => $v !== ''));
-        if (empty($links) && $single = trim((string) $request->input('drive_link', ''))) {
-            $links = [$single];
-        }
-        return $links;
+        return TaskDetailService::extractDriveLinks($request);
     }
 
     public function index(Request $request)
@@ -772,7 +765,7 @@ class FreelancerController extends Controller
         $links = $this->extractDriveLinks($request);
         $workStatus = $data['work_status'] ?? 'Assigned';
 
-        DB::table('freelancer_tasks')->insert([
+        $newTaskId = DB::table('freelancer_tasks')->insertGetId([
             'freelancer_id' => $freelancer->id,
             'freelancer_project_id' => $projectId,
             'freelancer_category_id' => $categoryId,
@@ -793,6 +786,11 @@ class FreelancerController extends Controller
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
+        if (!empty($links)) {
+            TaskDetailService::syncUrlsIntoResourceLinks((int) $newTaskId, $projectId, $links, (int) auth()->id());
+        }
+        TaskDetailService::logActivity('freelancer', (int) $newTaskId, (int) auth()->id(), 'Task Created', "Created freelance task {$taskCode} — {$data['task_title']} ({$workStatus})");
 
         $fName = trim($freelancer->first_name . ' ' . ($freelancer->last_name ?? ''));
         Notify::admins(
@@ -830,7 +828,7 @@ class FreelancerController extends Controller
         $links = $this->extractDriveLinks($request);
 
         $workStatus = $data['work_status'] ?? 'Assigned';
-        DB::table('freelancer_tasks')->insert([
+        $newTaskId = DB::table('freelancer_tasks')->insertGetId([
             'freelancer_id' => $data['freelancer_id'],
             'freelancer_project_id' => $data['freelancer_project_id'] ?: null,
             'freelancer_category_id' => $data['freelancer_category_id'] ?: null,
@@ -851,6 +849,11 @@ class FreelancerController extends Controller
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
+        if (!empty($links)) {
+            TaskDetailService::syncUrlsIntoResourceLinks((int) $newTaskId, $data['freelancer_project_id'] ? (int) $data['freelancer_project_id'] : null, $links, (int) auth()->id());
+        }
+        TaskDetailService::logActivity('freelancer', (int) $newTaskId, (int) auth()->id(), 'Task Assigned', "Assigned task {$data['task_code']} — {$data['task_title']} ({$workStatus})");
 
         $frlUid = DB::table('freelancers')->where('id', $data['freelancer_id'])->value('user_id');
         Notify::user(
@@ -909,6 +912,14 @@ class FreelancerController extends Controller
             'drive_links' => !empty($links) ? json_encode($links) : null,
             'updated_at' => now(),
         ]);
+
+        if (!empty($links)) {
+            TaskDetailService::syncUrlsIntoResourceLinks($id, $data['freelancer_project_id'] ? (int) $data['freelancer_project_id'] : null, $links, (int) auth()->id());
+        }
+        $actDesc = $task->work_status !== $data['work_status']
+            ? "Updated task and changed status from {$task->work_status} → {$data['work_status']}"
+            : 'Updated freelance task details.';
+        TaskDetailService::logActivity('freelancer', $id, (int) auth()->id(), 'Task Updated', $actDesc);
 
         return back()->with('success', 'Freelance task updated!');
     }
@@ -1001,6 +1012,7 @@ class FreelancerController extends Controller
             'completed_at' => $completedAt,
             'updated_at' => now(),
         ]);
+        TaskDetailService::logActivity('freelancer', (int) $task->id, (int) auth()->id(), 'Status Changed', "Changed status from {$task->work_status} → {$data['work_status']}");
 
         $fName = trim($freelancer->first_name . ' ' . ($freelancer->last_name ?? ''));
         Notify::admins(

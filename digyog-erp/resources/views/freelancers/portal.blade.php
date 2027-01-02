@@ -395,7 +395,7 @@
                     data-due="{{ $dueAmt }}"
                     @if($taskStatusGroup === 'completed') style="display:none;" @endif>
                   <td>
-                    <div class="fw-600">{{ $t->task_title }}</div>
+                    <a href="{{ route('freelancer.portal.tasks.show', $t->id) }}" class="fw-600 text-body text-decoration-none d-inline-block">{{ $t->task_title }}</a>
                     @if(!empty($t->description))
                       <div class="fs-11 text-muted mt-1">{{ \Illuminate\Support\Str::limit($t->description, 75) }}</div>
                     @endif
@@ -451,9 +451,9 @@
                     </form>
                   </td>
                   <td class="text-end">
-                    <button type="button" class="tbl-action-btn view" data-bs-toggle="modal" data-bs-target="#portalTaskModal{{ $t->id }}" title="View Task Details">
+                    <a href="{{ route('freelancer.portal.tasks.show', $t->id) }}" class="tbl-action-btn view" title="Open Full Task Details">
                       <i class="bi bi-eye"></i>
-                    </button>
+                    </a>
                   </td>
                 </tr>
               @empty

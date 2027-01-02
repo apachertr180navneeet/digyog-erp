@@ -436,7 +436,7 @@
                       @if($hideInitial) style="display:none;" @endif>
                     <td class="text-center text-muted fw-600 tabular-nums frl-row-num">{{ $loop->iteration }}</td>
                     <td>
-                      <div class="fw-600 fs-13">{{ $t->task_title }}</div>
+                      <a href="{{ route('freelancers.tasks.show', $t->id) }}" class="fw-600 fs-13 text-body text-decoration-none d-inline-block">{{ $t->task_title }}</a>
                       @if(!empty($t->description))
                         <div class="fs-11 text-muted mt-1">{{ \Illuminate\Support\Str::limit($t->description, 90) }}</div>
                       @endif
@@ -490,6 +490,7 @@
                     <td><span class="badge-soft badge-soft-{{ $workTone }}">{{ $t->work_status }}</span></td>
                     <td class="text-end">
                       <div class="d-inline-flex gap-1">
+                        <a href="{{ route('freelancers.tasks.show', $t->id) }}" class="tbl-action-btn view" title="View Task Details & Links"><i class="bi bi-eye"></i></a>
                         <button type="button" class="tbl-action-btn view" data-bs-toggle="modal" data-bs-target="#payTaskModal{{ $t->id }}" title="Record Task Payment"><i class="bi bi-currency-rupee"></i></button>
                         <button type="button" class="tbl-action-btn edit" data-bs-toggle="modal" data-bs-target="#editTaskModal{{ $t->id }}" title="Edit Task"><i class="bi bi-pencil"></i></button>
                         <form method="POST" action="{{ route('freelancers.tasks.destroy', $t->id) }}" data-confirm="Remove task {{ $t->task_code }}?">

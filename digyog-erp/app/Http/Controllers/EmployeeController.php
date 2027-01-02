@@ -199,6 +199,7 @@ class EmployeeController extends Controller
             ->firstOrFail();
         $attendance = DB::table('attendance_days')->where('employee_id', $id)->orderByDesc('attendance_date')->limit(10)->get();
         $tasks = DB::table('tasks')->join('projects', 'tasks.project_id', '=', 'projects.id')->where('tasks.assignee_id', $id)->select('tasks.*', 'projects.code as project_code')->get();
+        \App\Services\TaskDetailService::attachDriveLinks('employee', $tasks);
         $currentYear = now('Asia/Kolkata')->year;
         LeaveController::ensureEmployeeBalancesForYear($id, $currentYear);
         $balances = LeaveController::attachQuotaMetrics(
